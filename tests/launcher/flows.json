@@ -1,5 +1,5 @@
 {
- "about": "The launcher's flow scenarios (P8_PLAN.md §4, V4), run by tools/ci/launcher_parity.py with both launcher harnesses. Placeholders: <work> the scenario's folder, <version> this build's version, <build> its build ID, <dll> the runtime file the launcher writes (Vigil-<version>.dll). Runtimes: runtime (this build's version and build), bare (no version resource), old (1.0-dev.8, no build). A probe is the game window (rust/crates/vigil-testgame); pid 4 (System) has no windows.",
+ "about": "The launcher's flow scenarios, run by tools/ci/launcher_parity.py with both launcher harnesses. Placeholders: <work> the scenario's folder, <version> this build's version, <build> its build ID, <dll> the runtime file the launcher writes (Vigil-<version>.dll). Runtimes: runtime (this build's version and build), bare (no version resource), old (1.0-dev.8, no build). A probe is the game window (rust/crates/vigil-testgame); pid 4 (System) has no windows.",
  "scenarios": [
   {"name": "fresh-ready", "embedded": "runtime", "probe": ["--watch", "<dll>", "--on-load", "ready"]},
   {"name": "menu-key-f6", "embedded": "runtime", "seed": [{"path": "data/config.json", "text": "{\"settings\": {\"ui.menuKey\": 117}}"}], "probe": ["--watch", "<dll>", "--on-load", "ready"]},

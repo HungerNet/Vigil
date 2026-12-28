@@ -46,6 +46,12 @@ impl DerefMut for World {
     }
 }
 
+impl Drop for World {
+    fn drop(&mut self) {
+        super::outcomes::check(&self.engine);
+    }
+}
+
 impl World {
     pub fn new() -> World {
         Self::with(Engine::new())
@@ -78,7 +84,6 @@ impl World {
         if w.tick % self.sees_one_in != 0 {
             return;
         }
-        super::feed_frame(&vigil_formats::trace::frame_line(&w)); // test parity (common::Expect)
         self.engine.on_frame(&w);
     }
 

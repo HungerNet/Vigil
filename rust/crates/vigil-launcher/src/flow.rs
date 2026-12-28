@@ -144,7 +144,7 @@ fn display(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// Writes the embedded runtime to `runtime\Vigil-<version>.dll`. Verified three ways (PLAN.md §10): the
+/// Writes the embedded runtime to `runtime\Vigil-<version>.dll`. Verified three ways: the
 /// embedded runtime names this exe's version and build, the file on disk has the embedded bytes
 /// (SHA-256), and an existing file is reused only when both hold.
 fn extract_runtime(env: &Env) -> Result<PathBuf, String> {
@@ -267,7 +267,7 @@ pub fn work(env: &Env, g: &Shared, quit: &AtomicBool) {
 
     let Some(_turn) = guard::take_turn(&guard::object_name("Loading", pid), quit) else { return };
 
-    // 3. Start inside the game — unless a Vigil runtime is already there (PLAN.md §10).
+    // 3. Start inside the game — unless a Vigil runtime is already there.
     if let Some(running) = guard::find_running_runtime(pid) {
         let m = guard::compare_runtime(&running, &env.version, &env.build);
         logfile::launcher(&format!(

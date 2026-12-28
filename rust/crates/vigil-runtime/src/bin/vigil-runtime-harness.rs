@@ -179,14 +179,16 @@ fn services(path: &str, rest: &[String]) -> ExitCode {
     }
 }
 
-/// `host` and `runtime`: the plans' sessions through the engine host, against a frozen reference.
+/// `host` and `runtime`: the plans' sessions through the engine host, against a reference (`--expect`), or to write one (`--record`).
 fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
     use vigil_runtime::host_parity::{self as hp, Observer, PlanReader};
-    let (mut expect, mut work) = (None, std::env::temp_dir().join(format!("vigil-host-parity-{}", std::process::id())));
+    let (mut expect, mut record, mut work) =
+        (None, None, std::env::temp_dir().join(format!("vigil-host-parity-{}", std::process::id())));
     let mut i = 0;
     while i < rest.len() {
         match (rest[i].as_str(), rest.get(i + 1)) {
             ("--expect", Some(v)) => expect = Some(v.clone()),
+            ("--record", Some(v)) => record = Some(v.clone()),
             ("--work", Some(v)) => work = std::path::PathBuf::from(v),
             _ => return usage(),
         }
@@ -212,11 +214,10 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
     };
     let mut plans = PlanReader::new(input);
     let mut probe = vigil_runtime::host::EngineHost::new();
-    // The sessions' settings are those of the engine that they are compared with.
-    probe.set_careful(false);
     probe.initialize();
     let schema = probe.schema().clone();
     let dir = work.join("host");
+    let mut lines = String::new();
     let (mut n, mut failed, mut matched, mut missing, mut frames, mut outputs) =
         (0usize, 0usize, 0usize, 0usize, 0usize, 0u64);
     loop {
@@ -235,6 +236,8 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
         frames += r.frames;
         let line = if runtime { hp::runtime_line(&s.name, &check) } else { hp::session_line(&s.name, &r) };
         outputs += check.outputs;
+        lines += &line;
+        lines.push('\n');
         let mut why = hp::host_verdict(&r);
         if why.is_empty() && runtime && check.frames != s.frames.len() {
             why = format!("the runtime ran {} of {} frames", check.frames, s.frames.len());
@@ -245,7 +248,7 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
             match reference.get(&s.name) {
                 None => missing += 1,
                 Some(l) if *l == line => matched += 1,
-                Some(l) => why = format!("differs from the frozen reference\n     frozen: {l}\n     now:    {line}"),
+                Some(l) => why = format!("differs from the reference\n     recorded: {l}\n     now:    {line}"),
             }
         }
         if !why.is_empty() {
@@ -257,6 +260,12 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
         }
     }
     let _ = std::fs::remove_dir_all(&work);
+    if let Some(f) = &record
+        && let Err(e) = std::fs::write(f, &lines)
+    {
+        eprintln!("{f}: {e}");
+        return ExitCode::from(2);
+    }
     let what = if runtime {
         format!("{outputs} runtime outputs folded")
     } else {
@@ -265,7 +274,7 @@ fn sessions(runtime: bool, path: &str, rest: &[String]) -> ExitCode {
     println!("{}{n} sessions, {frames} frames through this runtime's engine host; {what}", prefix);
     if reference.is_some() {
         println!(
-            "{}against the frozen reference: {matched} sessions identical{}",
+            "{}against the reference: {matched} sessions identical{}",
             prefix,
             if missing > 0 { format!(", {missing} not in the reference") } else { String::new() }
         );

@@ -1,11 +1,12 @@
 //! replay-check — reads a trace and an outcome and checks them against each other; with `--engine` the engine replays the trace.
 //!
-//!   replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--trial] [--write out.json]
+//!   replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--settings] [--trial] [--write out.json]
 //!
 //! Always: both files parse; the outcome covers as many frames as the trace holds; every player the
 //! outcome names appears in the trace. `--strict`: both files are in canonical form, byte for byte. `--engine`: the engine replays
 //! the trace (under the default configuration, or `--config`) and its outcome must agree with the given one; with `--strict` its
-//! outcome file must also be byte-identical to the given one. `--trial`: checks in beta in the trace's version of Minecraft count
+//! outcome file must also be byte-identical to the given one. `--settings`: with the settings
+//! of whoever recorded the trace, as far as it holds them. `--trial`: checks in beta in the trace's version of Minecraft count
 //! as well. `--write` saves the engine's outcome.
 //! Exit 0 consistent · 1 inconsistent · 2 usage or unreadable.
 
@@ -13,7 +14,7 @@ use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use vigil_detection::engine::Engine;
-use vigil_detection::replay::replay_trace;
+use vigil_detection::replay::{How, replay_trace};
 use vigil_detection::rules::Game;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::json::Text;
@@ -48,7 +49,7 @@ fn main() -> ExitCode {
     }
     if files.len() != 2 {
         eprintln!(
-            "usage: replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--trial] [--write out.json]"
+            "usage: replay-check <trace.vtrace> <outcome.json> [--strict] [--engine] [--config cfg.json] [--settings] [--trial] [--write out.json]"
         );
         return ExitCode::from(2);
     }
@@ -144,7 +145,9 @@ fn main() -> ExitCode {
                 }
             }
         }
-        let actual = match replay_trace(&mut e, &t, args.iter().any(|a| a == "--trial")) {
+        let has = |name: &str| args.iter().any(|a| a == name);
+        let how = How { trial_alerts: has("--trial"), recorded_settings: has("--settings") };
+        let actual = match replay_trace(&mut e, &t, how) {
             Ok(o) => o,
             Err(err) => {
                 eprintln!("cannot replay the trace: {err}");

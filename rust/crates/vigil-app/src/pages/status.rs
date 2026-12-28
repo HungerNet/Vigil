@@ -684,11 +684,16 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     if button(ui, hash_id("record"), Rect::new(bx, by, b1, 32.0), record, kind, Some(icon)) {
         host::set_trace_recording(ctx.host, !ti.active);
     }
+    let limit = |key: &str| ctx.settings.find(key).map_or(0, |s| s.i());
     ctx.ui.tooltip(
         hash_id("record-tip"),
         &Rect::new(bx, by, b1, 32.0),
-        "Records what Vigil sees: positions, hits, items and the chat. It stops by itself after 45 minutes or 128 MB, and stays on your computer."
-            .to_string(),
+        format!(
+            "Records what Vigil sees: positions, hits, items and the chat. It stays on your computer. It stops by itself after {} minutes or \
+             {} MB; Settings \u{2192} Data changes that.",
+            limit("data.recordMinutes"),
+            limit("data.recordSize"),
+        ),
     );
     bx += b1 + 8.0;
     let kind = if ti.active || working { ButtonKind::Ghost } else { ButtonKind::Secondary };
@@ -828,11 +833,14 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let gap = 14.0f32;
     let columns = if (w - gap * 2.0) / 3.0 < 276.0 { 2 } else { 3 };
     let cw = (w - gap * (columns - 1) as f32) / columns as f32;
-    let ch = 246.0f32;
+    // The second row has the utilities: the chat reader, eight of them, and the lobby.
+    let (ch, tall) = (246.0f32, 314.0f32);
     let cards_y = y;
     let place = |i: i32| {
         let (col, row) = ((i % columns) as f32, (i / columns) as f32);
-        Rect::new(area.x + (cw + gap) * col, cards_y + (ch + gap) * row, cw, ch)
+        let below = if row > 1.0 { tall - ch } else { 0.0 };
+        let h = if row == 1.0 { tall } else { ch };
+        Rect::new(area.x + (cw + gap) * col, cards_y + (ch + gap) * row + below, cw, h)
     };
     {
         let ui = &mut *ctx.ui;
@@ -1103,6 +1111,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             ("Fast Buy", on("utilities.fastBuy")),
             ("Party Detector", on("utilities.partyChat")),
             ("Party Queue Detector", on("utilities.partyQueue")),
+            ("Auto GLHF", on("utilities.autoGlhf")),
+            ("Auto GG", on("utilities.autoGg")),
+            ("Match summary", on("utilities.matchSummary")),
+            ("Report reminder", on("utilities.reportReminder")),
         ];
         let ui = &mut *ctx.ui;
         let inr = system_card(ui, place(3), Icon::Utilities, "UTILITIES");
@@ -1270,7 +1282,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             host::open_folder(ctx.host, &dir);
         }
     }
-    y += (ch + gap) * (6 / columns) as f32;
+    y += (ch + gap) * (6 / columns) as f32 + tall - ch;
 
     y += diagnostics_card(ctx, area.x, y, w) + gap;
 

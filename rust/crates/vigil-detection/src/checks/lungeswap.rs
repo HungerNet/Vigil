@@ -13,7 +13,7 @@ const LUNGE: i32 = 4;
 /// Lunges that are told of, and how many of them the next word needs anew.
 const TOLD: usize = 12;
 const ANEW: usize = 4;
-/// Of at least so many lunges a person has so many alike by chance; if it is less likely than this, no hand did it. (Vape v4: 56 of 66, and
+/// Of at least so many lunges a person has so many alike by chance; if it is less likely than this, no hand did it. (A cheat client: 56 of 66, and
 /// 80 of 80 in somebody's own hand; practised players: 5 of 32, 8 of 23, 19 of 65.)
 const TO_COMPARE: usize = 8;
 const ALIKE_BY_CHANCE: f64 = 0.45;

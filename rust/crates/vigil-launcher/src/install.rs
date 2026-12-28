@@ -1,4 +1,4 @@
-//! Installing, replacing and removing Vigil (docs/plans/INSTALLING.md). Everything belongs to the user: a folder of its own, a shortcut in the
+//! Installing, replacing and removing Vigil (docs/DESIGN.md). Everything belongs to the user: a folder of its own, a shortcut in the
 //! Start menu, an entry in Windows' list of apps, and, if wanted, the start with Windows.
 
 use crate::guard::{RuntimeInfo, read_module_version};

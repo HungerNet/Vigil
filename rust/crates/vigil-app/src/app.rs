@@ -12,7 +12,7 @@ use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon, draw_logo};
 use vigil_ui::sound::Sound;
-use vigil_ui::theme::{CustomTheme, set_theme, tick_theme};
+use vigil_ui::theme::{set_theme, tick_theme};
 use vigil_ui::widgets::{
     Cursor, InputState, Key, Ui, format_clock, hash_id, hash_id_seed, icon_button, key_name, keycap, keycap_width,
     mix_id, status_dot, toggle, vk,
@@ -21,9 +21,10 @@ use vigil_ui::widgets::{
 use crate::common::{
     HealthLevel, beta, beta_checks, compute_health, health_color, page_icon, page_section, page_title, set_beta,
 };
-use crate::host::{self, Host};
+use crate::host::{self, ActivityKind, Host};
 use crate::hud::{Hud, HudCtx};
 use crate::marked::Marked;
+use crate::match_summary::Follower;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
@@ -60,6 +61,7 @@ fn request_close(sh: &mut Shell, ui: &mut Ui, state: &mut AppState) {
     }
     sh.closing = true;
     sh.closing_at = ui.time;
+    ui.heard = Some(Sound::Close);
     ui.focus = 0;
     ui.popup = 0;
     ui.capture_key = 0;
@@ -78,6 +80,8 @@ pub fn open_search(ui: &mut Ui, state: &mut AppState) {
 
 /// So wide (at the scale 1) the window must be for the pages with two columns.
 const NARROWEST: f32 = 1040.0;
+/// So high it must be for the rail.
+const LOWEST: f32 = 600.0;
 
 /// The interface (`App`).
 pub struct App {
@@ -119,6 +123,7 @@ pub struct App {
     briefed_match: u64,
     briefing_due_ms: f64,
     briefing_scene: i32,
+    matches: Follower,
     last_scene: i32,
     pending_tabs: i32,
     pending_edit: bool,
@@ -177,6 +182,7 @@ impl App {
             briefed_match: 0,
             briefing_due_ms: -1.0,
             briefing_scene: -1,
+            matches: Follower::default(),
             last_scene: -1,
             pending_tabs: 0,
             pending_edit: false,
@@ -238,18 +244,6 @@ impl App {
         self.settings.find(key).map_or(fallback, |s| s.f())
     }
 
-    fn custom_params(&self) -> CustomTheme {
-        let d = CustomTheme::default();
-        CustomTheme {
-            base: self.i("ui.custom.base"),
-            hue: self.f("ui.custom.hue", d.hue),
-            tint: self.f("ui.custom.tint", d.tint),
-            contrast: self.f("ui.custom.contrast", d.contrast),
-            radius: self.f("ui.custom.radius", d.radius),
-            glow: self.f("ui.custom.glow", d.glow),
-        }
-    }
-
     fn apply_settings(&mut self, now_sec: f64) {
         let m = self.i("ui.motion");
         set_motion_level(if m == 0 {
@@ -259,7 +253,12 @@ impl App {
         } else {
             0.0
         });
-        set_theme(self.i("ui.theme"), self.i("ui.accent"), &self.custom_params(), self.i("ui.contrast") == 1);
+        set_theme(
+            self.i("ui.theme"),
+            self.i("ui.accent"),
+            &crate::pages::appearance::custom_theme(&self.settings),
+            self.i("ui.contrast") == 1,
+        );
         tick_theme(now_sec, motion_level());
         self.ui.focus_ring_always = self.i("ui.focusRing") == 1;
     }
@@ -274,6 +273,7 @@ impl App {
                 .unseen_players
                 .retain(|k| e.session().find(k).is_some_and(|i| e.in_this_game(e.session().player(i))));
             self.state.confirm_key.clear();
+            self.state.report_key.clear();
             self.state.more_key.clear();
         }
         self.last_scene = scene;
@@ -308,6 +308,14 @@ impl App {
                     self.hud.show_briefing(&b, self.ui.time);
                     play(&self.settings, Sound::Briefing);
                 }
+            }
+        }
+        if let Some(sum) = self.matches.follow(e, h).filter(|_| self.i("utilities.matchSummary") != 0) {
+            let line = format!("{} \u{b7} {}", sum.headline(), sum.outcome());
+            host::activity_add(h, ActivityKind::MatchSummary, &line);
+            if !self.shell.open {
+                self.hud.show_summary(sum, self.ui.time);
+                play(&self.settings, Sound::Briefing);
             }
         }
     }
@@ -355,6 +363,7 @@ impl App {
             self.briefed_match = m.match_count();
             self.briefing_due_ms = -1.0;
             self.last_scene = e.scene();
+            self.matches.skip(e);
         }
         self.frame(h, e, width, height, now_ms, in_game_hud);
         let edits = std::mem::take(&mut self.edits);
@@ -402,7 +411,7 @@ impl App {
             let fits = minf(height as f32 / 920.0, width as f32 / 1120.0);
             let fits = clampf(fits, 0.8, 1.8);
             // Whoever wants everything larger gets it as far as there is room: below NARROWEST the columns lie on top of each other.
-            let most = maxf(fits, width as f32 / NARROWEST);
+            let most = maxf(fits, minf(width as f32 / NARROWEST, height as f32 / LOWEST));
             let raw = minf(fits * self.applied_user_scale, most);
             let scale = maxf(0.5, (raw * 20.0).round() / 20.0);
             if (scale - self.scale).abs() > 1e-4 || width != self.last_w || height != self.last_h {
@@ -509,6 +518,9 @@ impl App {
             play(&self.settings, snd);
         }
         self.ui.end_frame();
+        if let Some(heard) = self.ui.heard.take() {
+            play(&self.settings, heard);
+        }
         self.ui.fonts.collect(&mut self.ui.r);
         self.ui.r.end();
     }
@@ -587,7 +599,8 @@ impl App {
                 0.0,
             );
         }
-        ui.r.round_rect_gradient(win, t.radius_window, t.window_top, t.window_bottom);
+        ui.r.grain();
+        ui.r.round_rect_smooth(win, t.radius_window, t.window_top, t.window_bottom);
         if t.glow > 0.0 && !t.light {
             ui.r.push_clip(win);
             ui.r.shadow(
@@ -707,6 +720,7 @@ impl App {
         self.shell.close_done = false;
         self.shell.opened_at = self.ui.time;
         self.ui.input = InputState::default();
+        self.ui.heard = Some(Sound::Open);
         self.ui.kb_focus = 0;
         self.ui.focus_visible = false;
         self.ui.editing_number = 0;
@@ -821,6 +835,8 @@ impl App {
             self.pending_edit = true;
         } else if option == "confirm" {
             st.confirm_key = st.selected_player.clone();
+        } else if option == "report" {
+            st.report_key = st.selected_player.clone();
         } else if option == "details" {
             st.inspector_details = true;
         }

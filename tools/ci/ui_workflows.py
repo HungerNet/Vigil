@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""UI workflows (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md V2, §4.2): the Rust interface does what
-the C++ interface did when it was removed.
+"""UI workflows: what somebody reaches with the mouse, the keyboard and the clipboard in Vigil's interface.
 
-Until 1.0-dev.28 every workflow ran on both interfaces from the same seeded state with the same scripted
-input, and their results were compared. P7C-1 removed the C++ interface; before it did, the results of both
-(required equal) were frozen into tests/fixtures/ui-reference/workflows.json. The check now runs each
-workflow on the Rust interface and compares its results with the frozen ones:
+Each workflow starts from the same demonstration, gets a script of input, and must leave behind what
+tests/fixtures/ui-reference/workflows.json holds (--record writes it anew):
 
   marks.json   the marks store (watch, confirm with reasons, unconfirm, exempt, remove, add by name,
                notes); mark times masked
   settings     every setting's value after the workflow (rows, sliders, typed values, choices,
-               key capture, presets, resets); the settings P7C-1 retired are left out
+               key capture, presets, resets)
   records      the profiles/, exports/ and imports/ folders, file by file (save, export, note,
                delete, import); save times, ids and the writing version masked; each file is kept as
                its name and the SHA-1 of its masked text (the run's dump in --work holds the text)
   actions      the host's action log (report, open folder, new session, trace start/stop)
-  probes       the navigation state after the workflow
+  state        where the interface is after the workflow
+  clipboard    what was copied: only for the words that a workflow expects (a report tells of the computer)
 
 Each workflow must also change something (a workflow whose result equals the untouched state proves
-nothing): its expected changes are checked, and the untouched run itself is checked against its frozen
-result.
+nothing): its expected changes are checked, and the untouched run itself is compared as well.
 
   python tools/ci/ui_workflows.py --preview build/cargo/release/vigil-app-preview.exe --work ui-workflows
 
@@ -38,8 +35,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "workflows.json")
-# Settings P7C-1 removed with the C++ interface (P7C_COMPLETION_PLAN.md §3.1): not part of the comparison.
-RETIRED_SETTINGS = ("diagnostics.cppUi",)
 
 
 def click(f, x, y):
@@ -54,16 +49,15 @@ WORKFLOWS = {
     "marks": (
         ["--page", "overview"],
         ["3 open players|Morrow", "6 option confirm"]
-        + click(10, 920, 397)            # the Reach reason chip
-        + click(13, 984, 397)            # and Other (two reasons: their order is kept)
-        + click(17, 1170, 441)           # Confirm
+        + click(12, 950, 424)            # Reach is ticked already, now "Something else" as well
+        + click(17, 1170, 479)           # Confirm
         + ["24 open players|Lowhop_"]
-        + click(28, 1181, 234)           # watch
+        + click(28, 1112, 234)           # watch
         + ["36 open players|Ashen", "40 option more"]
         + click(44, 1077, 393)           # More > Exempt from checks
         + ["52 open players|Kestrel"]
         + click(56, 1225, 234)           # the confirm toggle of a confirmed player: its popover
-        + click(62, 1138, 410)           # Remove confirmation
+        + click(62, 1138, 420)           # Remove confirmation
         + ["70 open records", "74 option add", "78 char Zephyrine", "84 key 13"],
         [("marks.json", "Morrow"), ("marks.json", "Zephyrine"), ("marks.json", "Lowhop_")],
     ),
@@ -99,20 +93,36 @@ WORKFLOWS = {
         ["--page", "settings", "--section", "appearance"],
         click(6, 910, 520)               # the Dusk theme
         + click(14, 1067, 653)           # an accent
-        + click(22, 1200, 885)           # the blur slider
-        + ["30 key 37", "32 key 37", "34 key 39 shift"]  # the focused slider by keyboard: steps away from
+        + ["20 move 900 600", "21 wheel -12"]
+        + click(42, 1240, 839)           # the blur slider
+        + ["50 key 37", "52 key 37", "54 key 39 shift"]  # the focused slider by keyboard: steps away from
         #                                        # its ends (a step's size shows), then Shift: 10 steps
-        + click(40, 1230, 807),          # the interface scale (deferred until release)
-        [("settings.txt", "ui.theme = 6")],
+        + click(60, 1230, 743),          # the interface scale (deferred until release)
+        [("settings.txt", "ui.theme = 6"), ("settings.txt", "ui.scale = 1.5\n"), ("settings.txt", "ui.blur = 2.")],
+    ),
+    "settings-theme-editor": (
+        ["--page", "settings", "--section", "appearance"],
+        click(6, 1325, 540)              # the Custom theme
+        + click(14, 940, 760)            # a colour from the field
+        + click(22, 1150, 735) + [f"{26 + k} key 8" for k in range(8)] + ["36 char #20C040", "40 key 13"],
+        [("settings.txt", "ui.theme = 9"), ("settings.txt", "ui.custom.hue = 132")],
+    ),
+    "settings-server-list": (
+        ["--page", "settings", "--section", "general"],
+        ["5 move 900 600", "6 wheel -12"]
+        + click(40, 1000, 448) + ["46 char Survival.example.net:25565", "50 key 13"]
+        + click(60, 809, 448)            # PvP
+        + click(66, 1000, 448) + ["72 char duels.example.net", "76 key 13"],
+        [("settings.txt", "servers.smp = 0 text survival.example.net\n"), ("settings.txt", "servers.pvp = 0 text duels.example.net\n")],
     ),
     "settings-alerts": (
         ["--page", "settings", "--section", "alerts"],
-        click(6, 1335, 699)              # Notification position: Bottom left
-        + click(14, 1081, 863)           # Match briefing: Off
-        + click(22, 1250, 612)           # the duration slider
-        + click(30, 1342, 612)           # its value: typed
+        click(6, 1335, 735)              # Notification position: Bottom left
+        + click(14, 1081, 897)           # Match briefing: Off
+        + click(22, 1250, 649)           # the duration slider
+        + click(30, 1342, 649)           # its value: typed
         + ["36 key 8", "37 key 8", "38 key 8", "39 key 8", "40 key 8", "42 char 9.5", "46 key 13"]
-        + click(50, 1328, 777),          # Notification size: Detailed
+        + click(50, 1328, 813),          # Notification size: Detailed
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
     ),
@@ -126,9 +136,9 @@ WORKFLOWS = {
     "settings-own-servers": (
         ["--page", "settings", "--section", "general"],
         ["5 move 900 600", "6 wheel -12"]
-        + click(40, 808, 852) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
-        + click(90, 1300, 701)           # PvP
-        + click(98, 1000, 743) + ["104 char play.example.net:25565,10.0.0.7"],
+        + click(40, 808, 624) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
+        + click(90, 1335, 382)           # PvP
+        + click(98, 1000, 534) + ["104 char play.example.net:25565", "108 key 13", "112 char 10.0.0.7", "116 key 13"],
         [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
     ),
     "keybind-capture": (
@@ -156,6 +166,31 @@ WORKFLOWS = {
         + ["20 key 40", "22 key 13", "30 trace state"],
         [("records.txt", "== imports/"), ("records.txt", "== profiles/")],
     ),
+    # The same button with something on the clipboard (the preview's own, never the computer's): two files copied in Explorer,
+    # of which one is not a profile, a file's path in quotation marks, and a profile's text.
+    "import-copied-files": (
+        ["--page", "records", "--option", "records=3"],
+        [f"3 copied-files {FIXTURES}/session-aura.json|{FIXTURES}/refused-not-a-profile.json"] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "import-copied-path": (
+        ["--page", "records", "--option", "records=3"],
+        [f'3 copied "{FIXTURES}/session-aura.json"|'] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "import-copied-text": (
+        ["--page", "records", "--option", "records=3"],
+        [f"3 copied-text-of {FIXTURES}/session-aura.json|"] + click(8, 505, 318),
+        [("records.txt", "== profiles/Aura")],
+    ),
+    "paste": (
+        ["--page", "records", "--option", "records=1"],
+        ["3 copied Seen bridging in lobby 3|"]
+        + click(6, 620, 380)             # Halloway
+        + click(12, 1110, 444)           # the note field
+        + ["18 char \x16", "24 key 13"],         # Ctrl+V, as Windows gives it to a text field
+        [("marks.json", "Seen bridging in lobby 3")],
+    ),
     "actions": (
         ["--page", "overview"],
         ["3 search new session|", "8 key 13", "14 search data folder|", "18 key 13", "24 open players|Morrow"]
@@ -163,13 +198,37 @@ WORKFLOWS = {
         + click(34, 1348, 234),          # Confirm /wdr
         [("actions.txt", "new session"), ("actions.txt", "report")],
     ),
+    "report-with-a-reason": (
+        ["--page", "players", "--player", "Lowhop_"],
+        ["0 server play.example.net",
+         '1 set servers.own|{"profiles":[{"name":"Friends","addresses":["example.net"],"report":"/report <player> <reason>"}]}']
+        + click(6, 1348, 234)            # Report: asks for the reason
+        + click(20, 1100, 395)           # the second one
+        + click(30, 1333, 488),          # Send
+        [("actions.txt", "report Lowhop_: Speed")],
+    ),
+    "report-command": (                  # a server's own command, typed
+        ["--page", "settings", "--section", "general"],
+        ['1 set servers.own|{"profiles":[{"name":"Friends","kind":"smp","addresses":["example.net"]}]}', "5 move 900 600", "6 wheel -12"]
+        + click(40, 900, 562) + ["50 move 900 500", "51 wheel -12"]
+        + click(90, 1303, 420) + click(110, 1000, 464) + ["116 char ticket {player}"],
+        [("settings.txt", '"report":"/ticket <player>"')],
+    ),
+    "match-summary": (                   # a player is reported, the menu closes, and the server says that the match is over
+        ["--page", "players", "--player", "Lowhop_"],
+        ["1 set utilities.matchSummary 1"]
+        + click(10, 1348, 234) + click(30, 1348, 234)   # Report, and again to send it
+        + ["50 close", "80 said Winner:", "150 move 10 10"],
+        [("actions.txt", "report Lowhop_"), ("state", "open 0 ")],
+    ),
     "status": (
         ["--page", "status"],
-        ["2 move 900 700", "3 wheel -2"]
-        + click(40, 1183, 837)           # Open folder (never Copy report: it would replace the clipboard)
+        ["2 move 900 700", "3 wheel -3"]
+        + click(40, 1183, 828)           # Open folder
         + ["46 move 900 700", "47 wheel -12"]
-        + click(84, 1145, 283),          # Save report
-        [("actions.txt", "open ")],
+        + click(84, 1145, 283)           # Save report
+        + click(92, 1020, 283),          # Copy report
+        [("actions.txt", "open "), ("clipboard.txt", "Vigil diagnostics report"), ("clipboard.txt", "[Game & hooks]")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.
@@ -246,11 +305,6 @@ def records_masked(text):
     return "".join(sorted(mask(e) for e in entries))
 
 
-def settings_kept(text):
-    return "".join(line for line in text.splitlines(True)
-                   if not any(line.startswith(k + " ") or line.startswith(k + "=") for k in RETIRED_SETTINGS))
-
-
 def state_probe(text):
     m = re.search(r"^trace \w+ state\n(.*?)\nend trace", text.replace("\r", ""), re.S | re.M)
     return m.group(1) if m else ""
@@ -281,9 +335,10 @@ def one(preview, work, soft, name, args, script):
         dump = os.path.join(d, "dump")
         result = {f: mask(read(os.path.join(dump, f)) or "") for f in FILES}
         result["records.txt"] = records_masked(read(os.path.join(dump, "records.txt")) or "")
-        result["settings.txt"] = settings_kept(result["settings.txt"])
         result["state"] = mask(state_probe(text))
-    # V6 since the P7D completion: the Rust engine ran throughout (no view is left to repair).
+        # Only for what a workflow expects: a copied report tells of the computer.
+        result["clipboard.txt"] = read(os.path.join(dump, "clipboard.txt")) or ""
+    # The engine must have run throughout.
     rep = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
     repairs = None if rep is None else ("0" if rep.group(1) == "running" and rep.group(2) == "0" else f"{rep.group(1)}, {rep.group(2)} restarts")
     return name, rc, text, result, repairs
@@ -354,7 +409,7 @@ def check(args):
             failures += 1
             continue
         if repairs not in (None, "0"):
-            print(f"ui workflows: {name}: the engine host did not run throughout (V6): {repairs}")
+            print(f"ui workflows: {name}: the engine host did not run throughout: {repairs}")
             differences += 1
         want = ref.get(name)
         if want is None:

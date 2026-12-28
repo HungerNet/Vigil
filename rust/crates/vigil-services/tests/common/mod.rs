@@ -1,7 +1,5 @@
-//! Shared by the mirrored C++ `features` suite and the fixture tests:
-//! [`Expect`] / `expect!` — the C++ tests' `EXPECT`, as in `vigil-detection`'s tests: every
-//! expectation is counted, a failing one is reported and the test continues; [`Expect::finish`]
-//! prints `expectations <n> <C++ test name>` and the (empty) frame digest for tools/ci/test_parity.py.
+//! Shared by the `features` suite and the fixture tests: [`Expect`] / `expect!`. Every expectation is counted; a failing one
+//! is reported and the test goes on, so one run shows all of them.
 #![allow(dead_code, unused_macros)]
 
 use std::path::{Path, PathBuf};
@@ -13,7 +11,7 @@ macro_rules! expect {
     };
 }
 
-/// The expectations of one mirrored test.
+/// The expectations of one test.
 #[derive(Debug)]
 pub struct Expect {
     name: &'static str,
@@ -22,7 +20,7 @@ pub struct Expect {
 }
 
 impl Expect {
-    /// `name` is the C++ test's name, exactly.
+    /// `name` is what the test is about.
     pub fn new(name: &'static str) -> Expect {
         Expect { name, count: 0, failures: Vec::new() }
     }
@@ -38,14 +36,8 @@ impl Expect {
         }
     }
 
-    /// Prints the count and the frame digest (the services feed no frames: the FNV offset, 0) and
-    /// fails the test on any failed expectation.
+    /// Fails the test if an expectation failed.
     pub fn finish(self) {
-        println!("expectations {} {}", self.count, self.name);
-        println!("frames 14650fb0739d0383 0 {}", self.name);
-        if !self.failures.is_empty() {
-            println!("failed {} {}", self.failures.len(), self.name);
-        }
         assert!(
             self.failures.is_empty(),
             "{}: {} of {} expectations failed",

@@ -49,6 +49,7 @@ icons!(
     Reset,
     ChevronRight,
     ChevronDown,
+    ChevronUp,
     ChevronLeft,
     Back,
     ArrowRight,
@@ -145,16 +146,28 @@ impl Pen<'_> {
     }
 }
 
+/// Goes on from the last point to the third one given, drawn towards the first two on the way.
+fn curve(line: &mut Vec<(f32, f32)>, [b, c, d]: [(f32, f32); 3]) {
+    let Some(&a) = line.last() else { return };
+    for k in 1..=8 {
+        let t = k as f32 / 8.0;
+        let u = 1.0 - t;
+        let at =
+            |a: f32, b: f32, c: f32, d: f32| u * u * u * a + 3.0 * u * u * t * b + 3.0 * u * t * t * c + t * t * t * d;
+        line.push((at(a.0, b.0, c.0, d.0), at(a.1, b.1, c.1, d.1)));
+    }
+}
+
 pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Color, stroke: f32) {
     let s = size / 20.0;
     let mut p = Pen { r, x, y, s, w: stroke * maxf(0.75, size / 20.0), c };
     use Icon::*;
     match icon {
+        // A house.
         Overview => {
-            p.circle(10.0, 10.0, 7.5);
-            p.arc(10.0, 10.0, 3.8, 0.0, 270.0);
-            p.line(10.0, 10.0, 15.3, 4.7);
-            p.dot(13.4, 12.6, 1.25);
+            p.poly(&[(2.8, 9.8), (10.0, 3.2), (17.2, 9.8)], false);
+            p.poly(&[(4.8, 8.4), (4.8, 16.8), (15.2, 16.8), (15.2, 8.4)], false);
+            p.poly(&[(8.0, 16.6), (8.0, 12.0), (12.0, 12.0), (12.0, 16.6)], false);
         }
         Checks => {
             p.circle(10.0, 10.0, 6.2);
@@ -328,12 +341,14 @@ pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Col
             p.dot(10.0, 6.3, 1.1);
         }
         Reset => {
-            p.arc(10.0, 10.5, 6.0, 70.0, 380.0);
-            p.poly(&[(18.4, 9.6), (15.2, 7.3), (14.1, 11.1)], false);
+            p.arc(10.0, 10.0, 7.0, 90.0, 405.0);
+            p.line(14.95, 5.05, 17.0, 7.1);
+            p.poly(&[(17.0, 3.2), (17.0, 7.1), (13.1, 7.1)], false);
         }
         ChevronRight => p.poly(&[(8.0, 5.0), (13.0, 10.0), (8.0, 15.0)], false),
         ChevronLeft => p.poly(&[(12.0, 5.0), (7.0, 10.0), (12.0, 15.0)], false),
         ChevronDown => p.poly(&[(5.0, 8.0), (10.0, 13.0), (15.0, 8.0)], false),
+        ChevronUp => p.poly(&[(5.0, 12.5), (10.0, 7.5), (15.0, 12.5)], false),
         Back => {
             p.line(4.0, 10.0, 16.0, 10.0);
             p.poly(&[(9.0, 5.0), (4.0, 10.0), (9.0, 15.0)], false);
@@ -388,20 +403,33 @@ pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Col
             p.line(4.5, 14.0, 15.5, 14.0);
             p.arc(10.0, 15.2, 1.8, 100.0, 260.0);
         }
+        // A painter's palette: round, with a bay at the lower right, and four colours on it.
         Palette => {
-            p.arc(10.0, 10.0, 7.5, 40.0, 340.0);
-            p.dot(6.8, 8.4, 1.2);
-            p.dot(10.0, 6.0, 1.2);
-            p.dot(13.4, 8.2, 1.2);
-            p.circle(13.2, 13.6, 1.6);
+            let mut edge: Vec<(f32, f32)> = (0..=36)
+                .map(|k| (180.0 + k as f32 * 7.5) * PI / 180.0)
+                .map(|a| (10.0 + 7.5 * a.sin(), 10.0 - 7.5 * a.cos()))
+                .collect();
+            curve(&mut edge, [(17.5, 13.0), (15.6, 13.2), (13.8, 13.2)]);
+            curve(&mut edge, [(11.6, 13.2), (11.0, 14.4), (11.6, 15.5)]);
+            curve(&mut edge, [(12.0, 16.5), (11.4, 17.5), (10.0, 17.5)]);
+            p.poly(&edge, false);
+            p.dot(6.0, 10.9, 1.15);
+            p.dot(7.3, 7.0, 1.15);
+            p.dot(11.1, 5.6, 1.15);
+            p.dot(14.3, 8.2, 1.15);
         }
         Database => {
-            p.arc(10.0, 5.0, 6.0, -90.0, 90.0);
-            p.arc(10.0, 5.0, 6.0, 90.0, 270.0);
-            p.line(4.0, 5.0, 4.0, 15.0);
-            p.line(16.0, 5.0, 16.0, 15.0);
-            p.arc(10.0, 15.0, 6.0, 90.0, 270.0);
-            p.arc(10.0, 10.0, 6.0, 90.0, 270.0);
+            let mut lid = vec![(4.0, 5.0)];
+            curve(&mut lid, [(4.0, 1.7), (16.0, 1.7), (16.0, 5.0)]);
+            curve(&mut lid, [(16.0, 8.3), (4.0, 8.3), (4.0, 5.0)]);
+            p.poly(&lid, false);
+            let mut side = vec![(4.0, 5.0), (4.0, 15.0)];
+            curve(&mut side, [(4.0, 18.3), (16.0, 18.3), (16.0, 15.0)]);
+            side.push((16.0, 5.0));
+            p.poly(&side, false);
+            let mut middle = vec![(4.0, 10.0)];
+            curve(&mut middle, [(4.0, 13.3), (16.0, 13.3), (16.0, 10.0)]);
+            p.poly(&middle, false);
         }
         Pulse => p.poly(&[(2.0, 10.5), (6.0, 10.5), (8.0, 5.0), (11.5, 15.5), (13.5, 10.5), (18.0, 10.5)], false),
         Filter => {
@@ -444,9 +472,11 @@ pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Col
             p.poly(&[(4.0, 12.5), (3.5, 12.5), (3.5, 3.5), (12.5, 3.5), (12.5, 4.0)], false);
         }
         Eye => {
-            p.arc(10.0, 17.5, 10.5, -50.0, 50.0);
-            p.arc(10.0, 2.5, 10.5, 130.0, 230.0);
-            p.circle(10.0, 10.0, 2.4);
+            let mut lids = vec![(2.0, 10.0)];
+            curve(&mut lids, [(5.2, 2.9), (14.8, 2.9), (18.0, 10.0)]);
+            curve(&mut lids, [(14.8, 17.1), (5.2, 17.1), (2.0, 10.0)]);
+            p.poly(&lids, false);
+            p.circle(10.0, 10.0, 2.5);
         }
         TrendUp => {
             p.poly(&[(3.0, 15.0), (8.0, 10.0), (11.0, 13.0), (17.0, 6.5)], false);
@@ -519,9 +549,10 @@ pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Col
             p.line(8.2, 13.8, 11.8, 13.8);
         }
         History => {
-            p.arc(10.0, 10.5, 6.6, 300.0, 600.0);
-            p.poly(&[(7.2, 6.8), (3.7, 8.2), (3.1, 4.4)], false);
-            p.poly(&[(10.0, 7.0), (10.0, 10.5), (12.6, 12.0)], false);
+            p.arc(10.0, 10.0, 7.0, 315.0, 630.0);
+            p.line(5.05, 5.05, 3.0, 7.1);
+            p.poly(&[(3.0, 3.2), (3.0, 7.1), (6.9, 7.1)], false);
+            p.poly(&[(10.0, 6.2), (10.0, 10.0), (12.8, 11.5)], false);
         }
         Records => {
             p.rrect(2.8, 3.5, 17.2, 7.2, 1.2);
@@ -565,12 +596,13 @@ pub fn draw_icon(r: &mut Renderer, icon: Icon, x: f32, y: f32, size: f32, c: Col
             p.poly(&[(4.0, 16.0), (4.6, 12.6), (13.4, 3.8), (16.2, 6.6), (7.4, 15.4)], true);
             p.line(11.6, 5.6, 14.4, 8.4);
         }
+        // A person with open arms.
         Accessibility => {
-            p.circle(10.0, 10.0, 7.6);
-            p.dot(10.0, 6.0, 1.35);
-            p.line(6.0, 8.6, 14.0, 8.6);
-            p.poly(&[(7.6, 15.4), (10.0, 10.6), (12.4, 15.4)], false);
-            p.line(10.0, 8.6, 10.0, 10.6);
+            p.dot(10.0, 3.7, 1.9);
+            p.poly(&[(3.4, 7.3), (7.8, 8.5), (12.2, 8.5), (16.6, 7.3)], false);
+            p.poly(&[(7.8, 8.5), (7.8, 12.0), (6.2, 17.6)], false);
+            p.poly(&[(12.2, 8.5), (12.2, 12.0), (13.8, 17.6)], false);
+            p.line(7.8, 12.0, 12.2, 12.0);
         }
     }
 }

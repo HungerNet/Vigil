@@ -56,8 +56,6 @@ pub mod abi {
     pub const UI_SELFTEST_PANIC: u16 = 45;
     pub const THEME_HIGHLIGHT: u16 = 46;
     pub const ENGINE_QUERY: u16 = 47;
-    pub const SCHEMA_DOCUMENT: u16 = 48;
-    pub const SCHEMA_WARNS: u16 = 49;
     pub const ENGINE_EDIT_MARKS: u16 = 50;
     pub const ENGINE_PARITY: u16 = 51;
     pub const ENGINE_BODIES: u16 = 52;
@@ -219,8 +217,6 @@ pub const OPS: &[(u8, u16, &str)] = &[
     (tag::ABI, abi::UI_SELFTEST_PANIC, "vigil_rs_ui_selftest_panic"),
     (tag::ABI, abi::THEME_HIGHLIGHT, "vigil_rs_theme_highlight"),
     (tag::ABI, abi::ENGINE_QUERY, "vigil_rs_engine_query"),
-    (tag::ABI, abi::SCHEMA_DOCUMENT, "vigil_rs_schema_document"),
-    (tag::ABI, abi::SCHEMA_WARNS, "vigil_rs_schema_warns"),
     (tag::ABI, abi::ENGINE_EDIT_MARKS, "vigil_rs_engine_edit_marks"),
     (tag::ABI, abi::ENGINE_PARITY, "vigil_rs_engine_parity"),
     (tag::ABI, abi::ENGINE_BODIES, "vigil_rs_engine_bodies"),

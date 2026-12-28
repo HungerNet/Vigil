@@ -1,9 +1,10 @@
-//! Interface sounds, synthesized once (sine partials, gentle attack, exponential decay, no clipping) and played from memory.
-//! The settings (`ui.sounds`, `ui.soundVolume`) are the registry's: playback takes their values.
+//! Interface sounds, synthesized once (sine partials, a gentle attack, exponential decay, no clipping) and played from memory.
+//! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.soundVolume`) are the registry's: playback takes their values.
 
 use crate::cpp::{clampf, maxf, minf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
@@ -12,10 +13,114 @@ pub enum Sound {
     Confirm,
     Saved,
     Error,
+    // What the user's own hand does.
+    Click,
+    On,
+    Off,
+    /// A slider's step.
+    Tick,
+    Open,
+    Close,
 }
 
 impl Sound {
-    pub const ALL: [Sound; 5] = [Sound::Notify, Sound::Briefing, Sound::Confirm, Sound::Saved, Sound::Error];
+    pub const ALL: [Sound; 11] = [
+        Sound::Notify,
+        Sound::Briefing,
+        Sound::Confirm,
+        Sound::Saved,
+        Sound::Error,
+        Sound::Click,
+        Sound::On,
+        Sound::Off,
+        Sound::Tick,
+        Sound::Open,
+        Sound::Close,
+    ];
+
+    /// Whether it only answers the user's hand. Such a sound never cuts off one that tells them something.
+    pub fn is_touch(self) -> bool {
+        self as usize >= Sound::Click as usize
+    }
+
+    /// How loud it is at the most: what is heard often is quiet.
+    fn level(self) -> f32 {
+        match self {
+            Sound::Click | Sound::On | Sound::Off => 0.15,
+            Sound::Tick => 0.07,
+            Sound::Open | Sound::Close => 0.18,
+            _ => 0.35,
+        }
+    }
+}
+
+/// What the sounds are made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pack {
+    #[default]
+    Soft,
+    Glass,
+    Wood,
+    Retro,
+    Mechanical,
+}
+
+impl Pack {
+    pub const ALL: [Pack; 5] = [Pack::Soft, Pack::Glass, Pack::Wood, Pack::Retro, Pack::Mechanical];
+    /// As the setting lists them.
+    pub const NAMES: [&'static str; 5] = ["Soft", "Glass", "Wood", "Retro", "Mechanical"];
+
+    pub fn of(choice: i32) -> Pack {
+        Pack::ALL[choice.clamp(0, Pack::ALL.len() as i32 - 1) as usize]
+    }
+
+    fn timbre(self) -> Timbre {
+        let even = |partials| Timbre { partials, attack: 0.006, pitch: 1.0, decay: 1.0, noise: 0.0, noise_decay: 1.0 };
+        match self {
+            Pack::Soft => even(&[[1.0, 1.0, 1.0], [2.0, 0.18, 1.0], [3.0, 0.06, 1.0]]),
+            // A struck glass: its overtones are no multiples of the note, and the high ones are gone first.
+            Pack::Glass => Timbre {
+                attack: 0.002,
+                pitch: 1.5,
+                decay: 0.8,
+                ..even(&[[1.0, 1.0, 1.0], [2.76, 0.4, 1.7], [5.4, 0.18, 2.6]])
+            },
+            Pack::Wood => Timbre {
+                attack: 0.001,
+                pitch: 0.62,
+                decay: 2.6,
+                noise: 0.22,
+                noise_decay: 320.0,
+                ..even(&[[1.0, 1.0, 1.0], [2.57, 0.35, 3.0], [4.9, 0.14, 5.0]])
+            },
+            // Something of a square wave, without the overtones that hurt.
+            Pack::Retro => Timbre {
+                attack: 0.002,
+                ..even(&[[1.0, 1.0, 1.0], [3.0, 0.333, 1.0], [5.0, 0.2, 1.0], [7.0, 0.142, 1.0]])
+            },
+            // A key of a keyboard: mostly a short noise, with a dull body.
+            Pack::Mechanical => Timbre {
+                attack: 0.0006,
+                pitch: 0.34,
+                decay: 3.4,
+                noise: 0.9,
+                noise_decay: 210.0,
+                ..even(&[[1.0, 0.8, 1.0], [3.3, 0.3, 2.0]])
+            },
+        }
+    }
+}
+
+struct Timbre {
+    /// Each partial's frequency as a multiple of the note's, its gain, and how much faster it fades.
+    partials: &'static [[f32; 3]],
+    /// Seconds until a note is there.
+    attack: f32,
+    pitch: f32,
+    decay: f32,
+    /// A noise at the start of each note.
+    noise: f32,
+    noise_decay: f32,
 }
 
 const RATE: i32 = 44100;
@@ -35,12 +140,32 @@ fn voice_of(s: Sound) -> (Vec<Note>, f32) {
         Sound::Confirm => (vec![n(523.25, 0.0, 0.2, 0.7), n(392.0, 0.09, 0.28, 0.7)], 9.5),
         Sound::Saved => (vec![n(880.0, 0.0, 0.12, 0.6)], 22.0),
         Sound::Error => (vec![n(293.66, 0.0, 0.14, 0.7), n(220.0, 0.07, 0.2, 0.7)], 14.0),
+        Sound::Click => (vec![n(1046.5, 0.0, 0.045, 0.8)], 85.0),
+        Sound::On => (vec![n(783.99, 0.0, 0.05, 0.7), n(1174.66, 0.04, 0.07, 0.8)], 55.0),
+        Sound::Off => (vec![n(1046.5, 0.0, 0.05, 0.7), n(698.46, 0.04, 0.07, 0.8)], 55.0),
+        Sound::Tick => (vec![n(1567.98, 0.0, 0.022, 0.8)], 170.0),
+        Sound::Open => (vec![n(392.0, 0.0, 0.12, 0.6), n(587.33, 0.05, 0.18, 0.7)], 20.0),
+        Sound::Close => (vec![n(587.33, 0.0, 0.1, 0.6), n(392.0, 0.045, 0.16, 0.7)], 24.0),
     }
 }
 
-/// A complete in-memory WAV (16-bit mono PCM, 44.1 kHz) for `s` at `volume` 0..1.
-pub fn synthesize_sound(s: Sound, volume: f32) -> Vec<u8> {
+/// The same noise each time: from -1 to 1.
+struct Noise(u32);
+
+impl Noise {
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0 >> 8) as f32 / 8_388_608.0 - 1.0
+    }
+}
+
+/// A complete in-memory WAV (16-bit mono PCM, 44.1 kHz) for `s` of `pack` at `volume` 0..1.
+pub fn synthesize_sound(s: Sound, pack: Pack, volume: f32) -> Vec<u8> {
     let (notes, decay) = voice_of(s);
+    let timbre = pack.timbre();
+    let decay = decay * timbre.decay;
     let mut duration = 0f32;
     for n in &notes {
         duration = maxf(duration, n.start + n.length);
@@ -48,18 +173,32 @@ pub fn synthesize_sound(s: Sound, volume: f32) -> Vec<u8> {
     duration += 0.01;
     let frames = (duration * RATE as f32) as i32;
     let mut mix = vec![0f32; frames as usize];
+    let mut noise = Noise(0x9E37_79B9);
     for n in &notes {
         let a = (n.start * RATE as f32) as i32;
         let len = (n.length * RATE as f32) as i32;
         let mut i = 0;
         while i < len && a + i < frames {
             let t = i as f32 / RATE as f32;
-            let attack = minf(1.0, t / 0.006);
+            let attack = minf(1.0, t / timbre.attack);
             let release = minf(1.0, (n.length - t) / 0.010);
             let env = attack * (-decay * t).exp() * maxf(0.0, release);
-            let w = 2.0 * 3.141_592_65 * n.freq * t;
-            let tone = w.sin() + 0.18 * (2.0 * w).sin() + 0.06 * (3.0 * w).sin();
-            mix[(a + i) as usize] += n.gain * env * tone;
+            let w = 2.0 * 3.141_592_65 * (n.freq * timbre.pitch) * t;
+            let mut tone = 0f32;
+            for &[ratio, gain, faster] in timbre.partials {
+                let fades = if faster > 1.0 { (-decay * (faster - 1.0) * t).exp() } else { 1.0 };
+                tone += gain * fades * (ratio * w).sin();
+            }
+            let mut sample = n.gain * env * tone;
+            if timbre.noise > 0.0 {
+                sample += n.gain
+                    * timbre.noise
+                    * attack
+                    * (-timbre.noise_decay * t).exp()
+                    * maxf(0.0, release)
+                    * noise.next();
+            }
+            mix[(a + i) as usize] += sample;
             i += 1;
         }
     }
@@ -67,7 +206,7 @@ pub fn synthesize_sound(s: Sound, volume: f32) -> Vec<u8> {
     for &x in &mix {
         peak = maxf(peak, x.abs());
     }
-    let scale = 0.35 * clampf(volume, 0.0, 1.0) / peak;
+    let scale = s.level() * clampf(volume, 0.0, 1.0) / peak;
     let data = frames as usize * 2;
     let mut wav = vec![0u8; 44 + data];
     wav[0..4].copy_from_slice(b"RIFF");
@@ -96,25 +235,109 @@ pub fn set_sound_output_enabled(on: bool) {
     OUTPUT.store(on, Ordering::Relaxed);
 }
 
-/// One sound's buffer and the volume it was synthesized at.
-type Cached = (f32, Option<&'static [u8]>);
+/// The sounds of one pack at one volume, made when they are first needed. Another pack or volume takes their place: nothing piles up.
+#[derive(Debug, Default)]
+struct Cache {
+    of: Option<(Pack, u32)>,
+    wavs: [Option<Arc<[u8]>>; Sound::ALL.len()],
+    /// Until then a sound plays that tells the user something.
+    telling_until: Option<Instant>,
+    ticked: Option<Instant>,
+}
 
-static CACHE: Mutex<[Cached; 5]> = Mutex::new([(-1.0, None); 5]);
+impl Cache {
+    /// What is to be played now, if anything.
+    fn next(&mut self, s: Sound, pack: Pack, volume: f32, now: Instant) -> Option<Arc<[u8]>> {
+        if s.is_touch() && self.telling_until.is_some_and(|end| now < end) {
+            return None;
+        }
+        if s == Sound::Tick {
+            // A slider that is dragged: a ripple, no buzzing.
+            if self.ticked.is_some_and(|at| now.saturating_duration_since(at) < Duration::from_millis(45)) {
+                return None;
+            }
+            self.ticked = Some(now);
+        }
+        if self.of != Some((pack, volume.to_bits())) {
+            self.of = Some((pack, volume.to_bits()));
+            self.wavs = Default::default();
+        }
+        let wav = self.wavs[s as usize].get_or_insert_with(|| synthesize_sound(s, pack, volume).into()).clone();
+        if !s.is_touch() {
+            self.telling_until = Some(now + Duration::from_secs_f32((wav.len() - 44) as f32 / (RATE * 2) as f32));
+        }
+        Some(wav)
+    }
+}
 
-/// Plays `s` if interface sounds are on (`enabled`, `volume`: the registry's values). Never blocks.
-pub fn play_sound(s: Sound, enabled: bool, volume: f32) {
+static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
+
+/// Plays `s` if it is `enabled`. Never waits for the sound.
+pub fn play_sound(s: Sound, enabled: bool, pack: Pack, volume: f32) {
     if !OUTPUT.load(Ordering::Relaxed) || !enabled {
         return;
     }
-    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    let i = s as usize;
-    if cache[i].0.to_bits() != volume.to_bits() || cache[i].1.is_none() {
-        crate::sys::stop_sound();
-        // PlaySound with SND_MEMORY reads the buffer while it plays: each buffer lives until the end
-        // of the process (a new one only when the volume changes).
-        cache[i] = (volume, Some(Box::leak(synthesize_sound(s, volume).into_boxed_slice())));
+    let next = {
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        cache.get_or_insert_with(Cache::default).next(s, pack, volume, Instant::now())
+    };
+    if let Some(wav) = next {
+        crate::sys::play_wav(wav);
     }
-    if let Some(w) = cache[i].1 {
-        crate::sys::play_wav(w);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_touch_does_not_cut_off_what_tells_something() {
+        let (mut c, now) = (Cache::default(), Instant::now());
+        let after = |ms| now + Duration::from_millis(ms);
+        assert!(c.next(Sound::Click, Pack::Soft, 0.5, now).is_some());
+        assert!(c.next(Sound::Notify, Pack::Soft, 0.5, now).is_some());
+        assert!(c.next(Sound::Click, Pack::Soft, 0.5, after(100)).is_none());
+        assert!(c.next(Sound::Error, Pack::Soft, 0.5, after(100)).is_some(), "something else to tell is heard");
+        assert!(c.next(Sound::Click, Pack::Soft, 0.5, after(900)).is_some());
+    }
+
+    #[test]
+    fn a_slider_ticks_and_does_not_buzz() {
+        let (mut c, now) = (Cache::default(), Instant::now());
+        let heard = (0..100u64)
+            .filter(|i| c.next(Sound::Tick, Pack::Wood, 0.5, now + Duration::from_millis(i * 5)).is_some())
+            .count();
+        assert!((8..=12).contains(&heard), "{heard} in half a second");
+    }
+
+    #[test]
+    fn only_one_pack_and_volume_is_kept() {
+        let (mut c, now) = (Cache::default(), Instant::now());
+        let first = c.next(Sound::Click, Pack::Soft, 0.5, now).unwrap();
+        assert!(Arc::ptr_eq(&first, &c.next(Sound::Click, Pack::Soft, 0.5, now).unwrap()));
+        let kept = Arc::downgrade(&first);
+        drop(first);
+        for i in 0..50 {
+            c.next(Sound::Click, Pack::of(i % 5), i as f32 / 50.0, now);
+        }
+        assert!(kept.upgrade().is_none(), "the old ones are gone");
+        assert_eq!(c.wavs.iter().flatten().count(), 1);
+    }
+
+    #[test]
+    fn every_pack_is_heard_and_has_its_own_sounds() {
+        let samples = |wav: &[u8]| -> Vec<i32> {
+            wav[44..].chunks_exact(2).map(|b| i32::from(i16::from_le_bytes([b[0], b[1]]))).collect()
+        };
+        for s in Sound::ALL {
+            let all: Vec<Vec<i32>> = Pack::ALL.iter().map(|p| samples(&synthesize_sound(s, *p, 1.0))).collect();
+            for (i, one) in all.iter().enumerate() {
+                let peak = one.iter().map(|x| x.abs()).max().unwrap() as f32 / 32767.0;
+                assert!((peak - s.level()).abs() < 0.001, "{s:?} of {:?}: {peak}", Pack::ALL[i]);
+                // It begins and ends in silence: no crack.
+                assert!(one[0].abs() < 40 && one[one.len() - 1].abs() < 40, "{s:?} of {:?}", Pack::ALL[i]);
+                assert!(!all[..i].contains(one));
+            }
+        }
     }
 }

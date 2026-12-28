@@ -1,12 +1,12 @@
 [package]
 name = "vigil-runtime"
-description = "Vigil's game runtime in Rust (RUST_PLAN.md P9): the adapter, runtime, registry, log, drivers and transport, inside Vigil.dll (vigil-dll)"
+description = "Vigil's game runtime in Rust: the adapter, runtime, registry, log, drivers and transport, inside Vigil.dll (vigil-dll)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# Only the workspace's own crates (P3A_PLAN.md §1.1, P9_PLAN.md D2).
+# Only the workspace's own crates.
 [dependencies]
 vigil-jni = { path = "../vigil-jni" }
 vigil-detection = { path = "../vigil-detection" }
@@ -18,13 +18,13 @@ vigil-ui = { path = "../vigil-ui", default-features = false }
 [lib]
 name = "vigil_runtime"
 
-# Tape tools (P9_PLAN.md §4.2): `dump` and `check` a tape, `replay` it through this runtime; and the runtime's
+# Tape tools: `dump` and `check` a tape, `replay` it through this runtime; and the runtime's
 # own parts against the frozen references of the C++ code.
 [[bin]]
 name = "vigil-runtime-harness"
 path = "src/bin/vigil-runtime-harness.rs"
 
-# The interface through the runtime's own host and drivers (P9_PLAN.md §4.5, V11): a window, or pictures
+# The interface through the runtime's own host and drivers: a window, or pictures
 # and probes for the interface's instruments.
 [[bin]]
 name = "vigil-app-preview"

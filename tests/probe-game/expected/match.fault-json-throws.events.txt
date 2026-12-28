@@ -1,8 +1,8 @@
 ready
 chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
-chat [Vigil] ◆ ProbeCheat · NoSlow N%
-sound minecraft:note.pling 1.6
 chat [Vigil] ◆ ProbeCheat · AutoBlock N%
+sound minecraft:note.pling 1.6
+chat [Vigil] ◆ ProbeCheat · NoSlow N%
 sound minecraft:note.pling 1.6
 screen net.minecraft.client.gui.GuiChat
 input 257 13
@@ -11,9 +11,15 @@ sent-history /vigil ProbeCheat
 screen VigilMenuScreen
 send /wdr ProbeCheat
 screen null
+send /achat gg
 input 257 16
 screen VigilMenuScreen
 screen null
+chat [Vigil] Report with /wdr ProbeBlue
+screen net.minecraft.client.gui.GuiChat
+screen null
+send /wdr ProbeBlue
 fault json-throws fired
 done
 chat [Vigil] Match briefing · N players: ✖ ProbeBlue (Confirmed by you · KillAura) · ≈ ProbeNick (Nicked)
+chat [Vigil] 1 player you confirmed is not reported yet:

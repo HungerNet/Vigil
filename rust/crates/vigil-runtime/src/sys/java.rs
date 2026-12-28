@@ -1,4 +1,4 @@
-//! Java on any thread (docs/plans/LINUX_MACOS.md, X4), and with it what Windows does for Vigil elsewhere: the clipboard and the sounds.
+//! Java on any thread (docs/DESIGN.md), and with it what Windows does for Vigil elsewhere: the clipboard and the sounds.
 
 use crate::game::bootstrap;
 use crate::names::Named;
@@ -45,13 +45,8 @@ pub use serve::serve;
 mod serve {
     use super::*;
     use crate::{java, log};
-    use std::sync::OnceLock;
     use std::sync::mpsc::{Sender, channel};
-
-    enum Wish {
-        Play(&'static [u8]),
-        Silence,
-    }
+    use std::sync::{Arc, OnceLock};
 
     /// The interface gets its clipboard and its sounds from Java from now on.
     pub fn serve() {
@@ -60,8 +55,7 @@ mod serve {
             copy: |text| {
                 in_java(|env| java::copy(env, text)).and_then(|a| said("the clipboard", a));
             },
-            play: |wav| wish(Wish::Play(wav)),
-            stop_sound: || wish(Wish::Silence),
+            play: sound,
         });
     }
 
@@ -70,17 +64,16 @@ mod serve {
     }
 
     /// Opening the sound card can take a while, so the sounds have a thread of their own.
-    fn wish(wish: Wish) {
-        static WISHES: OnceLock<Option<Sender<Wish>>> = OnceLock::new();
+    fn sound(wav: Arc<[u8]>) {
+        static WISHES: OnceLock<Option<Sender<Arc<[u8]>>>> = OnceLock::new();
         let wishes = WISHES.get_or_init(|| {
-            let (send, wishes) = channel();
+            let (send, wishes) = channel::<Arc<[u8]>>();
             let serve = move || {
                 let (mut playing, mut failed) = (Obj::NULL, false);
-                for wish in wishes {
+                for wav in wishes {
                     in_java(|env| {
                         java::silence(env, std::mem::take(&mut playing));
-                        let Wish::Play(wav) = wish else { return };
-                        match java::play(env, wav) {
+                        match java::play(env, &wav) {
                             Ok(clip) => playing = clip,
                             // Once: without a sound card it would be every sound.
                             Err(why) if !failed => {
@@ -95,7 +88,7 @@ mod serve {
             std::thread::Builder::new().name("vigil-sound".into()).spawn(serve).ok().map(|_| send)
         });
         if let Some(wishes) = wishes {
-            let _ = wishes.send(wish);
+            let _ = wishes.send(wav);
         }
     }
 }

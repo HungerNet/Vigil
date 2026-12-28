@@ -1,4 +1,4 @@
-// V2 (P9_PLAN.md §4.1): the recording proxy forwards every JNI function Vigil uses unchanged.
+// The recording proxy forwards every JNI function Vigil uses unchanged.
 //
 // A checking fake JNI (its own function table) logs every argument it receives and answers fixed results.
 // One script of calls — through the C++ convenience wrappers (so the `…V` functions with a va_list) and
@@ -6,7 +6,7 @@
 // records. Both runs must give the same fake log and the same results, for every argument type (jboolean
 // to jdouble, objects and nulls) and the exception state. Then the tape itself is read back: the proxy
 // must have decoded the va_list arguments exactly (a float read as 32 bits instead of the promoted double
-// is caught here; P9_PLAN.md §7).
+// is caught here).
 
 #include "vigil_jni_tests.h"
 
@@ -380,7 +380,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    // The tape: the decoded values (P9_PLAN.md §7: a va_list float read as 32 bits).
+    // The tape: the decoded values (a va_list float read as 32 bits).
     std::ifstream in(work / "forwarding.vtape", std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     VigilRsTapeBuffer buf{};

@@ -1,4 +1,4 @@
-//! A recorded frame for somebody else's renderer (docs/plans/MC_26.md, "Drawing without OpenGL"): the same picture out of quads alone,
+//! A recorded frame for somebody else's renderer (docs/DESIGN.md): the same picture out of quads alone,
 //! without areas to draw in, all turned the same way.
 //!
 //! The renderer of Minecraft's own interface draws quads, leaves out the ones that show their back, and cuts only in whole units of the

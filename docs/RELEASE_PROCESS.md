@@ -8,13 +8,13 @@ what protects each step.
 1. On `dev`, set `version` in `version.yaml` (`1.0-dev.N`), replace `description` with what changed since the last
    release, and keep `run: true`. `description` is the GitHub release body; it holds this release only.
 2. Push `dev` and wait for Validate; run the probe game's tests on a machine with a graphics card and a JDK
-   ([VALIDATION.md](VALIDATION.md) §7), which GitHub's machines can only report on.
+   ([VALIDATION.md](VALIDATION.md)), which GitHub's machines can only report on.
    A job may end as *cancelled* without a step in its log: GitHub had no free computer for it (a Mac, mostly). Then nothing was tested, so it
    counts as not passed: run the workflow again. Two exceptions. When no Intel Mac came, *macOS library and its tests, on the other kind of Mac*
    does the same work; GitHub calls such a run cancelled, but *Validation complete* is green, and that is what decides. *Apple silicon* is a
    workflow of its own that decides nothing when no Mac was free. If one of its tests failed, find out why before the release.
 3. Merge to `master`. `release.yml` runs Validate, the release gate and Publish.
-4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md) §4).
+4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md)).
 
 `run: false` builds and validates without publishing. A version that is already published is
 **never** replaced: the gate stops and the run summary says to bump the version.
@@ -48,7 +48,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | A compiler warning regression | `VIGIL_WARNINGS_AS_ERRORS=ON` (`/WX`) |
 | A behavior change in detection | `cargo test`, golden trace replay, `engine_parity.py` (the C++ engine's frozen outputs); corpus determinism (`vigil-parity` twice) |
 | The engine reading global state again | `validate_repo.py engine-globals` |
-| A change in what the runtime does in the game | the frozen tapes (`runtime_reference`), `runtime_host_parity`, `runtime_services_parity`; before a release also the probe game (docs/VALIDATION.md §7) |
+| A change in what the runtime does in the game | the frozen tapes (`runtime_reference`), `runtime_host_parity`, `runtime_services_parity`; before a release also the probe game (docs/VALIDATION.md) |
 | A file format drifting from its committed fixtures | `cargo test` |
 | Rust code that is unformatted or has lint warnings | `cargo fmt --check`, `cargo clippy -D warnings` |
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |
@@ -70,7 +70,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
 | `SHA256SUMS` | `sha256  <file>` for each of the files above, verifiable with `Get-FileHash` or `sha256sum -c` |
 | `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
-| `Vigil-Mod.update` | The same for the mod, whose key is in `java/mod/src/vigil/mod/Newer.java` ([MOD.md](plans/MOD.md)) |
+| `Vigil-Mod.update` | The same for the mod, whose key is in `java/mod/src/vigil/mod/Newer.java` ([DESIGN.md](DESIGN.md)) |
 
 **One version for all.** The injection and the mod carry the same library, and every release publishes them with one number, also when a change
 concerns only one of them.
@@ -80,7 +80,7 @@ concerns only one of them.
 carries it too, and in `SHA256SUMS` before the new name, because they take the version from the first `.exe` there. `Vigil.update` and
 `Vigil-Mod.update` keep their names for the same reason. Without the second copy those versions could no longer update themselves.
 
-**Why hyphens** (PLAN.md §10.2): GitHub replaces spaces in asset names with dots
+**Why hyphens**: GitHub replaces spaces in asset names with dots
 (`Vigil 1.0-dev.9.exe` would download as `Vigil.1.0-dev.9.exe`), spaces need quoting in shells and
 `%20` in links, and underscores read poorly next to version dots. A hyphen is safe everywhere,
 sorts by version and reads naturally. Vigil never depends on its own file name (renaming the file is
@@ -116,7 +116,7 @@ ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resourc
 ## 7. The key for updates
 
 An installed Vigil takes a new version only when the release has a `Vigil.update` that is signed with Vigil's own key (ECDSA P-256;
-[INSTALLING.md](plans/INSTALLING.md) I8). It costs nothing and is not a Windows certificate. There is one since 2026-12-25: its public half is `KEY` in
+[DESIGN.md](DESIGN.md), "Updates"). It costs nothing and is not a Windows certificate. There is one since 2026-12-25: its public half is `KEY` in
 `rust/crates/vigil-launcher/src/update.rs` from 1.0-dev.61 on, and a release without the private half fails. The mod has the same key in `Newer.java`, since 1.0-dev.65. Vigil Inject for Linux and macOS only tells of a new version and opens its
 page, whose name it reads from the newest release's `SHA256SUMS`.
 

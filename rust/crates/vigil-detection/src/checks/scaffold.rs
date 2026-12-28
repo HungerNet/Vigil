@@ -286,7 +286,7 @@ const AT_THE_EDGE: std::ops::RangeInclusive<f64> = 0.12..=0.32;
 const EDGES: usize = 16;
 const ELSEWHERE: usize = 1;
 const NEW_EDGES: i32 = 8;
-/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (Vape v4
+/// All of them in a strip as narrow as this (blocks): software measures where it is, and only its clock and the connection blur that. (A cheat client
 /// stays within 0.12; people are spread over half a block.)
 const STRIP: f64 = 0.13;
 /// Software also stands up again just as long after each block it placed. Where both are always the same, fewer blocks say more: so many, so many of
@@ -326,8 +326,6 @@ impl Default for EagleState {
 
 #[derive(Debug, Default)]
 struct LegitScaff {
-    /// What the C++ engine did not look at.
-    newer: bool,
     i_edge: i32,
     i_taps: i32,
     taps: ParamId,
@@ -348,7 +346,7 @@ pub fn past_edge(t: &PlayerTrack, back: i32) -> Option<f64> {
     straight.then(|| (at * along.signum()).rem_euclid(1.0))
 }
 
-pub fn make_legit(newer: bool) -> Check {
+pub fn make_legit() -> Check {
     let mut b = CheckBase::new(
         "legitscaff",
         "LegitScaff",
@@ -359,7 +357,7 @@ pub fn make_legit(newer: bool) -> Check {
     b.def_alert = 75.0;
     b.def_half_life = 40.0;
     b.def_min_evidence = 3;
-    Check::new(b, Box::new(LegitScaff { newer, ..LegitScaff::default() }))
+    Check::new(b, Box::new(LegitScaff::default()))
 }
 
 impl CheckImpl for LegitScaff {
@@ -405,14 +403,12 @@ impl CheckImpl for LegitScaff {
             "Detection",
             true,
         );
-        if self.newer {
-            self.i_edge = r.indicator(
-                "edge",
-                "Always right at the edge",
-                "Sneaks in the very moment in which they leave the block, never a little early, block after block.",
-                2.2,
-            );
-        }
+        self.i_edge = r.indicator(
+            "edge",
+            "Always right at the edge",
+            "Sneaks in the very moment in which they leave the block, never a little early, block after block.",
+            2.2,
+        );
     }
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
@@ -436,9 +432,7 @@ impl CheckImpl for LegitScaff {
         if f.sneaking && !p.sneaking {
             st.sneak_start = now;
         }
-        if self.newer {
-            self.edges(ctx, t, st);
-        }
+        self.edges(ctx, t, st);
         if !f.sneaking && p.sneaking && st.sneak_start >= 0 {
             let dur = (now - st.sneak_start) as i32;
             let bridging = mc::is_block_item(f.held_item)

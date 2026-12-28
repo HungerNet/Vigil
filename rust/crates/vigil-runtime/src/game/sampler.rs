@@ -430,9 +430,7 @@ impl Sampler {
                 None,
             );
         }
-        if crate::replay::newer_checks() {
-            self.resolve_mining(env, mc, &mut d);
-        }
+        self.resolve_mining(env, mc, &mut d);
         let gp = env.find_class(c"com/mojang/authlib/GameProfile");
         if !gp.is_null() {
             d.m_profile_id = env.get_method_id(gp, c"getId", c"()Ljava/util/UUID;");
@@ -1317,12 +1315,10 @@ impl Sampler {
             env.delete_local_ref(net_handler);
         }
         self.bodies.clear();
-        if crate::replay::newer_checks() {
-            self.who_mines(env, mc, world);
-            for f in &out.players {
-                if let Some(&mining) = self.mining.get(&f.entity_id) {
-                    self.bodies.push((f.entity_id, Body { mining: Some(mining), ..body::of_1_8_9(f) }));
-                }
+        self.who_mines(env, mc, world);
+        for f in &out.players {
+            if let Some(&mining) = self.mining.get(&f.entity_id) {
+                self.bodies.push((f.entity_id, Body { mining: Some(mining), ..body::of_1_8_9(f) }));
             }
         }
         if self.tick % 200 == 0 {

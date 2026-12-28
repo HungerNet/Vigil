@@ -48,6 +48,11 @@ impl Servers {
         }
     }
 
+    /// The command that reports a player here.
+    pub fn report(&self) -> &str {
+        servers::report_of(self.here.as_ref())
+    }
+
     pub fn combat(&self) -> Option<Combat> {
         match self.here.as_ref()?.combat {
             servers::Combat::Automatic => None,

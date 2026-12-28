@@ -4,7 +4,7 @@ notifications, the question before it connects, and its removal. The games are s
 
   on_linux.py --inject vigil-inject --java java --work DIR      (needs Xvfb, openbox, xdotool, ImageMagick, dbus, python3-dbus, python3-gi)
 
-Everything happens in a home folder of its own under DIR; the pictures are there as well. docs/plans/INJECT_LINUX_MACOS.md
+Everything happens in a home folder of its own under DIR; the pictures are there as well. docs/DESIGN.md
 """
 import argparse
 import os

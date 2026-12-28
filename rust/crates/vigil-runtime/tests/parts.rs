@@ -6,14 +6,12 @@ mod common;
 use common::{Dir, golden, serial};
 use std::path::Path;
 use vigil_app::state::apply_edits;
-use vigil_detection::config::ParamView;
 use vigil_detection::digest;
 use vigil_detection::engine::Engine;
 use vigil_detection::parity::{Out, dump_engine, records_text, summary_line};
 use vigil_formats::trace::{GameContext, PlayerFrame, WorldFrame};
 use vigil_runtime::parts::engine::{
-    Handle, MarkEdit, QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE, Record, RustEngine, decode_edit, rust_declaration,
-    rust_warns,
+    Handle, MarkEdit, QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE, Record, RustEngine, decode_edit,
 };
 use vigil_runtime::parts::interface::{RustUi, theme_highlight};
 use vigil_runtime::parts::services::Utilities;
@@ -433,24 +431,6 @@ fn parity_readouts_are_vigil_paritys() {
         assert_eq!(part.dump(), all.s, "everything, at frame {i}");
     }
     assert!(records_text(&direct).captured > 0);
-}
-
-#[test]
-fn the_declaration_is_the_engines() {
-    let e = Engine::new();
-    assert_eq!(rust_declaration(), Ok(e.schema().to_json()));
-    let warns = e.warn_predicates();
-    let mut grid = vec![f64::NAN, -0.0, 0.0, f64::INFINITY, f64::NEG_INFINITY, -1e9, 1e9];
-    grid.extend((-400..=400).map(|i| f64::from(i) * 0.25));
-    let (mut shown, mut hidden) = (0, 0);
-    for index in 0..warns.len() + 3 {
-        for &value in &grid {
-            let want = warns.get(index).copied().flatten().is_some_and(|f| f(ParamView { value }));
-            assert_eq!(rust_warns(index, value), want, "parameter {index} at {value}");
-            if want { shown += 1 } else { hidden += 1 }
-        }
-    }
-    assert!(shown > 0 && hidden > 0);
 }
 
 // ── The interface ────────────────────────────────────────────────────────────────────────────

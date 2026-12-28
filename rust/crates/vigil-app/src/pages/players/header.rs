@@ -1,13 +1,15 @@
 //! A profile's head: who it is, how suspicious, and what you can do about it.
 
 use super::cat;
-use super::popovers::{confirm_popover, more_menu};
+use super::popovers::{What, more_menu, why_popover};
 use crate::common::{confidence_trend, player_avatar, presence_label, trend_label};
 use crate::host;
-use crate::state::{Ctx, MarkEdit, s, txta};
+use crate::pages::servers::report_here;
+use crate::state::{Ctx, MarkEdit, lh, s, txt, txta};
 use crate::suspicion::{mark_chip, mark_chip_width, marks_of, suspicion_label};
 use vigil_detection::evidence::Text;
 use vigil_detection::session::PlayerRecord;
+use vigil_formats::servers;
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::maxf;
 use vigil_ui::font::{Align, type_ as ty};
@@ -30,9 +32,12 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     // Where the name would not fit beside the buttons, "Report" is its symbol (until it asks to be confirmed).
     let name = s(&cat(&[&p.name, &p.display_suffix])).into_owned();
     let nx = rc.x + 94.0;
+    let confirm_label = if marks.confirmed { "Confirmed" } else { "Confirm" };
+    let mut report_r = None;
     let compact = {
         let ui = &mut *ctx.ui;
-        let buttons = button_width(ui, "Report", true) + 10.0 + 34.0 + 3.0 * 40.0;
+        let confirm = button_width(ui, confirm_label, true) + 6.0;
+        let buttons = button_width(ui, "Report", true) + 10.0 + 34.0 + confirm + 2.0 * 40.0;
         nx + ui.fonts.width(&ty::HEADING, &name) + 12.0 > ax - buttons
     };
     if !p.local {
@@ -40,7 +45,13 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let armed_id = hash_id_seed("report-armed", kh);
         let armed_at = *ui.value(armed_id, -100.0);
         let armed = ui.time - f64::from(armed_at) < 3.0;
-        let label = if armed { "Confirm /wdr" } else { "Report" };
+        let command = report_here(ctx);
+        let asks = command.contains(servers::REASON);
+        let line = s(&servers::report_line(&command, &p.name, b"")).into_owned();
+        let ui = &mut *ctx.ui;
+        let word = line.split(' ').next().unwrap_or_default().to_string();
+        let sure = if word.chars().count() > 12 { "Send it?".to_string() } else { format!("Send {word}?") };
+        let label = if armed { sure.as_str() } else { "Report" };
         let symbol = compact && !armed;
         let bw = if symbol { 34.0 } else { button_width(ui, label, true) };
         ax -= bw;
@@ -57,9 +68,16 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
                 Some(Icon::Report),
             )
         };
-        if pressed {
+        if pressed && asks {
+            ctx.state.report_key = if ctx.state.report_key == p.key { Text::new() } else { p.key.clone() };
+            ctx.state.confirm_key.clear();
+            ctx.state.more_key.clear();
+            if ctx.state.report_key.is_empty() {
+                ctx.ui.popup = 0;
+            }
+        } else if pressed {
             if armed {
-                host::report_player(ctx.host, &p.name);
+                host::report_player(ctx.host, &p.name, b"");
                 *ctx.ui.value(armed_id, -100.0) = -100.0;
             } else {
                 let now = ctx.ui.time as f32;
@@ -69,8 +87,15 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         ctx.ui.tooltip(
             hash_id_seed("report-tip", kh),
             &br,
-            format!("Sends /wdr {} to Hypixel. Click twice to confirm.", s(&p.name)),
+            if asks {
+                format!("Choose the reason, then Vigil sends {word} to the server.")
+            } else {
+                format!(
+                    "Sends {line} to the server. Click twice. A server's profile in Settings can hold another command."
+                )
+            },
         );
+        report_r = Some(br);
         ax -= if symbol { 6.0 } else { 10.0 };
     }
     ax -= 34.0;
@@ -85,50 +110,49 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     ) {
         ctx.state.more_key = if ctx.state.more_key == p.key { Text::new() } else { p.key.clone() };
         ctx.state.confirm_key.clear();
+        ctx.state.report_key.clear();
         if ctx.state.more_key.is_empty() {
             ctx.ui.popup = 0;
         }
     }
     ax -= 6.0;
+    let mut confirm_r = more_r;
     if !p.local {
-        ax -= 34.0;
-        let cr = Rect::new(ax, ay, 34.0, 34.0);
+        let cw = if compact { 34.0 } else { button_width(ctx.ui, confirm_label, true) };
+        ax -= cw;
+        let cr = Rect::new(ax, ay, cw, 34.0);
+        confirm_r = cr;
         let cid = hash_id_seed("confirm", kh);
         let (clicked, ch, _) = ctx.ui.pressable(cid, &cr);
         if clicked {
             ctx.state.confirm_key = if ctx.state.confirm_key == p.key { Text::new() } else { p.key.clone() };
-            ctx.state.confirm_reasons.clear();
+            ctx.state.more_key.clear();
+            ctx.state.report_key.clear();
             if ctx.state.confirm_key.is_empty() {
                 ctx.ui.popup = 0;
             }
         }
         let ui = &mut *ctx.ui;
-        let chv = ui.anim(
-            mix_id(cid, 1),
-            if ch || marks.confirmed || ctx.state.confirm_key == p.key { 1.0 } else { 0.0 },
-            motion::HOVER,
-        );
-        if chv > 0.01 {
-            ui.r.round_rect(
-                cr,
-                t.radius_control,
-                (if marks.confirmed { t.verdict.with_alpha(0.18) } else { t.surface_hover }).alpha(chv),
-            );
+        let lit = marks.confirmed || ctx.state.confirm_key == p.key;
+        let hv = ui.anim(mix_id(cid, 1), if ch || lit { 1.0 } else { 0.0 }, motion::HOVER);
+        ui.r.round_rect(cr, t.radius_control, t.verdict.with_alpha(0.10 + 0.12 * hv));
+        ui.r.round_rect_stroke(cr, t.radius_control, 1.0, t.verdict.with_alpha(0.35 + 0.3 * hv));
+        let icon = if marks.confirmed { Icon::ShieldCheck } else { Icon::Shield };
+        let ix = if compact { cr.x + 8.0 } else { cr.x + 12.0 };
+        draw_icon(&mut ui.r, icon, ix, cr.cy() - 8.5, 17.0, t.verdict, 1.7);
+        if !compact {
+            let l = lh(ui, ty::BODY_STRONG);
+            txt(ui, ty::BODY_STRONG, cr.x + 34.0, cr.cy() - l * 0.5, confirm_label, t.text);
         }
-        draw_icon(
-            &mut ui.r,
-            if marks.confirmed { Icon::ShieldCheck } else { Icon::Shield },
-            cr.x + 8.0,
-            cr.y + 8.0,
-            18.0,
-            if marks.confirmed { t.verdict } else { t.text_muted.mix(&t.text, chv) },
-            1.6,
-        );
         ui.tooltip(
             mix_id(cid, 2),
             &cr,
-            (if marks.confirmed { "Confirmed by you \u{b7} manage" } else { "Confirm as a cheater (your conclusion)" })
-                .to_string(),
+            (if marks.confirmed {
+                "Confirmed by you: see why, or take it back"
+            } else {
+                "You are sure that this player cheats"
+            })
+            .to_string(),
         );
         ax -= 6.0;
         ax -= 34.0;
@@ -157,7 +181,10 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         vigil_ui::sys::copy_to_clipboard(&p.name);
     }
     if !p.local {
-        confirm_popover(ctx, p, Rect::new(ax + 34.0 + 6.0 + 34.0 + 6.0, ay, 34.0, 34.0));
+        why_popover(ctx, p, confirm_r, What::Confirm);
+    }
+    if let Some(at) = report_r {
+        why_popover(ctx, p, at, What::Report);
     }
     more_menu(ctx, p, more_r);
 

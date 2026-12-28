@@ -4,7 +4,7 @@
 //! at once, the window procedure passes every message to the game, the natives return, and the menu host
 //! screen is released once (at the next entry given an environment).
 //!
-//! The probe plants panics (V14) with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
+//! The probe plants panics with `VIGIL_PROBE_PANIC=<entry>`: every call of that entry panics. It
 //! is read only with `VIGIL_DATA_DIR` set (a private data folder: a probe or a replay, G8). The two steps
 //! before the game is entered read it too (`start`, `initialize`): their failure is a failed start.
 //! `inside-<entry>[-n]` is one panic in the middle of the entry's work ([`plant_inside`]), the `n`th time it gets

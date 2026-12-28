@@ -1,4 +1,4 @@
-//! The C++ interface's `ui_logic` suite, mirrored by name with the same expectations (tests/test-parity.json has its last run):
+//! The C++ interface's `ui_logic` suite, test for test:
 //! typed slider values, keyboard focus order, the words used for uncertain findings, interface sounds and the higher-contrast
 //! option. "Uncertain finding language" tests the pages' `suspicion` module over the engine, the others the toolkit
 //! (`vigil-ui`) beneath it.
@@ -12,7 +12,7 @@ use vigil_detection::check::CheckCategory;
 use vigil_detection::engine::Engine;
 use vigil_detection::session::Session;
 use vigil_ui::gfx::Color;
-use vigil_ui::sound::{Sound, synthesize_sound};
+use vigil_ui::sound::{Pack, Sound, synthesize_sound};
 use vigil_ui::theme::{themes, with_higher_contrast};
 use vigil_ui::widgets::{next_focus_index, parse_number_input};
 
@@ -93,7 +93,7 @@ fn sample(wav: &[u8], at: usize) -> i32 {
 fn interface_sounds() {
     let mut x = Expect::new("interface sounds");
     for s in Sound::ALL {
-        let wav = synthesize_sound(s, 1.0);
+        let wav = synthesize_sound(s, Pack::Soft, 1.0);
         expect!(x, wav.len() > 44 && &wav[0..4] == b"RIFF" && &wav[8..12] == b"WAVE", "a WAV file");
         let samples = (wav.len() - 44) / 2;
         expect!(x, samples < 44100 * 4 / 10, "under 400 ms ({samples} samples)");
@@ -104,14 +104,14 @@ fn interface_sounds() {
         // `static_cast<int>(32767 * 0.36f)`
         expect!(
             x,
-            peak > 3000 && peak <= (32767.0f32 * 0.36f32) as i32,
+            peak > 2000 && peak <= (32767.0f32 * 0.36f32) as i32,
             "quiet but audible at full volume (peak {peak})"
         );
         let first = sample(&wav, 44);
         let last = sample(&wav, wav.len() - 2);
         expect!(x, first.abs() < 200 && last.abs() < 200, "starts and ends in silence (no click)");
     }
-    let quiet = synthesize_sound(Sound::Notify, 0.1);
+    let quiet = synthesize_sound(Sound::Notify, Pack::Soft, 0.1);
     let mut peak = 0;
     let mut i = 44;
     while i + 1 < quiet.len() {

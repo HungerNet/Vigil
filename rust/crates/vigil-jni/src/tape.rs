@@ -14,7 +14,7 @@
 //! Calls nest: a JNI call can run a scheduled task that enters a native, an interface frame calls its
 //! host back. Every record carries the thread it was made on; replay compares each thread's stream on
 //! its own (the bootstrap and client threads interleave without a reproducible order). Values are
-//! typed; object handles are tape identities (`Obj`), never addresses (§4.2: "handles by tape identity").
+//! typed; object handles are tape identities (`Obj`), never addresses.
 //!
 //! File: the magic `VTAPE1\r\n`, a little-endian u32 length and the header (JSON text), then records
 //! until the end of the file. A recording that reached its cap ends with a `Mark` call `TRUNCATED`.

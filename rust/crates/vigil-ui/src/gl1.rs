@@ -2,7 +2,7 @@
 //!
 //! It draws inside another program's frame, so it saves all state it touches and gives it back, also when it is left by a panic.
 
-use crate::draw::{Backend, Command, Format, Frame, Texture, TextureId, TextureOp};
+use crate::draw::{Backend, Command, Format, Frame, Texture, TextureId, TextureOp, wider};
 use crate::sys::*;
 use std::collections::HashMap;
 
@@ -311,7 +311,7 @@ impl Gl1 {
     }
 
     /// Copies the screen, draws it smaller twice (to a quarter, then a tenth, each four times beside itself) into the lower left
-    /// corner, puts the copy back and lays the smallest one over it.
+    /// corner, puts the copy back and lays the smallest one over it. A stronger blur first draws the smallest one over itself.
     fn blur(&mut self, frame: &Frame<'_>, strength: f32) {
         let (w0, h0) = (frame.width, frame.height);
         let (w1, h1) = ((w0 / 4).max(1), (h0 / 4).max(1));
@@ -350,6 +350,14 @@ impl Gl1 {
         }
         glBindTexture(TEXTURE_2D, bt[2]);
         glCopyTexSubImage2D(TEXTURE_2D, 0, 0, 0, 0, 0, w2, h2);
+        for reach in wider(strength) {
+            for (i, t) in taps.iter().enumerate() {
+                draw_into(bt[2], w2, h2, w2, h2, 1.0 / (i as f32 + 1.0), t[0] * reach, t[1] * reach);
+            }
+            glBindTexture(TEXTURE_2D, bt[2]);
+            glCopyTexSubImage2D(TEXTURE_2D, 0, 0, 0, 0, 0, w2, h2);
+        }
+        let strength = strength.min(1.0);
         draw_into(bt[0], w0, h0, w0, h0, 1.0, 0.0, 0.0);
         for (i, t) in taps.iter().enumerate() {
             let a = (strength * 0.25) / crate::cpp::maxf(1e-4, 1.0 - (3 - i as i32) as f32 * strength * 0.25);

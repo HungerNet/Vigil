@@ -1,24 +1,36 @@
 run: true
-version: '1.0-alpha.5'
+version: '1.0-alpha.6'
 description: |
-  **Security**
-  - The technical recording for finding faults in Vigil (a `.vtape` file; hidden, and off unless switched on by hand) held your Bordic key and the game's command line, in which launchers pass the token that signs you in. It holds neither now, and not what you type either
-  - "Record this session" and "Make a copy to send" never held them. **If you sent somebody a `.vtape` file, make a new Bordic key**, and sign out of Minecraft and in again
-  - How to report a problem privately: `SECURITY.md`
+  **New: around a match** (Utilities → Every server, all off until you turn them on)
+  - **Auto GLHF** and **Auto GG** say "glhf" when a match begins and "gg" when it ends. Message, wait and shortcut are yours to choose
+  - **Match summary**: a card with how long the match was, who was flagged and whom you reported
+  - **Report reminder**: lists in chat the players you confirmed but have not reported. Click a name to report them
 
-  **Corrected**
-  - After it updated itself, Vigil Inject connected to a game that was already open, although "Ask before connecting" was on. Now it asks
+  **New: servers and reports**
+  - Your servers are a real list now, and a profile can hold its own report command, with or without the reason
+  - A click on a chat alert to report is sent by Vigil and counted as a report
+
+  **Interface**
+  - Theme editor with a color field, more to adjust, and a code to share your theme
+  - Interface scale from 50% to 200%, a stronger backdrop blur, and no more color bands on dark themes
+  - Interface sounds in five packs, off by default
+  - Confirming a player is clearer, with the reasons sorted by suspicion. Some icons are redrawn
+  - You decide how long and how large a recording may become
+
+  **Checks**
+  - They judge as in 1.0-alpha.5
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
+  - What is new here was tested in Vigil's own test game, not yet on real servers: tell us if "gg", "glhf" or a report goes wrong
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.5-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.5-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.5-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.5.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.6-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.6-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.6-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.6.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.5.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.6.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

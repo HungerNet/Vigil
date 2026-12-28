@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.5-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.6-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
    1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
@@ -115,7 +115,8 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
 - **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
-- **SMPs and PvP servers:** type their addresses in Settings, or make a profile for them, and Vigil observes there by itself. PvP Club is known already.
+- **SMPs and PvP servers:** add them to the list in Settings, or make a profile for one, and Vigil observes there by itself. A profile also says how a player is reported there:
+  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club is known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
@@ -133,12 +134,12 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and two denickers — all
-  off until you turn them on.
+- **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
+  Fast Buy, Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
   bug reports.
-- **Yours:** nine themes plus a theme editor, rebindable shortcuts, full keyboard navigation,
-  higher-contrast text, motion settings and optional quiet interface sounds.
+- **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation,
+  an interface from half to twice the size, higher-contrast text, motion settings, and optional quiet sounds and clicks in five packs.
 
 ## Privacy
 
@@ -189,7 +190,7 @@ python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host bui
 Vigil is a Rust program: `Vigil.exe`, the launcher, and `Vigil.dll`, which runs in the game. The DLL is a small
 platform layer (its entry, the `SwapBuffers` and window hooks, the version handshake) and the game runtime over it, with
 the detection engine, the utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
-([RUST_PLAN.md](docs/history/RUST_PLAN.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
+([how](docs/HISTORY.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
 and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
@@ -198,7 +199,7 @@ objects, the probe game without a JDK.
 `Vigil.dll`. CMake builds both through cargo with their resources (`rust/crates/vigil-dll`, `vigil-launcher`). The
 version comes from `version.yaml`. The Java shims (`java/classes/`, embedded in the Rust runtime) are
 generated from `java/src` with `python tools/build_java.py`, which builds the Vigil mod's classes (`java/mod`,
-[docs/plans/MOD.md](docs/plans/MOD.md)) too; brand assets with
+[docs/DESIGN.md](docs/DESIGN.md)) too; brand assets with
 `python tools/make_brand_assets.py`. CI and releases: [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Layout
@@ -218,18 +219,18 @@ tests/           golden trace, fixtures and the C++ code's frozen results
                  (tests/jni), the launcher's test programs (tests/launcher)
 tools/           the comparison instruments and repository checks (tools/ci), Java and brand
                  asset builders
-docs/            architecture, validation, release process, audits and reports
+docs/            architecture, design, validation, release process
 ```
 
 ## Documentation
 
 **For players:** [What works where](docs/COMPATIBILITY.md) · [Privacy](docs/PRIVACY.md) · [Trust audit](docs/TRUST_AUDIT.md) · [Code signing](docs/CODE_SIGNING.md)
 
-**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
+**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
 
 **How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Tried against](docs/TRIED_AGAINST.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
 
-**Where it goes:** [Roadmap](ROADMAP.md) · [after that](FUTURE_ROADMAP.md) · [plans](docs/plans/) · [finished plans and reports](docs/history/README.md)
+**Where it goes:** [Roadmap](ROADMAP.md) · [History](docs/HISTORY.md)
 
 ## License
 

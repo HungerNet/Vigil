@@ -1,4 +1,4 @@
-// VigilProbeHost.dll: the probe game's native side (P9_PLAN.md §4.4), test code only.
+// VigilProbeHost.dll: the probe game's native side, test code only.
 //
 // The game's window as the product finds it: a Unicode window of class "LWJGL", visible (placed off-screen, never
 // activated), a GL context current on the client thread, SwapBuffers imported from GDI32 (so the
@@ -8,7 +8,7 @@
 // The launcher's handshake objects (Local\Vigil.Ready/Failed.<pid>, FailReason) are created here, so
 // a startup failure signals the probe instead of raising a message box.
 //
-// V13 (the world pass's GL drawing): glBeginWorld binds a framebuffer object (the window's own pixels
+// The world pass's GL drawing: glBeginWorld binds a framebuffer object (the window's own pixels
 // are undefined off-screen) with a fixed camera and a Minecraft-like state; glEndWorld reads its pixels
 // and the GL state the world pass left, as digests. Without framebuffer objects (GDI's GL 1.1) they say so.
 #include <windows.h>
@@ -63,7 +63,7 @@ LRESULT CALLBACK gameWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
 }
 
-// ── V13: the world pass into a framebuffer object ──────────────────────────────────────────────
+// ── The world pass into a framebuffer object ──────────────────────────────────────────────
 
 constexpr GLenum kFramebuffer = 0x8D40, kRenderbuffer = 0x8D41, kRgba8 = 0x8058, kDepth24 = 0x81A6,
                  kColorAttachment0 = 0x8CE0, kDepthAttachment = 0x8D00, kFramebufferComplete = 0x8CD5;
@@ -273,7 +273,7 @@ JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_overlayCounts(JNIEnv* env, jcl
     return out;
 }
 
-// V13: binds the framebuffer object for the world pass, cleared, with a fixed camera (a perspective
+// Binds the framebuffer object for the world pass, cleared, with a fixed camera (a perspective
 // projection, the modelview at the viewer) and the state Minecraft leaves for renderEntities.
 // False without framebuffer objects.
 JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass, jdouble x, jdouble y, jdouble z) {
@@ -308,7 +308,7 @@ JNIEXPORT jboolean JNICALL Java_vigilprobe_Host_glBeginWorld(JNIEnv*, jclass, jd
     return JNI_TRUE;
 }
 
-// V13: after the world pass: {the pixels' digest, the GL state's digest, the pixels drawn}; the
+// After the world pass: {the pixels' digest, the GL state's digest, the pixels drawn}; the
 // framebuffer object unbound. Null when glBeginWorld did not bind it.
 JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_glEndWorld(JNIEnv* env, jclass) {
     if (!g_fbo.ok) return nullptr;
@@ -355,7 +355,7 @@ JNIEXPORT jlongArray JNICALL Java_vigilprobe_Host_glEndWorld(JNIEnv* env, jclass
     return a;
 }
 
-// V13: vanilla RenderGlobal.drawOutlinedBoundingBox for the stand-in while the world pass is captured:
+// Vanilla RenderGlobal.drawOutlinedBoundingBox for the stand-in while the world pass is captured:
 // the bottom and top loops (GL_LINE_STRIP), then the four verticals (GL_LINES), coloured per vertex.
 JNIEXPORT void JNICALL Java_vigilprobe_Host_drawOutlinedBox(JNIEnv*, jclass, jdouble x0, jdouble y0, jdouble z0,
                                                              jdouble x1, jdouble y1, jdouble z1,
@@ -378,7 +378,7 @@ JNIEXPORT void JNICALL Java_vigilprobe_Host_drawOutlinedBox(JNIEnv*, jclass, jdo
     glEnd();
 }
 
-// V13: GL_RENDERER and GL_VERSION, the frozen digests' renderer.
+// GL_RENDERER and GL_VERSION, the frozen digests' renderer.
 JNIEXPORT jstring JNICALL Java_vigilprobe_Host_glRenderer(JNIEnv* env, jclass) {
     const char* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));

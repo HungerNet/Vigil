@@ -51,7 +51,10 @@ pub trait Host {
     fn settings(&mut self) -> &mut Settings;
     fn services(&self) -> &ServicesDriver;
     fn marks_path(&self) -> PathBuf;
-    fn report_player(&mut self, name: &[u8]);
+    /// With the server's own command; `reason` is for one that wants it.
+    fn report_player(&mut self, name: &[u8], reason: &[u8]);
+    /// Who was reported since Vigil started, in small letters, and when (the engine's time).
+    fn reported(&self) -> Vec<(Vec<u8>, f64)>;
     fn open_folder(&mut self, path: &[u8]);
     fn data_directory(&self) -> PathBuf;
     fn connected_to_hypixel(&self) -> bool;
@@ -128,12 +131,7 @@ fn setting_at(s: &Settings, r: &mut Reader<'_>) -> Option<usize> {
 }
 
 fn kind_of(k: i32) -> ActivityKind {
-    match k & 3 {
-        0 => ActivityKind::AutoWho,
-        1 => ActivityKind::FastBuy,
-        2 => ActivityKind::PartyChat,
-        _ => ActivityKind::PartyQueue,
-    }
+    usize::try_from(k).ok().and_then(|k| ActivityKind::ALL.get(k)).copied().unwrap_or_default()
 }
 
 /// Every setting's declaration.
@@ -309,6 +307,13 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             w.bool(l.hosted).bool(l.hypixel).bool(l.chat_reader).bool(l.bedwars_pregame).bytes(l.mode.as_bytes());
             w.i32(l.queue_max_party).bool(l.quick_buy_open);
         }
+        33 => {
+            let list = h.reported();
+            w.count(list.len());
+            for (name, at) in &list {
+                w.bytes(name).f64(*at);
+            }
+        }
         _ => return Vec::new(),
     }
     w.finish()
@@ -339,7 +344,9 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             None => 0,
         },
         10 => {
-            h.report_player(arg);
+            let mut parts = arg.splitn(2, |b| *b == b'\n');
+            let (name, reason) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+            h.report_player(name, reason);
             1
         }
         11 => {

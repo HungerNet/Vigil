@@ -5,11 +5,10 @@
 #
 #   Required:      lint · metadata · build (warnings as errors; every CTest but the probe game: the Rust
 #                  tests, the golden trace, and the engine, the services, the runtime, the interface and
-#                  the launcher against what the C++ code did on the same input, frozen before it was
-#                  removed; the Rust quality gates; self-check; embedded-runtime hash) ·
-#                  Linux and macOS (the library for each, its tests, the frozen recordings) · the Vigil mod's file ·
+#                  the launcher against what was recorded; the Rust quality gates; self-check; embedded-runtime hash) ·
+#                  Linux and macOS (the library for each, its tests, the frozen recordings) · the Vigil mod's file · the Java classes ·
 #                  "Validation complete"
-#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders, Java shim reproducibility;
+#   Informational: the probe game (Vigil.dll in a real JVM), UI smoke renders;
 #                  the macOS tests on Apple silicon are a workflow of their own (apple-silicon.yml)
 #
 # See docs/RELEASE_PROCESS.md and docs/VALIDATION.md.
@@ -101,7 +100,7 @@ jobs:
         working-directory: rust
         run: rustup toolchain install
 
-      - name: Configure (warnings are errors; the Rust workspace's tools and the parity instruments)
+      - name: Configure (warnings are errors; the Rust workspace's tools and the comparisons)
         run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_BUILD_RUST=ON
 
       - name: Build
@@ -109,7 +108,7 @@ jobs:
 
       # CMakeLists.txt says what each test compares. The interface's and the launcher's frames are drawn in memory
       # (this runner has a software OpenGL 1.1); the probe game follows Vigil's real-time timers and has a job of its own.
-      - name: Tests and parity instruments (every CTest but the probe game)
+      - name: Tests and comparisons (every CTest but the probe game)
         run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|ends|failure|perf|probe_gl)$"
 
       - name: Name the failed tests
@@ -123,7 +122,7 @@ jobs:
           $text = [System.Text.Encoding]::ASCII.GetString($dll)
           if (-not $text.Contains('(Vigil Rust engine, C ABI 8)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 8): it would have no detection engine." }
 
-      - name: Engine determinism under every parameter (the scenario corpus, run twice)
+      - name: The engine gives the same twice (every scene, with every parameter moved)
         shell: pwsh
         run: |
           $bin = "./build/cargo/release"
@@ -148,7 +147,7 @@ jobs:
         shell: pwsh
         run: |
           # P8: the shipped Vigil.exe is the Rust launcher cargo built (rust/crates/vigil-launcher). Its report
-          # against the C++ launcher's is part of the launcher instruments' frozen self-check matrix (§16).
+          # of damaged copies is part of launcher_parity.py.
           $rust = (Get-FileHash ./build/cargo/launcher/vigil-launcher.exe -Algorithm SHA256).Hash
           if ((Get-FileHash ./build/Release/Vigil.exe -Algorithm SHA256).Hash -ne $rust) { throw "build/Release/Vigil.exe is not the Rust launcher cargo built." }
           $report = Join-Path $PWD 'selfcheck.json'
@@ -202,7 +201,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
-      # What has nothing of Windows in it (docs/plans/LINUX_MACOS.md, X2).
+      # What has nothing of Windows in it (docs/DESIGN.md).
       CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll -p vigil-attach -p vigil-handshake -p vigil-launcher
     steps:
       - uses: actions/checkout@v7
@@ -335,7 +334,7 @@ jobs:
         run: |
           python3 tools/ci/mod_checks.py file --dll windows/Release/Vigil.dll --so linux/libvigil.so --dylib mac/libvigil.dylib --work "$RUNNER_TEMP/file"
           python3 tools/ci/mod_checks.py loads --so linux/libvigil.so --work "$RUNNER_TEMP/loads" --java "$JAVA_HOME/bin/java"
-      # docs/plans/INJECT_LINUX_MACOS.md
+      # docs/DESIGN.md
       - name: Vigil Inject for Linux, which carries that file, and for macOS, as its Mac made it
         env:
           VIGIL_VERSION: ${{ needs.metadata.outputs.version }}
@@ -388,7 +387,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     # Its events follow Vigil's real-time timers: a busy runner can shift them. The required form of these
-    # tests is the local gate before a release (docs/VALIDATION.md §17).
+    # tests is the local gate before a release (docs/VALIDATION.md).
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
@@ -411,7 +410,7 @@ jobs:
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The failure policy was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'failure' }
           python tools/ci/runtime_parity.py ends @game --harness ./harness/cargo/release/vigil-runtime-harness.exe --work ends | Tee-Object ends.txt
           if ($LASTEXITCODE -eq 77) { Write-Output "::notice::The game's end was skipped: no JDK or no OpenGL window." } elseif ($LASTEXITCODE -ne 0) { $failed += 'ends' }
-          if ($failed) { throw "The probe game differs: $failed (docs/VALIDATION.md §17)." }
+          if ($failed) { throw "The probe game differs: $failed (docs/VALIDATION.md)." }
           exit 0
       - name: Name the failed runs
         if: failure()
@@ -425,7 +424,7 @@ jobs:
     needs: build
     runs-on: windows-latest
     timeout-minutes: 30
-    # For looking at: the pictures are compared by the CTests of the build job (docs/VALIDATION.md §14, §15).
+    # For looking at: the pictures are compared by the CTests of the build job (docs/VALIDATION.md).
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
@@ -449,17 +448,16 @@ jobs:
           retention-days: 7
 
   java-shims:
-    name: Java shims reproducible (informational)
+    name: Java classes are their sources'
     runs-on: windows-latest
     timeout-minutes: 15
-    # javac output can differ across JDK patch releases; a difference is reported, not fatal.
-    continue-on-error: true
+    # Compiled with the Java that the committed classes were compiled with (tools/build_java.py): another one gives other bytes.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - shell: pwsh
         run: |
           python tools/build_java.py --javac "$env:JAVA_HOME\bin\javac.exe"
@@ -471,14 +469,14 @@ jobs:
     if: always()
     outputs:
       ok: ${{ steps.required.outputs.ok }}
-    needs: [lint, metadata, build, linux, mac, mac-other, mod]
+    needs: [lint, metadata, build, linux, mac, mac-other, mod, java-shims]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Required checks
         id: required
         run: |
-          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }} linux=${{ needs.linux.result }} mac=${{ needs.mac.result }} mac-other=${{ needs.mac-other.result }} mod=${{ needs.mod.result }}"
+          echo "lint=${{ needs.lint.result }} metadata=${{ needs.metadata.result }} build=${{ needs.build.result }} linux=${{ needs.linux.result }} mac=${{ needs.mac.result }} mac-other=${{ needs.mac-other.result }} mod=${{ needs.mod.result }} java-shims=${{ needs.java-shims.result }}"
           test "${{ needs.lint.result }}" = success
           test "${{ needs.metadata.result }}" = success
           test "${{ needs.build.result }}" = success
@@ -486,4 +484,5 @@ jobs:
           # Either Mac's: the other one runs only when GitHub had no Mac of the first kind.
           case "${{ needs.mac.result }} ${{ needs.mac.outputs.began }} ${{ needs.mac-other.result }}" in 'success yes skipped' | *'  success') ;; *) exit 1 ;; esac
           test "${{ needs.mod.result }}" = success
+          test "${{ needs.java-shims.result }}" = success
           echo "ok=true" >> "$GITHUB_OUTPUT"

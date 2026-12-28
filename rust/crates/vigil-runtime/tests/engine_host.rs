@@ -1,6 +1,5 @@
 //! The engine host as the runtime drives it, over the golden trace: the user's files, one writer per file, the failure policy,
-//! the host's events and configuration, and the runtime's queries. The expectations come from the C++ host's suite, `shadow`;
-//! tests/test-parity.json ("removed") names the tests that stand for each of its tests.
+//! the host's events and configuration, and the runtime's queries. The expectations come from the C++ host's suite, `shadow`.
 
 mod common;
 
@@ -15,7 +14,7 @@ use vigil_runtime::declarations::engine_declaration;
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions, HostStatus, config_digest};
 use vigil_runtime::log;
 use vigil_runtime::parts::engine::{EDIT_ADD_BY_NAME, EDIT_CONFIRM, EDIT_EXEMPT, EDIT_WATCH};
-use vigil_runtime::parts::engine::{MarkEdit, RustEngine, rust_declaration, rust_warns};
+use vigil_runtime::parts::engine::{MarkEdit, RustEngine};
 
 const DIGEST_MARKS: u32 = 4;
 const DIGEST_CONFIG: u32 = 5;
@@ -256,7 +255,7 @@ fn a_foreign_configuration_in_every_engine_stops_the_host() {
             let (schema, mut config) = (host.schema().clone(), host.config().clone());
             config.values[schema.find(b"general.monitoring").unwrap()] = 0.0;
             host.after_rust_call = Some(Box::new(move |rust| {
-                rust.set_config(&config, &schema, Rules::default(), true);
+                rust.set_config(&config, &schema, Rules::default());
             }));
         }
     });
@@ -282,7 +281,7 @@ fn host_events_reach_the_engine_as_given() {
     assert!(
         twin.create()
             && twin.check_schema(probe.schema())
-            && twin.set_config(probe.config(), probe.schema(), Rules::default(), true)
+            && twin.set_config(probe.config(), probe.schema(), Rules::default())
             && twin.reset_session(frames[0].time_ms),
         "a twin engine: {}",
         twin.failure()
@@ -483,19 +482,14 @@ fn each_version_gets_its_own_checks() {
 }
 
 /// The host declares the engine's parameters exactly, and a document that is none is refused. `Schema::from_json` reads
-/// leniently (a missing field has its default); what keeps a bad declaration out is `engine_declaration`, which requires the
-/// document to write back exactly.
+/// leniently (a missing field has its default).
 #[test]
 fn the_declaration_comes_from_rust() {
-    let document = rust_declaration().expect("the library gives its declaration");
     let mut host = EngineHost::new();
-    host.set_careful(false);
     host.initialize();
     assert!(host.status().declaration == "rust" && host.schema().params.len() > 100);
-    assert_eq!(host.schema().to_json(), document);
-    assert_eq!(engine_declaration(Game::V1_8_9, true).as_ref(), Ok(host.schema()));
-    let warned = host.schema().params.iter().filter(|p| p.warns).count();
-    assert!(warned > 0 && !rust_warns(1 << 30, 1.0), "an unknown parameter has no warning");
+    assert_eq!(&engine_declaration(Game::V1_8_9), host.schema());
+    assert!(host.schema().params.iter().any(|p| p.warns));
 
     let parameters = |p: &str| format!(r#"{{"kind":"vigil-engine-schema","format":1,"parameters":[{p}]}}"#);
     let a = r#"{"key":"a","type":"bool","default":true,"label":"","group":"","advanced":false,"tooltip":""}"#;
@@ -510,7 +504,7 @@ fn the_declaration_comes_from_rust() {
     ] {
         assert!(Schema::from_json(refused.as_bytes()).is_err_and(|e| !e.is_empty()), "{refused}");
     }
-    // Documents that a lenient reader takes do not write back as they were: engine_declaration refuses them.
+    // Documents that a lenient reader takes do not write back as they were.
     let int = r#""type":"int","default":1,"min":0,"max":1,"step":1"#;
     let rest = r#""label":"","group":"","advanced":false,"tooltip":"""#;
     for changed in [

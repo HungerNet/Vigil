@@ -4,7 +4,7 @@
 //! It draws inside another program's frame, so it saves all state it touches and gives it back, also when it is left by a panic.
 //! It asks OpenGL for nothing that the context does not know: the game writes such errors to its log.
 
-use crate::draw::{Backend, Command, Format, Frame, Texture, TextureId, TextureOp, Vertex};
+use crate::draw::{Backend, Command, Format, Frame, Texture, TextureId, TextureOp, Vertex, wider};
 use crate::sys::modern::*;
 use crate::sys::*;
 use std::collections::HashMap;
@@ -325,7 +325,7 @@ impl Gl3 {
             }
         }
         // The quads, four corners each, in the order they are drawn.
-        let mut corners: Vec<Vertex> = Vec::with_capacity(13 * 4);
+        let mut corners: Vec<Vertex> = Vec::with_capacity(29 * 4);
         let mut quad = |from: (i32, i32), to: (i32, i32), alpha: f32, off: [f32; 2]| {
             let (du, dv) = (off[0] / from.0 as f32, off[1] / from.1 as f32);
             let (w, y0, y1) = (to.0 as f32, (h0 - to.1) as f32, h0 as f32);
@@ -342,12 +342,20 @@ impl Gl3 {
         for (i, t) in taps.iter().enumerate() {
             quad((w1, h1), (w2, h2), 1.0 / (i as f32 + 1.0), *t);
         }
+        let again = wider(strength);
+        for reach in &again {
+            for (i, t) in taps.iter().enumerate() {
+                quad((w2, h2), (w2, h2), 1.0 / (i as f32 + 1.0), t.map(|t| t * reach));
+            }
+        }
+        let strength = strength.min(1.0);
         quad((w0, h0), (w0, h0), 1.0, [0.0; 2]);
         for (i, t) in taps.iter().enumerate() {
             let a = (strength * 0.25) / crate::cpp::maxf(1e-4, 1.0 - (3 - i as i32) as f32 * strength * 0.25);
             quad((w2, h2), (w0, h0), a, [t[0] * 0.5, t[1] * 0.5]);
         }
-        let indices: Vec<u32> = (0..13).flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| q * 4 + i)).collect();
+        let indices: Vec<u32> =
+            (0..corners.len() as u32 / 4).flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| q * 4 + i)).collect();
         let [whole, quarter, tenth] = self.blur_tex;
         with_arrays(&mut self.blur, &corners, &indices, |quads| {
             let copy = |tex: u32, w: i32, h: i32| {
@@ -359,10 +367,15 @@ impl Gl3 {
             copy(quarter, w1, h1);
             quads.draw(4 * 6, 4 * 6);
             copy(tenth, w2, h2);
+            for i in 0..again.len() {
+                quads.draw((8 + i * 4) * 6, 4 * 6);
+                copy(tenth, w2, h2);
+            }
+            let last = 8 + again.len() * 4;
             glBindTexture(TEXTURE_2D, whole);
-            quads.draw(8 * 6, 6);
+            quads.draw(last * 6, 6);
             glBindTexture(TEXTURE_2D, tenth);
-            quads.draw(9 * 6, 4 * 6);
+            quads.draw((last + 1) * 6, 4 * 6);
         });
     }
 }

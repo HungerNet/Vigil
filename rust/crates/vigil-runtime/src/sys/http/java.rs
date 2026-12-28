@@ -1,4 +1,4 @@
-//! Through the Java that Vigil runs in (docs/plans/LINUX_MACOS.md, X4), which knows the computer's certificates and proxy.
+//! Through the Java that Vigil runs in (docs/DESIGN.md), which knows the computer's certificates and proxy.
 
 use super::Response;
 use crate::{java, sys};

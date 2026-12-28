@@ -6,7 +6,7 @@ question before it connects, and its removal. The games are small Java programs 
 
 It works with this Mac's own applications folder and with the user's own Vigil data, and moves the mouse: it is made for a computer that is thrown
 away afterwards (GitHub's), so it wants `--here` and refuses when a Vigil is there already. The pictures are in DIR.
-docs/plans/INJECT_LINUX_MACOS.md
+docs/DESIGN.md
 """
 import argparse
 import os

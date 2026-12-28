@@ -2,8 +2,8 @@
 
 For developers working on Vigil. How the pieces fit, where data flows, which thread owns what,
 what is persisted, and which boundaries must not be crossed. Testing is in
-[VALIDATION.md](VALIDATION.md); releases in [RELEASE_PROCESS.md](RELEASE_PROCESS.md); the
-long-term Rust plan in [../RUST_PLAN.md](history/RUST_PLAN.md).
+[VALIDATION.md](VALIDATION.md); releases in [RELEASE_PROCESS.md](RELEASE_PROCESS.md); why
+things are as they are in [DESIGN.md](DESIGN.md).
 
 ## 1. Shape
 
@@ -21,7 +21,7 @@ long-term Rust plan in [../RUST_PLAN.md](history/RUST_PLAN.md).
 ```
 
 Both products are Rust, and cargo links both. The C++ engine, services, interface, launcher, runtime and platform
-were replaced one after the other and removed ([RUST_PLAN.md](history/RUST_PLAN.md)); what they did is kept as frozen
+were replaced one after the other and removed ([HISTORY.md](HISTORY.md)); what they did is kept as frozen
 references that every build is compared with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the
 C++ file each part was ported from; those files are in the git history (the last commit with the C++ runtime is
 `227451b`, with the C++ platform `2d150be`).
@@ -38,7 +38,7 @@ C++ file each part was ported from; those files are in the git history (the last
 | `vigil-app` | `vigil-ui`, `vigil-detection`, `vigil-formats` | The host bridge's queries and actions | `unsafe`; JNI |
 | `vigil-ui` | `vigil-detection` (printf) | OpenGL (`gl1.rs`, old, and `gl3.rs`, 3.2 core and newer, only: shapes and text write a list of triangles, a back end draws it), GDI, winmm, the clipboard | `unsafe` outside `sys.rs` and its part `sys/modern.rs` |
 | `vigil-launcher` | `vigil-handshake`, `vigil-ui`, `vigil-formats`; on Linux and macOS `vigil-attach` | Windows: Win32, COM, version.dll, WinHTTP and CNG (updates). Linux: X11 and D-Bus over their sockets. macOS: AppKit | JNI; anything of the game's process; `unsafe` outside `sys.rs`, `sys/` and `unix/mac/objc.rs` |
-| `vigil-attach` | `vigil-handshake` | Unix sockets and a signal: how Vigil Inject comes into a game on Linux and macOS ([plans/INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
+| `vigil-attach` | `vigil-handshake` | Unix sockets and a signal: how Vigil Inject comes into a game on Linux and macOS ([DESIGN.md](DESIGN.md)) | The game's memory; what the game was started with, but for its version; `unsafe` outside `sys.rs` |
 
 **The platform (`vigil-platform`).** It knows the runtime only as the trait `Runtime`: start, attach, detach,
 initialize, schedule the pump, swap, window message, the log line and the tape's marks. `vigil-dll/src/join.rs` implements it
@@ -71,7 +71,7 @@ tools, `ui_driver.rs` and `ui_host.rs` the interface; `registry.rs` and `declara
 * **The tape (`vigil-jni`).** With `diagnostics.recordTape`, every call across the runtime's boundary — JNI,
   the components, Win32, clocks, files, HTTPS — is recorded in order with its arguments and result
   (`tapes/*.vtape`; it holds names and chat, is off by default, and stops after 10 minutes). `vigil-runtime-harness replay`
-  runs the same runtime against the tape and compares every call (VALIDATION.md §17).
+  runs the same runtime against the tape and compares every call ([VALIDATION.md](VALIDATION.md)).
 
 **The parts (`vigil-runtime/src/parts/`).** The runtime holds the engine, the services and the interface each in a `Part`:
 every call goes through one place that catches a panic, refuses every later call of a part that had one, and writes the
@@ -104,10 +104,10 @@ is the icon beside the clock (`sys/tray.rs`). Its menu is drawn in memory (`menu
 desktop draws it. Every two seconds `background.rs` looks at the list of windows, `watch.rs` picks
 each supported game once, and `flow.rs` does the same work as for the window. `install.rs` puts the program, the shortcut and
 the registry's entries into their places and removes them, `ask.rs` is what the window asks before that, and `update.rs` looks for
-a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The plan with its reasons: [INSTALLING.md](plans/INSTALLING.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
+a signed newer version (`sys/http.rs`, `sys/crypto.rs`). The reasons: [DESIGN.md](DESIGN.md). The rest: the taskbar label (`taskbar.rs`), `launcher.log`, the 2.0
 migration (`paths.rs`), `--self-check` and `--version` (`selfcheck.rs`), the frame on `vigil-ui` (`view.rs`).
 On Linux and macOS the same crate is `vigil-inject`: the window's course (`window.rs`), the questions, the waiting Vigil and the updates are the same code;
-`src/unix` has the way into the game, the window, the icon and the installation ([INJECT_LINUX_MACOS.md](plans/INJECT_LINUX_MACOS.md)).
+`src/unix` has the way into the game, the window, the icon and the installation ([DESIGN.md](DESIGN.md)).
 
 ## 2. Data flow (one client tick)
 
@@ -141,9 +141,10 @@ On Linux and macOS the same crate is `vigil-inject`: the window's course (`windo
                         restarts them (once per game start), a second failure stops them
      dispatchAlerts ── query_alerts(after) → chat line, Minecraft sound
      announceMatch ─── query_state → BriefingClock; query_players → the chat briefing line
+     afterTheMatch ─── the end's line, or the world left → "gg", and who is confirmed and not reported
      handleMenu ────── opens/closes the host screen (an interface that stopped: a chat notice)
  Render thread (SwapBuffers hook)
-   UiDriver::render ── the Rust interface: menu (pages) or HUD (notifications, briefing, notices);
+   UiDriver::render ── the Rust interface: menu (pages) or HUD (notifications, briefing, summary, notices);
                        a failure: a fresh interface (once per game start), then none
    onRenderEntities ── the world highlight: query_players → highlight_style; colors
                        from the Rust theme (parts::interface::theme_highlight)
@@ -190,22 +191,22 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 
 | Path | Owner | Format | Version rules |
 |---|---|---|---|
-| `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back (so are `diagnostics.runtime` and `diagnostics.jniShadow` of 1.0-dev.33 and .34, which do nothing since) |
+| `config.json` | `Settings` | `{format:1, writtenBy, settings{}}` | Unknown keys are kept and written back; those of settings that are gone (`registry.rs`, `GONE`) are left out |
 | `history/players.json` | The Rust engine's session | cross-session player history | — |
 | `history/marks.json` | The Rust engine's marks (the Rust interface edits the engine after its frame); without a running engine, the interface's own store | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
 | `profiles/*.json` | The Rust interface's records service (`SnapshotStore`) | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
-| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped 45 min / 128 MB. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
+| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Data changes. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
 | `tapes/*.vtape` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory and the version (`secrets.rs`) |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |
 | `runtime/Vigil-<ver>.dll` | launcher | the extracted runtime | SHA-256 + version verified before use |
-| `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([MOD.md](plans/MOD.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
+| `mod/<hash>/Vigil-mod.dll` | the Vigil mod ([DESIGN.md](DESIGN.md)) | the same runtime, for Java to load | Compared with the mod's own copy at every start; earlier versions' are removed |
 | `run/` | Vigil Inject on Linux and macOS | empty files, held locked | What one running Vigil tells another (`signals.rs`); Windows has named events for it |
-| `launcher.json` | launcher | `{looksForUpdates, lookedAt, told}` | Only an installed Vigil that can update. The start with Windows is not here: the registry's entry is the switch |
+| `launcher.json` | launcher | `{looksForUpdates, lookedAt, told, asksFirst, opened}` | Only an installed Vigil. The start with Windows is not here: the registry's entry is the switch |
 
 **When the game ends.** `config.json` is written a second after a change and the history once a minute. What is newer is
 written at two moments. When the game's window closes (`WM_CLOSE`, `WM_DESTROY`), the settings and the history are saved and
@@ -225,6 +226,8 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-runtime/src/game/sampler.rs` | JNI reads into `PlayerFrame`, and the report of what was found |
 | `vigil-runtime/src/game/world_render/` (`mod`, `lookup`, `hook`, `draw`) | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
 | `vigil-runtime/src/game/{alerts,chat_language}.rs` | The chat lines, the briefing's line, the highlight's style, `/vigil` lookups: pure functions of the query answers. The tiers, their shapes and who is in the briefing are `vigil-app/src/language.rs`, for the menu too |
+| `vigil-runtime/src/game/greeting.rs` | "glhf": which beginnings of a match count |
+| `vigil-runtime/src/game/after_match.rs` | "gg", the reminder, and who was reported: from the menu, by a click in the chat (which only writes the command; Vigil sends it) or typed |
 | `vigil-runtime/src/game/bytecode.rs`, `java/` | The Java classes Vigil defines in the game, embedded from `java/classes` (built from `java/src` by `tools/build_java.py`) |
 | `vigil-runtime/src/{host,services,ui_driver,ui_host}.rs` | The engine host, the services driver, the interface's driver and host bridge |
 | `vigil-runtime/src/{registry,declarations,support}.rs` | The settings registry and `config.json`, every declaration, the engine's snapshot, the trace writer |
@@ -233,15 +236,14 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `rust/crates/vigil-app` | The interface: pages, HUD, onboarding, shell, records, search; the host bridge (`host.rs`, `wire.rs`), the marks edits |
 | `rust/crates/vigil-launcher` | `Vigil.exe`; `vigil-inject` for Linux and macOS; `vigil-launcher-harness` |
 | `assets/resources.h` | Resource ids shared by the `.rc` scripts and their readers: the fonts, the icon, the embedded runtime (twin: `vigil-launcher/src/lib.rs` `res`) |
-| `vigil-runtime-harness` | A tape dumped, checked, summarized or replayed; the engine host, services, text, registry and transport instruments (VALIDATION.md §17) |
-| `vigil-app-preview` | The interface outside the game: a simulated arena under the engine host; a window, captures, scripts, probes, planted failures (VALIDATION.md §15) |
+| `vigil-runtime-harness` | A tape dumped, checked, summarized or replayed; the engine host, services, text, registry and transport instruments ([VALIDATION.md](VALIDATION.md)) |
+| `vigil-app-preview` | The interface outside the game: a simulated arena under the engine host; a window, captures, scripts, probes, planted failures ([VALIDATION.md](VALIDATION.md)) |
 | `tests/probe-game/` | The probe game: Java stand-ins of Minecraft's classes and a native window, for `Vigil.dll` in a real JVM |
-| `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher's instruments (VALIDATION.md §16) |
+| `tests/launcher/`, `tests/fixtures/launcher-reference/` | The launcher's instruments ([VALIDATION.md](VALIDATION.md)) |
 
 ## 6. The engine contract (what a port must preserve)
 
-Written for the C++ engine and preserved by the Rust port: the contract is anchored to the C++ engine's last
-outputs (`tests/fixtures/engine-reference`, VALIDATION.md §9). A deliberate change of any point below is a
+Held to what the engine was recorded to do (`tests/fixtures/engine-reference`, [VALIDATION.md](VALIDATION.md)). A deliberate change of any point below is a
 behavior change, reviewed as such.
 
 * **Input:** a sequence of `WorldFrame`s and an `EngineConfig`, which may be
@@ -259,7 +261,7 @@ behavior change, reviewed as such.
 * **Comparison:** an outcome (`vigil-detection/src/replay.rs`, `replay-check`) reduces an engine's state to
   what two implementations must agree on (per player and check: observations, detections, confidence);
   `vigil-parity` compares the *full* state (every evidence value, contribution, timeline entry and alert)
-  across a scenario corpus and every parameter (VALIDATION.md §9).
+  across a scenario corpus and every parameter ([VALIDATION.md](VALIDATION.md)).
 * **Order is part of the contract:** the engine visits entities in `std::unordered_map<int, …>`
   order, which decides the order records are created, evidence and detection ids are assigned,
   alerts are queued and equal combat candidates are tie-broken. A port reproduces MSVC's iteration
@@ -288,7 +290,7 @@ behavior change, reviewed as such.
 4. JNI calls happen on the Minecraft thread only, through `vigil-runtime/src/game`.
 5. The UI never blocks: file and network work is small (records) or on the identity worker.
 6. Persisted formats carry a format number; readers never destroy what they don't understand.
-7. Every entry of the runtime and of the component boundary catches panics (RUST_PLAN §5); a failure restarts
+7. Every entry of the runtime and of the component boundary catches panics; a failure restarts
    or stops the part, it never reaches the game.
 8. One writer per file: the Rust engine while it runs; the interface's standby store only when no
    Rust engine is left.

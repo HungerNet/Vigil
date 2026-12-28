@@ -7,7 +7,7 @@ use super::prelude::*;
 use crate::body::WIND_CHARGE;
 
 const PEARL: i32 = 368;
-/// What is in the hand for no longer than this (ticks) was taken, thrown and put away at once. (Vape v4: the pearl at 51 of 51, or, where it
+/// What is in the hand for no longer than this (ticks) was taken, thrown and put away at once. (A cheat client: the pearl at 51 of 51, or, where it
 /// waits before the wind charge, the wind charge at 25 of 26; by hand three ticks and more.)
 const AT_ONCE: Tick = 1;
 /// A pearl or a wind charge that stays for longer than this belongs to something else (ticks).

@@ -60,7 +60,7 @@ struct Seen {
 #[derive(Default)]
 struct VelocityState {
     pending: Vec<Pending>,
-    /// Hits that moved them too little, as long as the push can still come. (The C++ engine did not wait for it.)
+    /// Hits that moved them too little, as long as the push can still come.
     held: VecDeque<(Pending, Seen)>,
     /// How long after a hit they were lifted, the last times (ticks).
     answers: VecDeque<Tick>,
@@ -157,13 +157,11 @@ struct Velocity {
     eval_ticks: ParamId,
     min_rise: ParamId,
     min_push: ParamId,
-    /// What the C++ engine did not look at.
-    newer: bool,
     i_cut: i32,
     min_kept: ParamId,
 }
 
-pub fn make(newer: bool) -> Check {
+pub fn make() -> Check {
     let mut b = CheckBase::new(
         "velocity",
         "Velocity",
@@ -174,7 +172,7 @@ pub fn make(newer: bool) -> Check {
     b.def_alert = 70.0;
     b.def_half_life = 45.0;
     b.def_min_evidence = 3;
-    Check::new(b, Box::new(Velocity { newer, ..Velocity::default() }))
+    Check::new(b, Box::new(Velocity::default()))
 }
 
 impl CheckImpl for Velocity {
@@ -220,9 +218,6 @@ impl CheckImpl for Velocity {
             "Displacement away from the attacker below which the push counts as cancelled.",
         );
         r.preset(self.min_push, 0.08, 0.15, 0.22);
-        if !self.newer {
-            return;
-        }
         self.i_cut = r.indicator(
             "cut",
             "Push cut short",
@@ -287,13 +282,9 @@ impl CheckImpl for Velocity {
 
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<VelocityState>(s);
-        if self.newer {
-            self.fly(ctx, t, &mut st.flight, &mut st.cuts, &mut st.falls, st.lifted);
-        }
+        self.fly(ctx, t, &mut st.flight, &mut st.cuts, &mut st.falls, st.lifted);
         let now = ctx.tick();
-        let waits = self.newer || ctx.game() != Game::V1_8_9;
-        if waits
-            && t.position_updated()
+        if t.position_updated()
             && t.back(1).on_ground
             && t.cur().pos[1] - t.back(1).pos[1] > LATE_LIFT
             && let Some(late) = after_a_hit(t, 0)
@@ -323,11 +314,7 @@ impl CheckImpl for Velocity {
             }
             let p = st.pending.remove(i);
             let Some(seen) = self.evaluate(ctx, t, &p) else { continue };
-            if waits {
-                st.held.push_back((p, seen));
-            } else {
-                self.accuse(ctx, t, &p, &seen);
-            }
+            st.held.push_back((p, seen));
         }
     }
 }
@@ -659,8 +646,7 @@ impl Velocity {
         let quality = t.data_quality(k_hit);
         let (mut max_rise, mut push) = (-1e9, -1e9);
         // Who runs at the attacker, or begins to after the hit, does so until it reaches them, and that way is not the push's: it counts
-        // from where they turned round. (The C++ engine measured from the hit.)
-        let turns = ctx.careful();
+        // from where they turned round.
         let mut nearest = 0.0;
         // (Newer than 1.8.9: the tick of the hit itself, too.)
         let mut k = if ctx.game() == Game::V1_8_9 { k_hit - 1 } else { k_hit };
@@ -668,9 +654,7 @@ impl Velocity {
             let bp = pos(t.back(k));
             max_rise = cpp::max(max_rise, bp.y - p.pos0.y);
             let away = (bp - p.pos0).horizontal().dot(&p.dir);
-            if turns {
-                nearest = cpp::min(nearest, away);
-            }
+            nearest = cpp::min(nearest, away);
             push = cpp::max(push, away - nearest);
             k -= 1;
         }

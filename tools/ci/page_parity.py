@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Page references (RUST_PLAN P7C completion, P7C_COMPLETION_PLAN.md §4.2, V1): the Rust interface shows
+"""Page references: the Rust interface shows
 and does what the C++ interface did when it was removed.
 
-Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. P7C-1 removed the C++
+Until 1.0-dev.28 a preview drew both interfaces in one process and compared them. 1.0-dev.29 removed the C++
 interface; before it did, every capture was frozen from that comparison into
 tests/fixtures/ui-reference/pages.json: the frame's digest (FNV-1a 64 of its RGBA bytes) and every probe
 (focus order and focused control, navigation state, labels, search results). The check now runs the Rust
 interface (`vigil-app-preview --reference`: fixed clock, fixed version, the world band cleared) and
 compares both. Nothing differs from run to run, so the tolerance is 0.
 
-  views     every page, tab, overlay and state (V1) under every theme at 0.8 and 1.4, and at 1.0 under
+  views     every page, tab, overlay and state under every theme at 0.8 and 1.4, and at 1.0 under
             theme 0; the state, focus and labels probes after the capture
   keyboard  scripted key sequences (Tab, Shift+Tab, Ctrl+1..7, Ctrl+K, /, arrows, Enter, Backspace,
-            Escape layering) with a probe after every key (V3)
-  search    a corpus of queries; the result lists (group, score, title, subtitle) (V4)
+            Escape layering) with a probe after every key
+  search    a corpus of queries; the result lists (group, score, title, subtitle)
 
 The frames are drawn in memory (vigil_ui::soft), the same on every computer, so their digests are exact everywhere; where there
 is a graphics card (--both, the default) its last frame must also be close to the one drawn in memory. Without one (hosted
@@ -45,6 +45,9 @@ VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN = 37, 38, 39, 40
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "pages.json")
 
+# A server where a report wants its reason.
+OWN_WITH_REASON = '{"profiles":[{"name":"Friends","addresses":["example.net"],"report":"/report <player> <reason>"}]}'
+
 # Each view: name, preview arguments, script lines ("frame action args"; the page opens at frame 1).
 VIEWS = [
     ("overview", ["--page", "overview"], []),
@@ -70,8 +73,14 @@ VIEWS = [
     ("player-behavior", ["--page", "players", "--player", "Kestrel", "--tab", "behavior"], []),
     ("player-identity", ["--page", "players", "--player", "Kestrel", "--tab", "identity"], []),
     ("player-confirm", ["--page", "players", "--player", "Morrow", "--option", "confirm"], []),
+    ("player-confirmed", ["--page", "players", "--player", "Kestrel", "--option", "confirm"], []),
+    ("player-confirm-several", ["--page", "players", "--player", "Lowhop_", "--option", "confirm"], []),
+    ("player-report", ["--page", "players", "--player", "Lowhop_", "--option", "report"],
+     ["0 server play.example.net", f"0 set servers.own|{OWN_WITH_REASON}"]),
     ("player-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], []),
     ("records", ["--page", "records"], []),
+    ("records-reasons", ["--page", "records"],
+     ["8 move 990 438", "9 down 990 438", "10 up 990 438", "11 move 700 800"]),
     ("records-1", ["--page", "records", "--option", "records=1"], []),
     ("records-2", ["--page", "records", "--option", "records=2"], []),
     ("records-3", ["--page", "records", "--option", "records=3"], []),
@@ -94,8 +103,11 @@ VIEWS = [
     ("confirmed-half-screen", ["--page", "records", "--option", "records=0", "--size", "960x1080"], []),
     ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
+    ("utilities-on", ["--page", "utilities"],
+     ["0 set utilities.autoGlhf 1", "0 set utilities.autoGg 1", "0 set utilities.matchSummary 1", "0 set utilities.reportReminder 1"]),
     ("utilities-below", [*"--page utilities --mouse 900,700 --wheel -12 --frames 60".split()], []),
-    ("utilities-everywhere", ["--page", "utilities", "--option", "utility-tab=1"], []),
+    ("utilities-hypixel", ["--page", "utilities", "--option", "utility-tab=1"], []),
+    ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
     ("search-empty", ["--page", "overview", "--search", "-"], []),
@@ -121,6 +133,8 @@ VIEWS = [
     ("hud-late", ["--hud", "--frames", "600"], []),
     ("hud-detailed", ["--hud"], ["0 set ui.toastSize 1"]),
     ("hud-below", ["--hud"], ["0 set ui.toastPosition 3"]),
+    ("hud-summary", ["--hud", "--frames", "60"],
+     ["0 set utilities.matchSummary 1", "3 said Winner:"]),
     ("activation", ["--activation", "--frames", "40"], []),
     ("theme-transition", ["--page", "overview", "--transition-to", "2", "--transition-frames", "6"], []),
 ] + [
@@ -131,12 +145,16 @@ VIEWS = [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
                                 "--frames", "60"], ["0 set ui.theme 9"]),
-    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
-                                "--frames", "70"], ["0 set ui.theme 9", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360"]),
+    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=43", "--frames", "100"],
+     ["0 set ui.theme 9", "80 key 13"]),
+    ("settings-small", ["--page", "settings", "--section", "accessibility"], ["0 set ui.scale 0.5", "0 set ui.sounds 1"]),
+    ("overview-large", ["--page", "overview"], ["0 set ui.scale 2"]),
+    ("overview-blur-most", ["--page", "overview"], ["0 set ui.blur 3"]),
     ("settings-scrolled", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-8",
                            "--frames", "60"], []),
     ("settings-own-servers", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-12", "--frames", "60"],
-     ['0 set servers.own {"profiles":[{"name":"Friends","kind":"smp","addresses":["play.example.net","10.0.0.7"]},{"name":"Arena","kind":"pvp"}]}']),
+     ['0 set servers.own {"profiles":[{"name":"Friends","kind":"smp","addresses":["play.example.net","10.0.0.7"]},{"name":"Arena","kind":"pvp"}]}',
+      "0 set servers.smp|survival.example.net, 10.0.0.9", "0 set servers.pvp|duels.example.net"]),
     ("settings-advanced-changed", ["--page", "settings", "--section", "advanced"],
      ["2 set combat.range 8", "5 move 900 600", "20 wheel -40"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),
@@ -175,9 +193,8 @@ KEYBOARD = [
     ("kb-escape-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], keys(3, VK_DOWN, VK_ESCAPE, VK_ESCAPE)),
     ("kb-escape-search", ["--page", "overview", "--search", "kes"], keys(3, VK_ESCAPE, VK_ESCAPE)),
     # A popup (the theme editor's "Start from" dropdown) is the innermost layer: Escape closes it first.
-    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance"],
-     ["0 set ui.theme 9", "2 move 900 600", "3 wheel -8", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360",
-      "54 trace state"] + keys(55, VK_ESCAPE, VK_ESCAPE)),
+    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=43"],
+     ["0 set ui.theme 9", "80 key 13", "90 trace state"] + keys(91, VK_ESCAPE, VK_ESCAPE)),
     ("kb-onboarding", ["--onboarding", "0"], keys(4, VK_RIGHT, VK_RIGHT, VK_LEFT, TAB, TAB, VK_ESCAPE)),
     ("kb-picker", ["--page", "records", "--option", "add"], ["3 char Ve"] + keys(5, VK_DOWN, VK_UP, VK_ESCAPE)),
 ]
@@ -236,12 +253,12 @@ def digest_of(text, side):
 
 
 def repairs_bad(text):
-    """V6 since the P7D completion (no view is left to repair): the Rust engine ran throughout - the engine
+    """The engine ran throughout - the engine
     host is running, or restarted where the case asked for it (--restart-at), never stopped or unavailable."""
     m = re.search(r"engine host: (\w+), \d+ frames, \d+ runtime queries, (\d+) restarts", text)
     if m is None:   # a run that ends before the capture (the refused interface) prints none, as before
         return []
-    return [] if m.group(1) in ("running", "restarted") else [("engine host (V6)", "running", m.group(1))]
+    return [] if m.group(1) in ("running", "restarted") else [("engine host", "running", m.group(1))]
 
 
 def body_hash(body):

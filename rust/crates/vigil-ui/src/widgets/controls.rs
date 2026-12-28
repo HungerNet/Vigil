@@ -7,6 +7,7 @@ use crate::cpp::{clampd, clampf, clampi, maxd, maxf, minf};
 use crate::font::{Align, type_};
 use crate::gfx::{Color, Rect};
 use crate::icons::{Icon, draw_icon};
+use crate::sound::Sound;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonKind {
@@ -84,6 +85,9 @@ pub fn icon_button(ui: &mut Ui, id: Id, rc: Rect, icon: Icon, tip: &str, active_
 pub fn toggle(ui: &mut Ui, id: Id, rc: Rect, on: bool) -> bool {
     let t = ui.th();
     let (clicked, h, held) = ui.pressable(id, &rc.inset(-4.0));
+    if clicked {
+        ui.heard = Some(if on { Sound::Off } else { Sound::On });
+    }
     let k = ui.spring_to(mix_id(id, 1), if on { 1.0 } else { 0.0 }, motion::TOGGLE.stiffness, motion::TOGGLE.damping);
     let hv = ui.anim(mix_id(id, 2), if h { 1.0 } else { 0.0 }, motion::HOVER);
     let kc = clampf(k, 0.0, 1.0);
@@ -164,6 +168,9 @@ pub fn slider(
                 set_value(value, mx);
             }
         }
+    }
+    if changed {
+        ui.heard = Some(Sound::Tick);
     }
     let f = ((*value - mn) / span) as f32;
     let fa = ui.anim(mix_id(id, 3), f, 30.0);

@@ -16,7 +16,7 @@ import java.util.zip.ZipFile;
 
 /**
  * A program of its own, which Vigil starts when a game has ended well with a fetched version and the player wants the mod's file replaced by it
- * (vigil-runtime's new_version.rs, docs/plans/MOD.md). Windows gives the file free only when the game is gone.
+ * (vigil-runtime's new_version.rs, docs/DESIGN.md). Windows gives the file free only when the game is gone.
  *
  * <p>At every moment there is one whole file of the mod in the folder: the new one takes the old one's place in one step, and its name after that.
  */

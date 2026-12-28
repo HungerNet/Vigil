@@ -7,7 +7,7 @@
 //! `runtime-outputs.txt`. Both references are frozen: the lines must be byte-identical.
 
 use crate::clock::epoch_ms;
-use crate::game::alerts::{alert_marks, build_alert_json, build_alert_legacy};
+use crate::game::alerts::{ReportClick, alert_marks, build_alert_json, build_alert_legacy};
 use crate::game::chat_language::{
     BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
     highlight_trigger, resolve_player,
@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::Path;
 use vigil_formats::config::{EngineConfig, Schema};
+use vigil_formats::servers::report_line;
 use vigil_formats::trace::{WorldFrame, parse_frame};
 
 const DIGEST_PULSE: u32 = 1;
@@ -386,7 +387,6 @@ pub fn run_host(s: &Session, dir: &Path, schema: &Schema, obs: &mut dyn Observer
     let lo = epoch_ms() - 1.0;
 
     let mut host = EngineHost::new();
-    host.set_careful(false);
     host.initialize();
     let mut next = 0;
     let mut initial = Vec::new();
@@ -560,6 +560,15 @@ fn style_text(s: Option<&HighlightStyle>) -> Vec<u8> {
     .into_bytes()
 }
 
+/// An alert that reports, as it was written when the reference was recorded: the game sent the command by itself.
+fn report_as_recorded(json: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(json);
+    assert_eq!((text.matches(r#""action":"suggest_command""#).count(), text.matches(r#"   "}}"#).count()), (1, 1));
+    text.replace(r#""action":"suggest_command""#, r#""action":"run_command""#)
+        .replace(r#"   "}}"#, r#""}}"#)
+        .into_bytes()
+}
+
 /// An alert that opens Vigil, as it was written when the reference was recorded: its click went to the server instead (fixed in
 /// 1.0-dev.37), and its last line named the command. Nothing else may differ.
 fn as_recorded(json: &[u8]) -> Vec<u8> {
@@ -631,11 +640,13 @@ impl Observer for RuntimeCheck {
                 }
                 self.seq = a.seq;
                 let cm = alert_marks(&a);
+                let line = report_line("/wdr <player>", &a.name, b"");
+                let click = ReportClick { line: &line, text: &[&line[..], b"   "].concat() };
                 now.push(
                     [
-                        build_alert_json(&a, true, &cm),
+                        report_as_recorded(&build_alert_json(&a, Some(click), &cm)),
                         b"\n".to_vec(),
-                        as_recorded(&build_alert_json(&a, false, &cm)),
+                        as_recorded(&build_alert_json(&a, None, &cm)),
                         b"\n".to_vec(),
                         build_alert_legacy(&a, &cm),
                     ]

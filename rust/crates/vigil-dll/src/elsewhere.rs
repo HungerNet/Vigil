@@ -1,4 +1,4 @@
-//! The library where there is no Windows, as the Vigil mod has Java load it (docs/plans/LINUX_MACOS.md, X4). [`JNI_OnLoad`] is given the Java
+//! The library where there is no Windows, as the Vigil mod has Java load it (docs/DESIGN.md). [`JNI_OnLoad`] is given the Java
 //! that loads it and starts one thread. There is nothing to hook and no window to find: the game calls Vigil for its frames, its keys and its
 //! mouse.
 

@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 use vigil_formats::body::Body;
 use vigil_formats::config::{EngineConfig, Schema};
-use vigil_formats::trace::{More, TraceHeader, WorldFrame, frame_line_more, header_line};
+use vigil_formats::trace::{More, Setting, TraceHeader, WorldFrame, frame_line_more, header_line};
 
 /// `configFromSettings`: the schema's defaults, then every non-text setting the schema declares.
 pub fn config_from_settings(registry: &Settings, schema: &Schema) -> EngineConfig {
@@ -41,6 +41,13 @@ impl SettingsSync {
         self.schema = id;
         Some(config)
     }
+}
+
+/// What a recording has to say of the engine's settings: those that are not as in `before`, or not the default if there is no before.
+pub fn changed_settings(schema: &Schema, before: Option<&EngineConfig>, now: &EngineConfig) -> Vec<Setting> {
+    let was = |i: usize| before.map_or(schema.params[i].default, |c| c.values[i]);
+    let changed = |(i, v): (usize, &f64)| (was(i) != *v).then(|| (schema.params[i].key.clone(), *v));
+    now.values.iter().enumerate().filter_map(changed).collect()
 }
 
 /// `TraceWriter`.
@@ -91,7 +98,10 @@ impl TraceWriter {
         let Some(out) = self.out.as_mut() else { return };
         let mut line = frame_line_more(f, bodies, more);
         line.push(b'\n');
-        let _ = out.write_all(&line);
+        if out.write_all(&line).is_err() {
+            self.stop("the file could not be written: is the disk full?");
+            return;
+        }
         file_appended(self.path.as_bytes(), &line);
         self.bytes += line.len() as u64;
         self.frames += 1;

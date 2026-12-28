@@ -43,16 +43,17 @@ impl Runtime {
         let c = &mut self.core;
         c.screen_open = !screen.is_null();
         c.chat_open = chat;
-        let mut clicked = None;
+        let (mut clicked, mut reported) = (None, false);
         if chat {
             let before = std::mem::replace(&mut c.chat_input, chat_input_text(env, screen));
             // Once a click: the game may refuse to close the chat.
             if c.chat_input != before {
                 clicked = clicked_player(&c.chat_input).map(<[u8]>::to_vec);
+                reported = c.clicked_report();
             }
         }
         c.menu_on_screen = !screen.is_null() && !c.menu_screen.is_null() && env.is_same_object(screen, c.menu_screen);
-        if chat && clicked.is_none() && input::from_the_game() {
+        if chat && clicked.is_none() && !reported && input::from_the_game() {
             let own = c.keyboard.own_chat(env, screen, &c.chat_input);
             if !own.is_null() {
                 display_screen(env, mc, own);
@@ -71,9 +72,12 @@ impl Runtime {
             log::write(b"runtime", b"a chat alert was clicked");
             display_screen(env, mc, Obj::NULL);
             c.open_player(&name);
+        } else if reported {
+            // Before the line is sent: the server may open its own window for the rest.
+            display_screen(env, mc, Obj::NULL);
         }
-        for name in reports {
-            send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
+        for line in reports {
+            send_chat_message(env, mc, &line);
         }
         let from_a_list = crate::names::place().by_mod && !self.core.menu_on_screen && self.ui.available();
         if from_a_list && is_menu_screen(env, screen) {

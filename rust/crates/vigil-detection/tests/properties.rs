@@ -1,13 +1,13 @@
-//! Property tests for the invariants of docs/VALIDATION.md §5: each one checked
+//! Property tests for the invariants of docs/VALIDATION.md: each one checked
 //! over seeded random inputs — operation sequences on the confidence model, random simulated
 //! sessions through the engine, random marks actions and profiles — instead of the few fixed
 //! cases the C++ suites use. No dependency: a small seeded generator, so every failure reproduces.
-//! Every property was falsified once by breaking the engine on purpose (P3B report §5).
+//! Every property was seen to fail once, with the engine broken on purpose.
 
 mod common;
 
 use common::sim::World;
-use common::{TempFile, read_all, write_all};
+use common::{TempFile, judge_others_only, read_all, write_all};
 use vigil_detection::evidence::{ConfidenceModel, ConfidenceParams};
 use vigil_detection::marks::{MarkKind, Marks};
 use vigil_detection::matchtracker::GamePhase;
@@ -289,6 +289,7 @@ struct Session {
 /// leaving and returning.
 fn random_session(r: &mut Rng, marks: &TempFile) -> Session {
     let mut w = World::new();
+    judge_others_only(&mut w.engine);
     w.engine.set_marks_path(&marks.path);
     let mut local = Sim::new(1, "Observer");
     setup_local(&mut local);

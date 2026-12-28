@@ -8,16 +8,12 @@ pub use held::{
     QUERY_STATE, Record, decode_edit,
 };
 
-use super::{Failed, Given, Part, View, at_most, library, once};
+use super::{Failed, Given, Part, View, at_most, library};
 use crate::sys::wide;
 use std::path::Path;
-use std::sync::OnceLock;
 use vigil_detection::body::{self, Body};
-use vigil_detection::config::{ParamView, WarnFn};
-use vigil_detection::engine::Engine;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
-use vigil_formats::json::Value as Json;
 use vigil_formats::trace::WorldFrame;
 use vigil_jni::tape::Value;
 use vigil_jni::taps::abi as ops;
@@ -28,32 +24,6 @@ const DOCUMENT: usize = 64 << 20;
 const RECORD: usize = 1 << 20;
 /// How much of the engine's message is asked for.
 const ROOM: usize = 512;
-
-/// What the engine declares: its document, and when each parameter's warning shows.
-fn declaration() -> &'static (Vec<u8>, Vec<Option<WarnFn>>) {
-    static DECLARATION: OnceLock<(Vec<u8>, Vec<Option<WarnFn>>)> = OnceLock::new();
-    DECLARATION.get_or_init(|| {
-        let e = Engine::new();
-        (e.schema().to_json(), e.warn_predicates().to_vec())
-    })
-}
-
-/// The engine's declaration document.
-pub fn rust_declaration() -> Result<Vec<u8>, String> {
-    library();
-    once(ops::SCHEMA_DOCUMENT, Vec::new, || Ok(declaration().0.clone()))
-        .map_err(|_| "the Rust library did not give its declaration".into())
-}
-
-/// Whether the warning of parameter `index` shows at `value`.
-pub fn rust_warns(index: usize, value: f64) -> bool {
-    let Ok(i) = u32::try_from(index) else { return false };
-    let shows = || {
-        let warns = declaration().1.get(index).copied().flatten().ok_or("a parameter without a warning")?;
-        Ok(u64::from(warns(ParamView { value })))
-    };
-    once(ops::SCHEMA_WARNS, || vec![Value::U64(u64::from(i)), Value::f64(value)], shows) == Ok(1)
-}
 
 /// One change of the user's marks.
 #[derive(Clone, Debug, Default)]
@@ -203,10 +173,8 @@ impl RustEngine {
         .is_some()
     }
 
-    /// `careful`: on but in a comparison with frozen results, which are older than the corrections.
-    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules, careful: bool) -> bool {
+    pub fn set_config(&mut self, config: &EngineConfig, schema: &Schema, rules: Rules) -> bool {
         let doc = match rules.to_value() {
-            _ if !careful => config.to_json_with(schema, -1, "careful", Json::Bool(false)),
             None => config.to_json(schema, -1),
             Some(rules) => config.to_json_with(schema, -1, "rules", rules),
         };

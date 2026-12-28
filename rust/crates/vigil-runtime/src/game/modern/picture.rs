@@ -1,4 +1,4 @@
-//! Vigil's picture, drawn by the game (docs/plans/MC_26.md, "Drawing without OpenGL"). From 26.4 on Minecraft may draw with Vulkan, which
+//! Vigil's picture, drawn by the game (docs/DESIGN.md). From 26.4 on Minecraft may draw with Vulkan, which
 //! Vigil does not speak. But the game collects its own interface anew for every frame, as a list of elements, and whatever draws these also
 //! draws Vigil's, if they are of the same kind.
 //!

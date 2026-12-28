@@ -5,4 +5,5 @@ chat [Vigil] Queue party of 2 (ids 5001-5002)
 chat [Vigil] Queue party of 2 (ids 5010-5011)
 chat [Vigil] Party of 2 joined.
 chat [Vigil] Party of 2 quit.
+send /achat glhf
 done

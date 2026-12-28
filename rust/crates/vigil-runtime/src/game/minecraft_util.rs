@@ -3,7 +3,6 @@
 use super::class_finder::find_class;
 use super::jvm::jstring_to_utf8;
 use crate::clock::tick_count64;
-use crate::replay;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj};
@@ -692,7 +691,7 @@ pub fn entity_team_color_name(env: &dyn Jni, mc: Obj, mc_class: Obj, entity: Obj
 /// The name of a team's colour, or nothing for who has none: two players without a team are no teammates. A team that is black
 /// says so in its prefix.
 fn team_color_name(rgb: i32, prefix: &[u8]) -> &'static str {
-    let from_rgb = if rgb == 0 && replay::knows_no_team() { "" } else { team_rgb_to_color_name(rgb) };
+    let from_rgb = if rgb == 0 { "" } else { team_rgb_to_color_name(rgb) };
     if !from_rgb.is_empty() && from_rgb != "white" {
         return from_rgb;
     }

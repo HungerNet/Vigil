@@ -43,18 +43,18 @@ public final class Host {
     static native long[] takeInput();
 
     /**
-     * V13: binds a framebuffer object for the world pass (a fixed camera and state); false without one. (x, y, z): where the drawing's
+     * Binds a framebuffer object for the world pass (a fixed camera and state); false without one. (x, y, z): where the drawing's
      * own origin is, 0 for world coordinates.
      */
     static native boolean glBeginWorld(double x, double y, double z);
 
-    /** V13: {pixels digest, GL state digest, pixels drawn} after the world pass; the framebuffer unbound. */
+    /** {pixels digest, GL state digest, pixels drawn} after the world pass; the framebuffer unbound. */
     static native long[] glEndWorld();
 
-    /** V13: vanilla RenderGlobal.drawOutlinedBoundingBox, for the stand-in while the world pass is captured. */
+    /** Vanilla RenderGlobal.drawOutlinedBoundingBox, for the stand-in while the world pass is captured. */
     public static native void drawOutlinedBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
                                               int red, int green, int blue, int alpha);
 
-    /** V13: the renderer the digests were taken on. */
+    /** The renderer the digests were taken on. */
     static native String glRenderer();
 }

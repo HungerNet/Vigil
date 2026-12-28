@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the table of names of Minecraft 26 (docs/plans/MC_26.md).
+"""Makes the table of names of Minecraft 26 (docs/DESIGN.md).
 
 From 26.1 on Mojang ships the game with readable names, and Fabric and NeoForge leave them. Vigil goes on speaking of its classes, fields
 and methods in the names of 1.21.11; changed-26.txt says what a version has otherwise. Everything Vigil needs is looked up in the game's own

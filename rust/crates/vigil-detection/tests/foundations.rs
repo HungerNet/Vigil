@@ -4,8 +4,8 @@
 //! * `hash-order.txt` — `std::unordered_map` iteration order after random insert/erase/clear
 //!   scripts over int and string keys (H1, H2);
 //! * `printf.txt` — `snprintf` output for every conversion the engine and the parity dump use (H3);
-//! * `sort-order.txt` — MSVC `std::sort` on ties, including the heap-sort fallback (P3B);
-//! * `random.txt` — `std::mt19937` and the MSVC distributions the C++ tests draw from (P3B).
+//! * `sort-order.txt` — MSVC `std::sort` on ties, including the heap-sort fallback;
+//! * `random.txt` — `std::mt19937` and the MSVC distributions the C++ tests draw from.
 
 use std::path::{Path, PathBuf};
 

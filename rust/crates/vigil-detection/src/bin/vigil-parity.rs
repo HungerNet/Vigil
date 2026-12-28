@@ -4,8 +4,8 @@
 //!   vigil-parity --bench <corpus-plan-dir> <reps>      (tick cost)
 //!
 //! Reads `<plan-dir>/plan.jsonl` (written by `vigil-testgen corpus` or `vigil-testgen generated`), replays every run through the
-//! engine — the same trace, marks and configuration snapshots at the same frames — and writes what came of it. The engine is
-//! unchanged when the output is the frozen one (tests/fixtures/engine-reference), which the C++ engine's tool wrote in this format:
+//! engine — the same trace, marks and configuration snapshots at the same frames — and writes what came of it. The engine judges
+//! as before when the output is the recorded one (tests/fixtures/engine-reference):
 //!
 //! * corpus plans: the registry declaration, the corpus' shapes, one digest per run, full default dumps;
 //! * generated plans: per scenario one digest line, one summary line, one `sinks` line (the journal, the history file after every
@@ -26,14 +26,14 @@ use vigil_detection::parity::{
     Out, corpus_line, dump_engine, dump_registry, fnv, mask_times, sinks_text, summary_line,
 };
 use vigil_detection::printf::Arg;
+use vigil_detection::rules::{Game, Rules};
 use vigil_detection::sinks::LogFile;
 use vigil_formats::config::EngineConfig;
 use vigil_formats::json::{self, Text, Value};
 use vigil_formats::marks::MarksFile;
 use vigil_formats::trace::{self, WorldFrame};
 
-/// The wall clock of generated runs: 2100-01-01, one millisecond per read. Values from it are masked, as the frozen reference
-/// has them.
+/// The wall clock of generated runs: 2100-01-01, one millisecond per read. Values from it are masked.
 const CLOCK_BASE: f64 = 4_102_444_800_000.0;
 const CLOCK_SPAN: f64 = 1e9;
 
@@ -106,13 +106,15 @@ fn parse_run(v: &Value, schema: &vigil_formats::config::Schema) -> Result<Run, S
 /// Replays one run. With `sinks` (generated plans) the engine also writes its marks file, history, journal and log; returns the
 /// history file after every flush.
 fn replay(
+    game: Game,
     dir: &Path,
     run: &Run,
     frames: &[WorldFrame],
     sinks: Option<&Sinks>,
 ) -> Result<(Engine, Vec<Vec<u8>>, ShadowRun), String> {
-    let mut e = Engine::new();
-    e.set_careful(false); // the frozen results are older than these corrections
+    let mut e = Engine::of(game);
+    // (What a check in beta finds counts here like what the others find.)
+    e.set_rules(Rules { game, trial_alerts: true, ..Rules::default() });
     let mut flushes = Vec::new();
     let mut shadow = ShadowRun::default();
     match sinks {
@@ -419,7 +421,8 @@ fn run_plan(dir: &Path, out_path: &Path, full: Option<(&str, &str, &Path)>) -> R
         return Err("not a parity plan".into());
     }
     let corpus = header.get("mode").as_bytes() == b"corpus";
-    let probe = Engine::new();
+    let game = Game::of_version(header.get("game").as_bytes()).ok_or("the plan names no version of Minecraft")?;
+    let probe = Engine::of(game);
     let schema = probe.schema().clone();
     let load = |rel: &[u8]| -> Result<Vec<WorldFrame>, String> { Ok(trace::read(&read(&path_of(dir, rel))?)?.frames) };
     // Corpus traces are replayed under every configuration: read each once.
@@ -454,7 +457,7 @@ fn run_plan(dir: &Path, out_path: &Path, full: Option<(&str, &str, &Path)>) -> R
         };
         frames_total += frames.len();
         let sinks = if corpus { None } else { Some(Sinks::for_run(dir, &run.scenario)) };
-        let (e, flushes, shadow) = replay(dir, &run, frames, sinks.as_ref())?;
+        let (e, flushes, shadow) = replay(game, dir, &run, frames, sinks.as_ref())?;
         let mut d = Out::default();
         dump_engine(&e, &mut d);
         o.line(

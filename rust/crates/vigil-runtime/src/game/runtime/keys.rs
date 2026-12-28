@@ -121,12 +121,14 @@ impl Core {
 impl Runtime {
     /// Without a hook of the window: the keys that work outside the menu, asked for with every pump.
     pub(super) fn keys_of_the_game(&mut self, env: &dyn Jni, mc: Obj) {
-        const KEYS: [&str; 5] = [
+        const KEYS: [&str; 7] = [
             "ui.menuKey",
             "utilities.autoWho.key",
             "utilities.fastBuy.key",
             "utilities.partyChat.key",
             "utilities.partyQueue.key",
+            "utilities.autoGg.key",
+            "utilities.autoGlhf.key",
         ];
         let c = &mut self.core;
         c.keyboard.take_text(env, mc, c.menu_on_screen);
@@ -177,9 +179,7 @@ impl Runtime {
         }
         match msg {
             WM_CLOSE | WM_DESTROY => {
-                if crate::replay::saves_at_close() {
-                    self.save_unsaved();
-                }
+                self.save_unsaved();
                 (false, 0)
             }
             _ if input::from_the_game() => (false, 0),
@@ -304,7 +304,7 @@ impl Runtime {
                 if !mc.is_null() {
                     let screen = current_screen(env, mc);
                     screen_open = !screen.is_null();
-                    may_open = !screen_open || crate::replay::has_settings_of(5) && lets_vigil_open(env, screen);
+                    may_open = !screen_open || lets_vigil_open(env, screen);
                     if !screen.is_null() {
                         env.delete_local_ref(screen);
                     }
@@ -326,6 +326,8 @@ impl Runtime {
                     "utilities.autoWho" => ActivityKind::AutoWho,
                     "utilities.fastBuy" => ActivityKind::FastBuy,
                     "utilities.partyChat" => ActivityKind::PartyChat,
+                    "utilities.autoGg" => ActivityKind::AutoGg,
+                    "utilities.autoGlhf" => ActivityKind::AutoGlhf,
                     _ => ActivityKind::PartyQueue,
                 };
                 let label = c.settings.get(i).label.clone();
@@ -374,6 +376,8 @@ impl Runtime {
         if ours {
             self.core.pending_command = trim(typed).to_vec();
             log::write(b"runtime", b"received /vigil command from chat");
+        } else {
+            self.core.note_typed_report(trim(typed));
         }
         ours
     }

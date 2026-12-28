@@ -1,6 +1,6 @@
 //! The runtime's calls of the system and its entries from the platform and the JVM: the only module of the crate with
 //! unsafe code. Every unsafe block carries a SAFETY comment. What Windows is asked has a counterpart for the systems without it
-//! (`elsewhere.rs`, `win_elsewhere.rs`, `http/java.rs`; docs/plans/LINUX_MACOS.md).
+//! (`elsewhere.rs`, `win_elsewhere.rs`, `http/java.rs`; docs/DESIGN.md).
 
 #![allow(unsafe_code)]
 

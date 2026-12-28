@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The runtime's frozen fixtures (P9_PLAN.md §4.5): V10's text helpers, V12's registry scripts and log lines.
+"""The runtime's frozen fixtures: text helpers, registry scripts and log lines.
 
   runtime_fixtures.py --harness <vigil-runtime-harness.exe> --fixtures tests/fixtures/runtime --work <dir>
 

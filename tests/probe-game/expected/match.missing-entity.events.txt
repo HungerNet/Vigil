@@ -9,4 +9,5 @@ screen null
 input 257 16
 screen VigilMenuScreen
 screen null
+screen net.minecraft.client.gui.GuiChat
 done

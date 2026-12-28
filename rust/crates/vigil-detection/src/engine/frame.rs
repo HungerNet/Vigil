@@ -213,7 +213,7 @@ impl Engine {
     }
 
     pub(super) fn judges_teammates(&self) -> bool {
-        self.config.b(self.p.teammates) != self.p.teammates_as_cpp
+        self.config.b(self.p.teammates)
     }
 
     fn should_analyze(&self, id: i32) -> bool {
@@ -259,7 +259,6 @@ impl Engine {
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
                 combat: self.rules.combat,
-                careful: self.careful,
                 crowd: &self.crowd,
                 actions: Vec::new(),
             };
@@ -328,7 +327,7 @@ impl Engine {
         // Update tracks (every entity in the player list; classification decides who is a player).
         self.local_id = -1;
         let mut local_name = Text::new();
-        let (tick, time_ms, careful) = (self.tick, self.time_ms, self.careful);
+        let (tick, time_ms) = (self.tick, self.time_ms);
         let bodies = std::mem::take(&mut self.bodies);
         for pf in &frame.players {
             if pf.entity_id < 0 {
@@ -351,7 +350,6 @@ impl Engine {
                 t.first_pos = pos(pf);
             }
             let body = bodies.get(&pf.entity_id).copied().unwrap_or_else(|| body::of_1_8_9(pf));
-            t.track.set_careful(careful);
             t.track.push(pf, body, tick);
             t.last_seen = tick;
             t.obs.ticks_tracked += 1;

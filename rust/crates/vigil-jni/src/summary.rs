@@ -1,7 +1,7 @@
 //! What one tape holds, without anything private: the members the runtime looked up and found, the calls it
 //! made by name, and which parts of the runtime a session reached. A tape of a real game holds player names,
 //! chat and server addresses; this text holds none, so the results of a live session can be written down
-//! (docs/LIVE_VALIDATION.md §6.11). `runtime_parity.py live` compares these texts between two game builds.
+//! (docs/LIVE_VALIDATION.md). `runtime_parity.py live` compares these texts between two game builds.
 //!
 //! One line per fact, its fields separated by tabs, in a fixed order.
 
@@ -29,6 +29,7 @@ const LOGS: &[(&str, &str, &str)] = &[
 /// Marks from a string given to the game.
 const STRINGS: &[(&str, &str)] = &[
     ("\"run_command\",\"value\":\"/wdr ", "an alert, click to report on"),
+    ("\"run_command\",\"value\":\"/report ", "an alert, click to report on"),
     ("\"run_command\",\"value\":\"/vigil ", "an alert, click to report off"), // until 1.0-dev.36
     ("\"suggest_command\",\"value\":\"/vigil ", "an alert, click to report off"),
     ("Match briefing", "the briefing in chat"),

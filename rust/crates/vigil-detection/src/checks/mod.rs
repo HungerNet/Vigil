@@ -54,27 +54,26 @@ pub fn create_modern_checks() -> Vec<Check> {
     ]
 }
 
-/// Those that came after the C++ engine, in 1.8.9; behind the others. (Throwpot is only here: in 1.21.11 its software is no more even than a
+/// Those that came later, in 1.8.9; behind the others. (Throwpot is only here: in 1.21.11 its software is no more even than a
 /// fast hand, see docs/TRIED_AGAINST.md.)
 pub fn create_newer_checks() -> Vec<Check> {
     vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make()]
 }
 
-/// `createAllChecks` (checks/registry.cpp): every check, in display order; `newer`: with what they learned since the C++ engine; `modern`:
-/// with what they learned for newer versions than 1.8.9.
-pub fn create_all_checks(newer: bool, modern: bool) -> Vec<Check> {
+/// The checks that every version has, in display order; `modern`: with what they learned for newer versions than 1.8.9.
+pub fn create_all_checks(modern: bool) -> Vec<Check> {
     vec![
         killaura::make(modern),
         reach::make(),
         autoclicker::make(),
-        velocity::make(newer),
-        autoblock::make(newer),
+        velocity::make(),
+        autoblock::make(),
         speed::make(),
         bhop::make(),
         noslow::make(),
         scaffold::make_keep_y(),
         scaffold::make_flat(),
-        scaffold::make_legit(newer),
+        scaffold::make_legit(),
     ]
 }
 

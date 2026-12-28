@@ -1,5 +1,5 @@
 //! What the window asks before it does something lasting: installing Vigil, replacing an older one, taking a new version, removing it
-//! (docs/plans/INSTALLING.md).
+//! (docs/DESIGN.md).
 
 use crate::install::{self, Installed, Places};
 use crate::update::{self, Offer, Source};
@@ -31,7 +31,7 @@ enum Kind {
     Update,
     Remove,
     Told,
-    /// Whether to connect to a game (docs/plans/ASK_FIRST.md).
+    /// Whether to connect to a game (docs/DESIGN.md).
     Game,
 }
 

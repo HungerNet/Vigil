@@ -1,0 +1,8 @@
+engine_exempt_and_binding 1: Buddy speed/sustained x20 strength 20.000 peak 96.6 alerts 1 words 61dcc62d
+engine_exempt_and_binding 1: Buddy speed/ground x20 strength 20.000 peak 96.6 alerts 1 words 95ba86bd
+snapshot_check_remapping 1: Glider speed/sustained x29 strength 29.000 peak 97.0 alerts 2 words 638a123d
+snapshot_check_remapping 1: Glider speed/ground x29 strength 29.000 peak 97.0 alerts 2 words fc59c696
+snapshot_round_trip 1: Glider speed/sustained x29 strength 29.000 peak 97.0 alerts 2 words 638a123d
+snapshot_round_trip 1: Glider speed/ground x29 strength 29.000 peak 97.0 alerts 2 words fc59c696
+snapshot_store 1: Glider speed/sustained x29 strength 29.000 peak 97.0 alerts 2 words 638a123d
+snapshot_store 1: Glider speed/ground x29 strength 29.000 peak 97.0 alerts 2 words fc59c696

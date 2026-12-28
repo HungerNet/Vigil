@@ -145,6 +145,7 @@ mod tests {
             ..WorldFrame::default()
         };
         let t = Trace {
+            settings: Vec::new(),
             header,
             frames: vec![
                 frame(1, vec![someone(5, "Annabel", ann), someone(6, "\u{a7}cITEM SHOP", npc)]),
@@ -197,7 +198,11 @@ mod tests {
             ["mace", "shield", "netherite_helmet", "elytra", "", "Annabel's boots"].map(|s| s.as_bytes().to_vec());
         let look = trace::Look { items: Some(items), screen: Some([12.5, -3.0]), resistance: Some(0.4) };
         let thing = trace::Thing { kind: b"wind_charge".to_vec(), id: 77, pos: [1.25, 64.5, -3.0] };
-        let more = trace::More { players: vec![(5, look.clone())], things: vec![thing] };
+        let more = trace::More {
+            players: vec![(5, look.clone())],
+            things: vec![thing],
+            settings: vec![(b"checks.reach.threshold".to_vec(), 3.2)],
+        };
         let line = trace::frame_line_more(&f, &[], &more);
         assert_eq!(trace::more_of(&line).unwrap(), more);
         assert_eq!(trace::parse_frame(&line).unwrap(), f, "whoever knows nothing of it reads the rest");
@@ -206,6 +211,11 @@ mod tests {
         let left = trace::more_of(&copy).unwrap();
         let mut items = look.items.clone().unwrap();
         items[5] = b"?".to_vec();
+        assert_eq!(left.settings, more.settings);
+        assert_eq!(
+            trace::read(&[trace::header_line(&TraceHeader::default()), copy].join(&b'\n')).unwrap().settings,
+            [(0, left.settings)]
+        );
         assert_eq!((left.players, left.things), (vec![(5, trace::Look { items: Some(items), ..look })], more.things));
     }
 

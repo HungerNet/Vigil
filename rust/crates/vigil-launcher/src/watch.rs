@@ -1,4 +1,4 @@
-//! Which game to connect to, for the Vigil that waits beside the clock (docs/plans/INSTALLING.md, I1 and I4).
+//! Which game to connect to, for the Vigil that waits beside the clock (docs/DESIGN.md).
 
 use vigil_handshake::score;
 

@@ -4,15 +4,13 @@
 //! * the interface's, the utilities' and the identity tools';
 //! * the runtime's own.
 //!
-//! [`dump`] writes the preview's `--declarations` text, so the first two are checked against the frozen
-//! reference `tests/fixtures/ui-reference/settings-declarations.txt`.
+//! They are held to the committed `tests/fixtures/ui-reference/settings-declarations.txt`.
 
-use crate::registry::{SettingRange, SettingType, Settings, Warn};
+use crate::registry::{SettingRange, Settings, Warn};
 use vigil_detection::config::ParamView;
 use vigil_detection::engine::Engine;
 use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
-use vigil_formats::json::format_g;
 
 pub const VK_RSHIFT: i32 = 0xA1;
 
@@ -43,32 +41,15 @@ fn intern(unit: &str) -> &'static str {
     u
 }
 
-/// The engine's declaration: the Rust library's schema document (`rustDeclaration`), read and
-/// required to write back byte for byte. `Err` is the host's reason, after which no engine parameter is declared.
-/// The library declares the first engine (`first`), whose results are kept to compare with. What is played has more checks, and says so
-/// itself.
-pub fn engine_declaration(game: Game, first: bool) -> Result<Schema, String> {
-    let mut document = crate::parts::engine::rust_declaration()?;
-    if game != Game::V1_8_9 || !first {
-        document = Engine::of(game).schema().to_json();
-    }
-    let schema =
-        Schema::from_json(&document).map_err(|why| format!("the Rust declaration could not be read: {why}"))?;
-    if schema.to_json() != document {
-        return Err("the Rust declaration did not read back exactly".into());
-    }
-    Ok(schema)
+/// What the engine for this version of Minecraft declares.
+pub fn engine_declaration(game: Game) -> Schema {
+    Engine::of(game).schema().clone()
 }
 
 /// The engine's settings from its declaration. A parameter that the document marks `warns` asks the engine whether a value is
 /// worth a warning.
 pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
-    // The library knows the first engine only.
-    let document = schema.to_json();
-    let newer = match Engine::declared_as(&document) {
-        Some(e) if Engine::new().schema().to_json() != document => e.warn_predicates().to_vec(),
-        _ => Vec::new(),
-    };
+    let warns = Engine::declared_as(&schema.to_json()).map_or_else(Vec::new, |e| e.warn_predicates().to_vec());
     for (n, p) in schema.params.iter().enumerate() {
         let (key, label, tooltip) = (text(&p.key), text(&p.label), text(&p.tooltip));
         let unit = intern(std::str::from_utf8(&p.unit).unwrap_or(""));
@@ -87,11 +68,8 @@ pub fn register_engine_settings(s: &mut Settings, schema: &Schema) {
         if !p.warning.is_empty() {
             m.warning = text(&p.warning);
         }
-        if p.warns {
-            m.warn_when = Some(match newer.get(n).copied().flatten() {
-                Some(warns) => Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })),
-                None => Warn::new(move |reg, i| crate::parts::engine::rust_warns(n, reg.get(i).value)),
-            });
+        if let Some(warns) = warns.get(n).copied().flatten() {
+            m.warn_when = Some(Warn::new(move |reg, i| warns(ParamView { value: reg.get(i).value })));
         }
     }
 }
@@ -102,7 +80,7 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
-/// The interface's sounds: whether, and how loud.
+/// The interface's sounds: whether, which, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
         "ui.sounds",
@@ -110,20 +88,39 @@ fn register_sound_settings(s: &mut Settings) {
         0,
         names(&["Off", "On"]),
         "Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a \
-         confirmation or exemption you made, a saved or imported profile, or an error. Never for clicks or navigation.",
+         confirmation or exemption you made, a saved or imported profile, or an error. With click sounds, in the menu too.",
     );
     s.meta(mode).group = "Accessibility".into();
-    let volume = s.add_float(
+    let off = "Interface sounds are off; this applies when they are on.";
+    let below = |s: &mut Settings, i: usize| {
+        let m = s.meta(i);
+        m.group = "Accessibility".into();
+        m.warning = off.into();
+        m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
+    };
+    let i = s.add_bool(
+        "ui.clickSounds",
+        "Click sounds",
+        true,
+        "Soft clicks in Vigil's menu too: buttons, switches, sliders, and when it opens and closes.",
+    );
+    below(s, i);
+    let i = s.add_choice(
+        "ui.soundPack",
+        "Sound pack",
+        0,
+        names(&vigil_ui::sound::Pack::NAMES),
+        "What the sounds are like. You hear the new one as soon as you choose it.",
+    );
+    below(s, i);
+    let i = s.add_float(
         "ui.soundVolume",
         "Sound volume",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
         "Loudness of interface sounds, relative to your system volume.",
     );
-    let m = s.meta(volume);
-    m.group = "Accessibility".into();
-    m.warning = "Interface sounds are off; this volume applies when they are on.".into();
-    m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
+    below(s, i);
 }
 
 /// `utilities::registerSettings`.
@@ -195,6 +192,69 @@ fn register_utility_settings(s: &mut Settings) {
          Utilities page.",
     );
     grp(s, i, u, false);
+    let i = s.add_bool(
+        "utilities.autoGlhf",
+        "Auto GLHF",
+        false,
+        "Says \u{201c}glhf\u{201d} once when a match begins, not when you join one late.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_text(
+        "utilities.autoGlhf.message",
+        "Message",
+        b"glhf",
+        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_int(
+        "utilities.autoGlhf.delay",
+        "Wait",
+        1000,
+        range(0.0, 5000.0, 100.0, 0, "ms"),
+        "How long after the match begins it is said. If you have left the match by then, it is not.",
+    );
+    grp(s, i, u, true);
+    let i =
+        s.add_key("utilities.autoGlhf.key", "Toggle Auto GLHF", 0, "Keyboard shortcut that turns Auto GLHF on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.autoGg",
+        "Auto GG",
+        false,
+        "Says \u{201c}gg\u{201d} once when the server announces the end of a match.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_text(
+        "utilities.autoGg.message",
+        "Message",
+        b"gg",
+        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_int(
+        "utilities.autoGg.delay",
+        "Wait",
+        1000,
+        range(0.0, 5000.0, 100.0, 0, "ms"),
+        "How long after the announcement it is said. If you are back in the lobby by then, it is not.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_key("utilities.autoGg.key", "Toggle Auto GG", 0, "Keyboard shortcut that turns Auto GG on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.matchSummary",
+        "Match summary",
+        false,
+        "Shows a card after each match: how long it was, who was flagged, and which of them you reported.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_bool(
+        "utilities.reportReminder",
+        "Report reminder",
+        false,
+        "After a match, lists in chat the players you confirmed but have not reported yet. Click a name to report them.",
+    );
+    grp(s, i, u, false);
 }
 
 /// `identity::registerSettings`.
@@ -203,7 +263,7 @@ fn register_identity_settings(s: &mut Settings) {
     let i = s.add_bool(
         "identity.skinDenick",
         "Skin denicker",
-        crate::replay::skin_denicker_from_the_start(),
+        false,
         "Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts \
          Mojang's public profile service.",
     );
@@ -258,8 +318,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.scale",
         "Interface scale",
         1.0,
-        range(0.8, 1.4, 0.05, 2, "x"),
-        "Size of the Vigil interface relative to the game window.",
+        range(0.5, 2.0, 0.05, 2, "x"),
+        "Size of the Vigil interface relative to the game window. It grows only as far as the window has room for it.",
     );
     grp(s, i, "Appearance", false);
     s.meta(i).deferred = true;
@@ -294,8 +354,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.blur",
         "Backdrop blur",
         1.0,
-        range(0.0, 1.0, 0.05, 2, ""),
-        "How strongly the game behind Vigil is blurred while the menu is open.",
+        range(0.0, 3.0, 0.05, 2, ""),
+        "How strongly the game behind Vigil is blurred while the menu is open. Above 1 it also spreads farther, until only colors are left.",
     );
     grp(s, i, "Appearance", false);
     let i = s.add_float(
@@ -315,16 +375,14 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Where detection notifications appear on screen.",
     );
     grp(s, i, "Alerts", false);
-    if crate::replay::has_settings_of(2) {
-        let i = s.add_choice(
-            "ui.toastSize",
-            "Notification size",
-            0,
-            names(&["Compact", "Detailed"]),
-            "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
-        );
-        grp(s, i, "Alerts", false);
-    }
+    let i = s.add_choice(
+        "ui.toastSize",
+        "Notification size",
+        0,
+        names(&["Compact", "Detailed"]),
+        "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
+    );
+    grp(s, i, "Alerts", false);
     let i = s.add_choice(
         "alerts.briefing",
         "Match briefing",
@@ -343,16 +401,14 @@ pub fn register_interface_settings(s: &mut Settings) {
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
     s.meta(i).group = String::new();
-    if crate::replay::has_settings_of(2) {
-        let i = s.add_int(
-            "ui.hintsSeen",
-            "Hints seen",
-            0,
-            range(0.0, 127.0, 1.0, 0, ""),
-            "The pages whose hint was seen, one bit each.",
-        );
-        s.meta(i).group = String::new();
-    }
+    let i = s.add_int(
+        "ui.hintsSeen",
+        "Hints seen",
+        0,
+        range(0.0, 127.0, 1.0, 0, ""),
+        "The pages whose hint was seen, one bit each.",
+    );
+    s.meta(i).group = String::new();
     let i = s.add_choice(
         "ui.custom.base",
         "Start from",
@@ -365,8 +421,24 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.custom.hue",
         "Accent hue",
         228.0,
-        range(0.0, 360.0, 1.0, 0, "\u{B0}"),
+        range(0.0, 360.0, 0.1, 1, "\u{B0}"),
         "Hue of the accent color, used for focus, selection and charts.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.saturation",
+        "Accent saturation",
+        1.0,
+        range(0.0, 2.1, 0.001, 3, "x"),
+        "How colorful the accent is. 0 is gray.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.brightness",
+        "Accent brightness",
+        1.0,
+        range(0.0, 1.4, 0.001, 3, "x"),
+        "How bright the accent is.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -374,7 +446,23 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Surface tint",
         0.3,
         range(0.0, 1.0, 0.05, 2, ""),
-        "How much the surfaces lean toward the accent hue.",
+        "How much the surfaces lean toward a color.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.surfaceHue",
+        "Surface hue",
+        0.0,
+        range(-180.0, 180.0, 5.0, 0, "\u{B0}"),
+        "Which color that is, counted from the accent's hue: 0\u{B0} is the same, 180\u{B0} the opposite one.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.surfaceLight",
+        "Surface brightness",
+        0.0,
+        range(-1.0, 1.0, 0.05, 2, ""),
+        "Darker or lighter windows and cards than those of the theme you started from.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -399,6 +487,22 @@ pub fn register_interface_settings(s: &mut Settings) {
         0.5,
         range(0.0, 1.0, 0.05, 2, ""),
         "Soft light around accented elements.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.shadow",
+        "Shadows",
+        1.0,
+        range(0.0, 2.0, 0.05, 2, "x"),
+        "How strongly windows and cards stand out from what is behind them.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.dim",
+        "Backdrop dim",
+        1.0,
+        range(0.0, 1.5, 0.05, 2, "x"),
+        "How much the game behind Vigil is darkened, or brightened in a light theme.",
     );
     grp(s, i, "Theme editor", false);
     register_utility_settings(s);
@@ -482,8 +586,15 @@ pub fn register_recorder_setting(s: &mut Settings) {
         "Record my matches",
         false,
         "Records each Hypixel match as \u{201c}Record this session\u{201d} in Status does. Such recordings show how honest players play, which the \
-         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat. The oldest are \
-         deleted when all together take more than 500 MB.",
+         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        crate::match_recorder::ROOM,
+        "Room for recorded matches",
+        crate::match_recorder::USUAL_ROOM,
+        range(256.0, 20480.0, 256.0, 0, " MB"),
+        "When all recorded matches together come near this, the oldest are deleted. Recordings that you started yourself stay.",
     );
     grp(s, i, "Data", false);
 }
@@ -502,7 +613,8 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "alerts.clickReport",
         "Click to report",
         true,
-        "Clicking a chat alert runs /wdr for that player. When off, clicking opens the player in Vigil.",
+        "Clicking a chat alert reports that player with the server's command: /wdr on Hypixel, /report elsewhere, or what the server's \
+         profile says. When off, clicking opens the player in Vigil.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_bool("alerts.sound", "Alert sound", true, "Play a soft chime when a detection fires.");
@@ -514,6 +626,22 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "Show a notification card when a detection fires. Pressing the menu key while it is visible opens that player.",
     );
     grp(s, i, "Alerts", false);
+    let i = s.add_float(
+        crate::match_recorder::MINUTES,
+        "Longest recording",
+        crate::match_recorder::USUAL_MINUTES,
+        range(10.0, 720.0, 10.0, 0, " min"),
+        "A recording stops by itself after this time, or at the size below, so that a forgotten one does not fill the disk.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        crate::match_recorder::SIZE,
+        "Largest recording",
+        crate::match_recorder::USUAL_SIZE,
+        range(64.0, 8192.0, 64.0, 0, " MB"),
+        "How large the file of one recording may become. One minute takes about 1 to 2 MB; the copy to send is much smaller.",
+    );
+    grp(s, i, "Data", false);
     let h = "Suspect Highlight";
     let i = s.add_bool(
         "highlight.enabled",
@@ -572,57 +700,36 @@ pub fn register_runtime_settings(s: &mut Settings) {
     let m = s.meta(i);
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
-    if crate::replay::has_settings_of(6) {
-        const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
-        let i = s.add_text(
-            SMPS,
-            "SMP servers",
-            b"",
-            &format!(
-                "Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"
-            ),
-        );
-        grp(s, i, "Your servers", false);
-        let i = s.add_text(
-            PVP_SERVERS,
-            "PvP servers",
-            b"",
-            &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
-        );
-        grp(s, i, "Your servers", false);
-        let i = s.add_text(
-            OWN_SERVERS,
-            "Your server profiles",
-            b"",
-            "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
-        );
-        grp(s, i, "Your servers", false);
-    }
-    if crate::replay::has_settings_of(3) {
-        let i = s.add_bool(
-            "general.compatibility",
-            "Look up what Vigil works with",
-            true,
-            "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
-             says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
-        );
-        grp(s, i, "Online", false);
-    }
-    if crate::replay::old_switches() {
-        s.add_int(
-            "diagnostics.runtime",
-            "Runtime",
-            0,
-            range(0.0, 2.0, 1.0, 0, ""),
-            "Which runtime drives the game integration: 0 = this release's default, 1 = C++, 2 = Rust. Read at start.",
-        );
-        s.add_bool(
-            "diagnostics.jniShadow",
-            "JNI shadow",
-            true,
-            "Let the Rust adapter read the game beside the C++ one and compare (Status, Diagnostics). Read at start.",
-        );
-    }
+    const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
+    let i = s.add_text(
+        SMPS,
+        "SMP servers",
+        b"",
+        &format!("Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"),
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_text(
+        PVP_SERVERS,
+        "PvP servers",
+        b"",
+        &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_text(
+        OWN_SERVERS,
+        "Your server profiles",
+        b"",
+        "Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.",
+    );
+    grp(s, i, "Your servers", false);
+    let i = s.add_bool(
+        "general.compatibility",
+        "Look up what Vigil works with",
+        true,
+        "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
+         says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
+    );
+    grp(s, i, "Online", false);
     s.add_bool(
         "diagnostics.recordTape",
         "Record the runtime tape",
@@ -632,66 +739,78 @@ pub fn register_runtime_settings(s: &mut Settings) {
     );
 }
 
-/// The preview's `--declarations` text: every setting's declaration, in registry order.
-pub fn dump(s: &Settings) -> Vec<u8> {
-    let num = |v: f64| format_g(v, 17);
-    let mut o = String::new();
-    for (i, st) in s.all().iter().enumerate() {
-        let kind = match st.kind {
-            SettingType::Bool => 0,
-            SettingType::Int => 1,
-            SettingType::Float => 2,
-            SettingType::Choice => 3,
-            SettingType::Key => 4,
-            SettingType::Text => 5,
-        };
-        o += &format!(
-            "{}\ttype={kind}\tlabel={}\tgroup={}\tadvanced={}\tdeferred={}\tdef={}\ttextDef={}\trange={},{},{},{},{}\t\
-             choices={}\twarnWhen={}\twarningAtDefault={}\n\ttooltip={}\n\twarning={}\n",
-            st.key,
-            st.label,
-            st.group,
-            u8::from(st.advanced),
-            u8::from(st.deferred),
-            num(st.def),
-            String::from_utf8_lossy(&st.text_def),
-            num(st.range.min),
-            num(st.range.max),
-            num(st.range.step),
-            st.range.decimals,
-            st.range.unit,
-            st.choices.join("|"),
-            u8::from(st.warn_when.is_some()),
-            u8::from(s.warning_active(i)),
-            st.tooltip,
-            st.warning,
-        );
-    }
-    o.into_bytes()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::registry::SettingType;
+    use vigil_formats::json::format_g;
 
+    /// Every setting's declaration, in registry order.
+    fn dump(s: &Settings) -> Vec<u8> {
+        let num = |v: f64| format_g(v, 17);
+        let mut o = String::new();
+        for (i, st) in s.all().iter().enumerate() {
+            let kind = match st.kind {
+                SettingType::Bool => 0,
+                SettingType::Int => 1,
+                SettingType::Float => 2,
+                SettingType::Choice => 3,
+                SettingType::Key => 4,
+                SettingType::Text => 5,
+            };
+            o += &format!(
+                "{}\ttype={kind}\tlabel={}\tgroup={}\tadvanced={}\tdeferred={}\tdef={}\ttextDef={}\trange={},{},{},{},{}\t\
+                 choices={}\twarnWhen={}\twarningAtDefault={}\n\ttooltip={}\n\twarning={}\n",
+                st.key,
+                st.label,
+                st.group,
+                u8::from(st.advanced),
+                u8::from(st.deferred),
+                num(st.def),
+                String::from_utf8_lossy(&st.text_def),
+                num(st.range.min),
+                num(st.range.max),
+                num(st.range.step),
+                st.range.decimals,
+                st.range.unit,
+                st.choices.join("|"),
+                u8::from(st.warn_when.is_some()),
+                u8::from(s.warning_active(i)),
+                st.tooltip,
+                st.warning,
+            );
+        }
+        o.into_bytes()
+    }
+
+    /// A changed declaration changes the settings file and the Settings page. After an intended change, look at the
+    /// difference that `VIGIL_RECORD=1 cargo test -p vigil-runtime --lib declarations` writes.
     #[test]
-    fn engine_and_interface_declarations_are_the_frozen_reference() {
+    fn declarations_are_the_committed_ones() {
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut s = Settings::new(b"test");
-        register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9, true).unwrap());
+        register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9));
+        let before = s.all().len();
+        register_runtime_settings(&mut s);
+        assert_eq!(s.all().len(), before + 18);
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");
+        let got = dump(&s);
+        if std::env::var_os("VIGIL_RECORD").is_some() {
+            std::fs::write(path, &got).unwrap();
+        }
         let expect = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-        let got = String::from_utf8(dump(&s)).unwrap();
+        let got = String::from_utf8(got).unwrap();
         for (n, (a, b)) in expect.lines().zip(got.lines()).enumerate() {
             assert_eq!(a, b, "line {}", n + 1);
         }
         assert_eq!(expect.lines().count(), got.lines().count());
 
-        // The runtime's own come after (Runtime::initialize's order) and are idempotent.
-        let before = s.all().len();
+        // Registering them again adds nothing.
+        let all = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 16);
+        assert_eq!(s.all().len(), all);
         let any = s.index("general.anyServer").unwrap();
         assert!(!s.warning_active(any));
         s.set(any, 1.0);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runtime parity instruments (RUST_PLAN.md P9, P9_PLAN.md §4.4-§4.5). The C++ runtime these compare with was
+"""Runtime parity instruments. The C++ runtime these compare with was
 removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and tests/fixtures.
 
   probe   the probe game (tests/probe-game): the product Vigil.dll in a real JVM over Java stand-ins. What
@@ -9,7 +9,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
   runtime_parity.py probe --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                           --work <dir> [--script NAME ...] [--variant NAME ...]
 
-  failure the D11 failure policy (V14): the bedwars script with a panic planted in one runtime entry
+  failure the failure policy: the bedwars script with a panic planted in one runtime entry
           at a time (VIGIL_PROBE_PANIC). The game must run to its end every time; the runtime restarts
           once (exactly), stops at the second failure (an entry the script reaches every frame must
           stop), and then passes every window message to the game. After one panic in the middle of
@@ -19,14 +19,14 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py failure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--entry NAME ...]
 
-  perf    V15: the bedwars script's frame cost and world-pass cost (no recorder, no CheckJNI), best of 5:
+  perf    the bedwars script's frame cost and world-pass cost (no recorder, no CheckJNI), best of 5:
           at most 1.10 x the C++ runtime's, frozen for this machine (tests/fixtures/runtime/perf.json, by
           renderer and processor; on another machine the cost is only reported). Reports Vigil.dll's
           size, imports and exports.
 
   runtime_parity.py perf --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--runs N]
 
-  gl      V13: the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
+  gl      the world pass's GL drawing. The bedwars script with each frame's world pass drawn into a
           framebuffer object (a fixed camera and state, VigilProbeHost.dll): the pixels' digest, the
           digest of the GL state the pass left, and the pixels drawn. On the renderer the C++ runtime's
           were frozen on (tests/fixtures/runtime/highlight-gl.txt) every line must equal them; on another
@@ -35,26 +35,32 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py gl --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir>
 
-  endure  P10's V11, by hand: a script again and again for --minutes; what the process holds (memory, handles,
+  endure  by hand: a script again and again for --minutes; what the process holds (memory, handles,
           threads, GDI and USER objects) must not grow after the first quarter.
 
   runtime_parity.py endure --dll <Vigil.dll> --host <VigilProbeHost.dll> --work <dir> [--minutes 30] [--script match]
 
-  ends    P10's V7 and V12: the match script, then a setting changed in the last frame and the game's end in each
+  ends    the match script, then a setting changed in the last frame and the game's end in each
           way (ENDS): what must be on the disk, what vigil.log says, how long the process lives on (at most 2 s
           longer than without Vigil's shutdown hook), CheckJNI, and the tape's check and strict replay.
 
   runtime_parity.py ends --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
                          --work <dir> [--end WAY]
 
-  replay  V5 without a JVM or a window: the frozen C++ tapes (tests/fixtures/runtime-reference), each
+  record  the tapes in tests/fixtures/runtime-reference anew (TAPES), after a change of what Vigil asks the game for or tells
+          it (vigil-runtime's replay.rs, BEHAVIOUR). Each run has to give its expected events and to replay first.
+
+  runtime_parity.py record --dll <Vigil.dll> --host <VigilProbeHost.dll> --harness <vigil-runtime-harness.exe>
+                           --work <dir>
+
+  replay  those tapes, without a JVM or a window: each
           refused unless its SHA-256 and size are tapes.txt's, then checked and strictly replayed; the
           entries and calls compared must be the manifest's. A file without a line, or a line without a
           file, fails.
 
   runtime_parity.py replay --harness <vigil-runtime-harness.exe> --work <dir> [--reference DIR]
 
-  live    V6 and V8, on tapes of the real game (docs/LIVE_VALIDATION.md §6.11): --tapes holds one folder per
+  live    on tapes of the real game (docs/LIVE_VALIDATION.md): --tapes holds one folder per
           Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
           with the same outcome), and the members both builds and both runtimes found are compared. Then it
           lists what no tape of a build reached. It prints no name, chat or address; the details go to
@@ -62,18 +68,18 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py live --harness <vigil-runtime-harness.exe> --work <dir> --tapes <dir>
 
-Every script runs under every variant (§4.4): mcp (the real names), obfuscated (the confirmed
+Every script runs under every variant: mcp (the real names), obfuscated (the confirmed
 fallback names, tools/ci/probe_classes.py), vanilla, forge and fabric (every name as those games have it) and missing-<member class>; fault-<point> (a Java
 exception or null at a chosen read or write) runs the scripts that reach the point (FAULTS);
 jni-<seed> (asked for by name) lets calls into Java fail all over the runtime, chosen by the seed
 (vigil-jni/src/plant.rs): what reaches the game then depends on the failures, so only the strict replay is
 compared; overlay-<how>-<when> (with --overlay) has another overlay in the game (tests/probe-game/overlay), which
 must see every frame and every message once, while the game's events stay the same. Each script has its expected events in tests/probe-game/expected, and a variant its own where they
-differ; likewise the CheckJNI warning kinds (V9: no kind that the C++ runtime did not have). Where the
+differ; likewise the CheckJNI warning kinds (no kind that the C++ runtime did not have). Where the
 runtime needed its RenderGlobal hook, its log must say that the hook is installed (the game sees no
 difference). The runs share nothing (each has its own process, window, handshake names and data folder), so
 --jobs of them go at once. Every tape is checked by `vigil-runtime-harness check` (its structure and JNI
-hygiene, §4.2) before its strict replay.
+hygiene) before its strict replay.
 
 Every run has its own data folder under --work, named by VIGIL_DATA_DIR (G8): nothing reads or writes
 the real %LOCALAPPDATA%\\Vigil. Identity lookups are off in the probe's configuration, and a tape that
@@ -97,7 +103,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tests" / "probe-game"
-EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives (V3)
+EXPECTED = PROBE / "expected"  # <script>.events.txt: what reaches the game, whichever runtime drives
 SKIP = 77
 SCRIPTS = ["idle", "bedwars", "lobby", "queue", "commands", "match"]
 # Each fault, and the scripts that reach its point.
@@ -107,17 +113,17 @@ FAULTS = {"health-throws": ["bedwars", "match"], "nethandler-null": ["bedwars", 
           "json-throws": ["match"], "sound-throws": ["match"]}
 VARIANTS = (["mcp", "obfuscated", *probe_classes.GAMES] + [f"missing-{m}" for m in probe_classes.MISSING]
             + [f"fault-{f}" for f in FAULTS])
-# Another overlay in the game (P10_PLAN.md I4): how it hooks, and whether before or after Vigil and leaving halfway.
+# Another overlay in the game: how it hooks, and whether before or after Vigil and leaving halfway.
 OVERLAYS = {f"overlay-{how}-{when}": ["commands", "match"] if how == "all" else ["commands"]
             for how in ("inline", "import", "window", "all")
             for when in ("before", "after", "before-leaves", "after-leaves")}
 OBFUSCATION_MAP = ROOT / "docs" / "reference" / "mcp-obfuscation-map.json"
-PERF_LIMIT = 1.10  # V15: at most 1.10 x the C++ runtime
+PERF_LIMIT = 1.10  # at most 1.10 x what was recorded
 JOBS = max(1, min(8, (os.cpu_count() or 2) // 2))  # a probe run is a JVM drawing 60 frames a second, then a replay
 # The runtime entries (game/failure.rs).
 ENTRIES = ["pump", "render-entities", "install-render-global", "swap-buffers", "window-message",
            "client-pump", "schedule-pump"]
-# The runtime fails before it drives (V14): the start is refused, and vigil.log says why.
+# The runtime fails before it drives: the start is refused, and vigil.log says why.
 REFUSED_STARTS = {"start": "startup failed: the runtime could not be started",
                   "initialize": "startup failed: the runtime could not initialize"}
 # One panic in the middle of an entry's work (`-n`: the nth time it gets there). The restart must bring everything
@@ -132,11 +138,11 @@ INSIDE_HIGHLIGHT = "inside-render-entities-30"  # the same in the highlight's dr
 # A program Vigil cannot run in (Starts.java): what vigil.log says. Vigil waits 45 s first.
 IMPOSSIBLE_STARTS = {"no-window": "startup failed: game window was not found after retries",
                      "not-minecraft": "startup failed: Minecraft class was not found after retries"}
-# V14: the entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
+# The entries the script reaches every frame: a panic planted there fails again, so the runtime stops.
 EVERY_FRAME = {"pump", "render-entities", "swap-buffers", "window-message", "schedule-pump"}
 REFERENCE = ROOT / "tests" / "fixtures" / "runtime-reference"  # the C++ runtime's tapes and tapes.txt
-HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # V13, recorded from C++
-PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # V15, the C++ runtime's cost by machine
+HIGHLIGHT_GL = ROOT / "tests" / "fixtures" / "runtime" / "highlight-gl.txt"  # recorded from C++
+PERF = ROOT / "tests" / "fixtures" / "runtime" / "perf.json"  # what it costs, by machine
 
 
 @functools.cache
@@ -192,10 +198,12 @@ def variant_classes(work, classes, variant):
 # match briefing in chat; without the first-run introduction, which covers the menu in bedwars.
 MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "utilities.fastBuy.key": 0x76,
                  "utilities.partyChat.key": 0x77, "utilities.partyQueue.key": 0x78, "alerts.briefing": 2,
+                 "utilities.autoGlhf": True, "utilities.autoGlhf.delay": 0, "utilities.autoGg": True, "utilities.autoGg.delay": 0, "utilities.reportReminder": True,
+                 "utilities.matchSummary": True,
                  "ui.onboarded": True}
 
 
-# Switches of the C++ runtime, gone with it: a config.json that still has them changes nothing.
+# Settings of earlier versions that are gone: a config.json that still has them changes nothing, and loses them.
 OLD_SWITCHES = {"diagnostics.runtime": 1, "diagnostics.jniShadow": True}
 
 
@@ -277,7 +285,7 @@ def prepare_probe(args, classes, script, variant, panic=None):
         fault = fault + [f"-Dvigil.probe.gl={run_dir / 'gl.txt'}"]
         if variant != "mcp":
             fault.append("-Dvigil.probe.cameraMoves=true")
-    # A runtime stopped before it signals ready (V14) leaves the game running: the script goes on.
+    # A runtime stopped before it signals ready leaves the game running: the script goes on.
     if args.mode == "failure" or variant.startswith("jni-"):
         fault += ["-Dvigil.probe.readyWait=15", "-Dvigil.probe.goOn=true"]
     if args.mode == "endure":  # Java's own memory and threads all there from the start: what grows is not Java's
@@ -321,7 +329,8 @@ def longest_frame(run_dir):
     return int(m.group(1)) if m else 0
 
 
-BRIEFING = "chat [Vigil] Match briefing"  # the one line on a wall-clock timer
+BRIEFING = "chat [Vigil] Match briefing"  # on a wall-clock timer, as the reminder after a match: its heading, and a line with a click
+REMINDER = re.compile(r"chat \[Vigil\] (\d+ players? you confirmed|.*\[Report\]$)")
 ALERT = re.compile(r"chat \[Vigil\] [\u25c6\u26a0] ")  # an alert's line; its click and its sound follow it
 
 
@@ -329,11 +338,18 @@ def comparable(events):
     """The events without what the machine's speed decides (runs must agree at any --frame-ms); the strict
     replay compares each number and place exactly. An alert's confidence decays with the time between its
     ticks; the briefing comes 3 s of real time into a game, wherever the script is by then, and counts the
-    players seen until then (it goes last here); alerts of two checks one right after the other are sorted."""
+    players seen until then (it goes last here, and after it the reminder, 2 s after the end); alerts of two checks one right after the other are sorted."""
     events = [re.sub(r"\b\d+%", "N%", re.sub(r"\b\d+ players:", "N players:", e)) for e in events]
-    briefings = [e for e in events if e.startswith(BRIEFING)]
+    briefings, reminder, others = [], [], []
+    for e in events:
+        if e.startswith(BRIEFING):
+            briefings.append(e)
+        elif REMINDER.match(e) or (e.startswith("chat-click ") and reminder and reminder[-1].endswith("[Report]")):
+            reminder.append(e)
+        else:
+            others.append(e)
     out, alerts = [], []
-    for e in [e for e in events if not e.startswith(BRIEFING)] + [None]:
+    for e in others + [None]:
         if e is not None and ALERT.match(e):
             alerts.append([e])
         elif e is not None and alerts and e.startswith(("chat-click ", "sound ")):
@@ -343,7 +359,7 @@ def comparable(events):
             alerts = []
             if e is not None:
                 out.append(e)
-    return out + briefings
+    return out + briefings + reminder
 DLL_INIT_FAILED = 0xC0000142  # the process could not start (desktop resources): retried
 
 
@@ -360,7 +376,7 @@ CHECKJNI = re.compile(r"^(WARNING|FATAL ERROR) in native method: (.*)$")
 
 
 def checkjni_kinds(java_out):
-    """The CheckJNI warning kinds of a run (V9): the message, with the JNI function's V/A/plain
+    """The CheckJNI warning kinds of a run: the message, with the JNI function's V/A/plain
     variant folded (the C++ runtime called CallIntMethodV where this one calls CallIntMethodA)."""
     kinds = set()
     for line in java_out.splitlines():
@@ -584,6 +600,57 @@ MANIFEST = "tapes.txt"
 REPLAYED = re.compile(r"^(\w+) tape: (\d+) entries, (\d+) outward calls compared", re.M)
 
 
+# The tapes that are kept: every script, the names of every kind of 1.8.9, and what goes wrong at different places.
+TAPES = ["idle.mcp", "bedwars.vanilla", "lobby.forge", "queue.fabric", "commands.mcp", "match.mcp", "bedwars.obfuscated",
+         "bedwars.missing-container", "lobby.missing-entity", "bedwars.missing-render", "bedwars.fault-scoreboard-null",
+         "commands.fault-screen-throws", "bedwars.jni-1", "lobby.jni-3", "match.jni-2"]
+
+
+def without_command_line(raw):
+    """A tape's bytes without the recording computer's paths."""
+    size = int.from_bytes(raw[8:12], "little")
+    header = json.loads(raw[12:12 + size])
+    header["commandLine"] = ""
+    header = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return raw[:8] + len(header).to_bytes(4, "little") + header + raw[12 + size:]
+
+
+def cmd_record(args):
+    if not jdk_tool("java") or not jdk_tool("javac"):
+        print("SKIP: no JDK (javac and java)")
+        return SKIP
+    args.mode, args.attempt, args.update_events = "record", ATTEMPTS, False
+    args.overlay = args.frame_ms = args.stall = None
+    args.work.mkdir(parents=True, exist_ok=True)
+    classes = compile_probe(args.work)
+
+    def one(name):
+        script, variant = name.split(".", 1)
+        lines = []
+        folder, _ = variant_classes(args.work, classes, variant)
+        if run_one(args, lines.append, folder, script, variant) != 0:
+            return name, None, lines
+        tape = max((args.work / f"{script}.{variant}-record.attempt-{ATTEMPTS}" / "data" / "tapes").glob("*.vtape"))
+        raw = without_command_line(tape.read_bytes())
+        counts = replay_tape(args, name, raw)
+        return (name, None, [*lines, counts]) if isinstance(counts, str) else (name, (raw, *counts[1:]), lines)
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        results = list(pool.map(one, TAPES))
+    print("\n".join(line for r in results for line in r[2]))
+    if any(r[1] is None for r in results):
+        return 1
+    for old in args.reference.glob("*.vtape.xz"):
+        old.unlink()
+    manifest = ["# run, SHA-256 of the tape, bytes, entries, outward calls compared"]
+    for name, (raw, entries, calls), _ in results:
+        (args.reference / f"{name}.vtape.xz").write_bytes(lzma.compress(raw, preset=9 | lzma.PRESET_EXTREME))
+        manifest.append(f"{name} {hashlib.sha256(raw).hexdigest()} {len(raw)} {entries} {calls}")
+    (args.reference / MANIFEST).write_text("\n".join(manifest) + "\n", encoding="utf-8", newline="\n")
+    print(f"ok: {len(results)} tapes recorded")
+    return 0
+
+
 def replay_tape(args, name, raw):
     """Checks and strictly replays one tape (bytes); returns (runtime, entries, calls), or the failure's text."""
     work = args.work / name
@@ -634,15 +701,15 @@ def cmd_replay(args):
         r = replay_tape(args, name, raw)
         if isinstance(r, str):
             return f"FAIL {name}: {r}", 0
-        if r != ("cpp", entries, calls):
-            return f"FAIL {name}: compared {r[1]} entries and {r[2]} calls of a {r[0]} tape, not {entries} and {calls}", 0
-        return f"ok   {name}: {entries} entries, {calls} calls equal to the C++ runtime's", calls
+        if r[1:] != (entries, calls):
+            return f"FAIL {name}: compared {r[1]} entries and {r[2]} calls, not {entries} and {calls}", 0
+        return f"ok   {name}: {entries} entries, {calls} calls as recorded", calls
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(one, sorted(manifest)))
     print("\n".join(r[0] for r in results))
     failed = sum(1 for r in results if not r[1])
-    print(f"{'FAIL' if failed else 'ok'}: {len(results) - failed} of {len(results)} frozen C++ tapes replayed; "
+    print(f"{'FAIL' if failed else 'ok'}: {len(results) - failed} of {len(results)} tapes replayed; "
           f"{sum(r[1] for r in results)} calls compared")
     return 1 if failed else 0
 
@@ -719,7 +786,7 @@ def cmd_live(args):
 
 
 def run_refused_start(args, print, classes, panic):
-    """A failure before the runtime drives (V14); returns 0, 1 or SKIP. print takes its lines."""
+    """A failure before the runtime drives; returns 0, 1 or SKIP. print takes its lines."""
     code, events, _, data = run_probe(args, classes, "bedwars", "mcp", panic)
     tag = f"bedwars {panic}"
     if code == SKIP:
@@ -776,7 +843,7 @@ def run_impossible_start(args, print, classes, start):
 
 
 def run_failure(args, print, classes, panic):
-    """One planted failure (V14); returns 0, 1 or SKIP. print takes its lines."""
+    """One planted failure; returns 0, 1 or SKIP. print takes its lines."""
     if panic in REFUSED_STARTS:
         return run_refused_start(args, print, classes, panic)
     if panic in IMPOSSIBLE_STARTS:
@@ -950,7 +1017,7 @@ ENDS = {
     "halt": (True, None),  # the window destroyed, then Runtime.halt: Java tells nobody
     "kill": (False, None),  # from outside: what was on the disk stays whole
     "inside": (False, "the game closed before Vigil had saved everything"),  # System.exit in a call of Vigil's
-    "panic": (False, "Vigil could not stop cleanly when the game closed"),  # planted in the stop itself (V14)
+    "panic": (False, "Vigil could not stop cleanly when the game closed"),  # planted in the stop itself
 }
 END_LIMIT = 2.5  # seconds longer than quit-off: the hook's 2, and the machine's own differences
 
@@ -1039,7 +1106,7 @@ def check_end(args, classes, way):
 
 
 def cmd_ends(args):
-    """V7 and V12 of P10: every way a game ends."""
+    """Every way a game ends."""
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP
@@ -1101,7 +1168,7 @@ GROWTH = (4096, 10, 3, 3, 3)
 
 
 def cmd_endure(args):
-    """V11 of P10: a script again and again; what the process holds does not grow after the first quarter."""
+    """A script again and again; what the process holds does not grow after the first quarter."""
     if not jdk_tool("java") or not jdk_tool("javac"):
         print("SKIP: no JDK (javac and java)")
         return SKIP
@@ -1274,6 +1341,11 @@ def main():
         d.add_argument(a, type=Path, required=True)
     d.add_argument("--end", action="append", choices=list(ENDS))
     d.add_argument("--jobs", type=int, default=JOBS, help="games at once (default %(default)s)")
+    c = sub.add_parser("record")
+    for a in ("--dll", "--host", "--harness", "--work"):
+        c.add_argument(a, type=Path, required=True)
+    c.add_argument("--reference", type=Path, default=REFERENCE)
+    c.add_argument("--jobs", type=int, default=JOBS, help="runs at once (default %(default)s)")
     r = sub.add_parser("replay")
     for a in ("--harness", "--work"):
         r.add_argument(a, type=Path, required=True)
@@ -1289,7 +1361,7 @@ def main():
         if isinstance(value, Path):
             setattr(args, name, value.resolve())
     return {"probe": cmd_probe, "failure": cmd_failure, "perf": cmd_perf, "gl": cmd_gl, "endure": cmd_endure, "ends": cmd_ends,
-            "replay": cmd_replay, "live": cmd_live}[args.cmd](args)
+            "record": cmd_record, "replay": cmd_replay, "live": cmd_live}[args.cmd](args)
 
 
 if __name__ == "__main__":

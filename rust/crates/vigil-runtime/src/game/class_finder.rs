@@ -80,6 +80,7 @@ pub(super) fn find_client_thread(env: &dyn Jni) -> Obj {
     }
     let mid_all = env.get_static_method_id(thread_cls, c"getAllStackTraces", c"()Ljava/util/Map;");
     if mid_all.is_null() {
+        env.exception_clear();
         env.delete_local_ref(thread_cls);
         return Obj::NULL;
     }
@@ -93,6 +94,7 @@ pub(super) fn find_client_thread(env: &dyn Jni) -> Obj {
     let mid_key_set = env.get_method_id(map_cls, c"keySet", c"()Ljava/util/Set;");
     env.delete_local_ref(map_cls);
     if mid_key_set.is_null() {
+        env.exception_clear();
         env.delete_local_ref(map);
         env.delete_local_ref(thread_cls);
         return Obj::NULL;
@@ -108,6 +110,7 @@ pub(super) fn find_client_thread(env: &dyn Jni) -> Obj {
     let mid_iterator = env.get_method_id(set_cls, c"iterator", c"()Ljava/util/Iterator;");
     env.delete_local_ref(set_cls);
     if mid_iterator.is_null() {
+        env.exception_clear();
         env.delete_local_ref(key_set);
         env.delete_local_ref(thread_cls);
         return Obj::NULL;

@@ -1,5 +1,5 @@
 //! The in-game HUD — detection notifications, the activation card shown after
-//! injection, short notices (utility hotkeys) and the match briefing. Drawn only while the menu is
+//! injection, short notices (utility hotkeys), the match briefing and the summary after it. Drawn only while the menu is
 //! closed.
 
 use std::collections::VecDeque;
@@ -17,6 +17,7 @@ use vigil_ui::widgets::{Ui, chip, chip_width, divider, hash_bytes, hash_id, keyc
 
 use crate::common::{checks_running, in_beta, sparkline, trend_label};
 use crate::host::{self, Host};
+use crate::match_summary::MatchSummary;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{lh, s, tw, txt, txta};
 use crate::suspicion::{Briefing, HaloStyle, PlayerMarks, Tier, marks_of, player_halo, suspicion_label, tier_of};
@@ -25,6 +26,7 @@ const ACTIVATION_LIFE: f32 = 7.5;
 const NOTICE_LIFE: f32 = 2.4;
 const BRIEFING_LIFE: f32 = 7.5;
 const BRIEFING_ROWS: i32 = 4;
+const SUMMARY_LIFE: f32 = 10.0;
 const MAX_TOASTS: i32 = 3;
 /// The two sizes of a notification (`ui.toastSize`): compact, two lines, and detailed.
 const TOAST_SIZE: [(f32, f32); 2] = [(304.0, 54.0), (364.0, 112.0)];
@@ -76,6 +78,8 @@ pub struct Hud {
     notices: VecDeque<Notice>,
     briefing: Briefing,
     briefing_at: f64,
+    summary: MatchSummary,
+    summary_at: f64,
     activation_at: f64,
     last_life: f32,
 }
@@ -87,6 +91,8 @@ impl Default for Hud {
             notices: VecDeque::new(),
             briefing: Briefing::default(),
             briefing_at: -100.0,
+            summary: MatchSummary::default(),
+            summary_at: -100.0,
             activation_at: -100.0,
             last_life: 6.0,
         }
@@ -242,6 +248,16 @@ impl std::fmt::Debug for HudCtx<'_> {
     }
 }
 
+/// The time that is left, and the end of [`Hud::begin_match_card`].
+fn end_match_card(ui: &mut Ui, bx: Rect, age: f64, life: f32) {
+    let t = ui.th();
+    let f = clampf(1.0 - age as f32 / life, 0.0, 1.0);
+    if f > 0.01 {
+        ui.r.round_rect(Rect::new(bx.x + 22.0, bx.b() - 6.0, (bx.w - 44.0) * f, 2.0), 1.0, t.accent.alpha(0.45));
+    }
+    ui.r.pop_alpha();
+}
+
 impl Hud {
     pub fn show_briefing(&mut self, b: &Briefing, now: f64) {
         if b.entries.is_empty() {
@@ -249,6 +265,14 @@ impl Hud {
         }
         self.briefing = b.clone();
         self.briefing_at = now;
+        // The next match is more important than the last one.
+        self.summary_at = -100.0;
+    }
+
+    pub fn show_summary(&mut self, s: MatchSummary, now: f64) {
+        self.summary = s;
+        self.summary_at = now;
+        self.briefing_at = -100.0;
     }
 
     pub fn on_alert(&mut self, a: &Alert, now: f64) {
@@ -300,6 +324,7 @@ impl Hud {
         self.toasts.clear();
         self.notices.clear();
         self.briefing_at = -100.0;
+        self.summary_at = -100.0;
     }
 
     pub fn on_scene_changed(&mut self) {
@@ -321,6 +346,9 @@ impl Hud {
             return false;
         }
         if now - self.briefing_at < f64::from(BRIEFING_LIFE) + 0.5 {
+            return false;
+        }
+        if now - self.summary_at < f64::from(SUMMARY_LIFE) + 0.5 {
             return false;
         }
         if !self.notices.is_empty() {
@@ -346,6 +374,7 @@ impl Hud {
         }
         self.draw_activation(c);
         self.draw_briefing(c);
+        self.draw_summary(c);
         self.draw_notices(c);
     }
 
@@ -564,38 +593,11 @@ impl Hud {
         let t = c.ui.th();
         let rows = BRIEFING_ROWS.min(self.briefing.entries.len() as i32);
         let more = self.briefing.entries.len() as i32 - rows;
-        let w = 420.0f32;
         let h = 50.0 + rows as f32 * 38.0 + if more > 0 { 24.0 } else { 0.0 } + 10.0;
-        let inn = ease::emphasized(motion::progress(c.now, self.briefing_at, 0.36));
-        let out = if age > f64::from(BRIEFING_LIFE) {
-            ease::in_out_cubic(((age - f64::from(BRIEFING_LIFE)) / 0.35) as f32)
-        } else {
-            0.0
-        };
-        let top = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
-        let ui = &mut *c.ui;
-        let bx = Rect::new(
-            (ui.r.width() - w) * 0.5,
-            top - (1.0 - inn) * motion::travel(16.0) - out * motion::travel(10.0),
-            w,
-            h,
-        );
-        ui.r.push_alpha(inn * (1.0 - out));
-        ui.r.shadow(bx, 18.0, 36.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
-        ui.r.round_rect_gradient(bx, 18.0, t.window_top, t.window_bottom);
-        ui.r.round_rect_stroke(bx, 18.0, 1.0, t.border_strong);
-        draw_logo(&mut ui.r, bx.x + 18.0, bx.y + 15.0, 20.0, t.text, t.accent);
-        txt(ui, ty::OVERLINE, bx.x + 46.0, bx.y + 13.0, "MATCH BRIEFING", t.accent);
-        txta(
-            ui,
-            ty::BODY_STRONG,
-            bx.x + 46.0,
-            bx.y + 27.0,
-            &format!("{} players \u{b7} {} worth knowing about", self.briefing.players, self.briefing.entries.len()),
-            t.text,
-            Align::Left,
-            w - 64.0,
-        );
+        let line =
+            format!("{} players \u{b7} {} worth knowing about", self.briefing.players, self.briefing.entries.len());
+        let bx = self.begin_match_card(c, self.briefing_at, BRIEFING_LIFE, h, "MATCH BRIEFING", &line);
+        let w = bx.w;
         let mut y = bx.y + 52.0;
         for i in 0..rows {
             let e = self.briefing.entries[i as usize].clone();
@@ -648,16 +650,97 @@ impl Hud {
                 t.text_faint,
             );
         }
-        let f = clampf(1.0 - age as f32 / BRIEFING_LIFE, 0.0, 1.0);
-        if f > 0.01 {
-            ui.r.round_rect(Rect::new(bx.x + 22.0, bx.b() - 6.0, (bx.w - 44.0) * f, 2.0), 1.0, t.accent.alpha(0.45));
+        end_match_card(ui, bx, age, BRIEFING_LIFE);
+    }
+
+    /// The card about a match in the middle of the top, with its heading: the briefing's and the summary's.
+    fn begin_match_card(&self, c: &mut HudCtx<'_>, at: f64, life: f32, h: f32, title: &str, line: &str) -> Rect {
+        let (ui, w, age) = (&mut *c.ui, 420.0f32, c.now - at);
+        let t = ui.th();
+        let inn = ease::emphasized(motion::progress(c.now, at, 0.36));
+        let out = if age > f64::from(life) { ease::in_out_cubic(((age - f64::from(life)) / 0.35) as f32) } else { 0.0 };
+        let top = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
+        let bx = Rect::new(
+            (ui.r.width() - w) * 0.5,
+            top - (1.0 - inn) * motion::travel(16.0) - out * motion::travel(10.0),
+            w,
+            h,
+        );
+        ui.r.push_alpha(inn * (1.0 - out));
+        ui.r.shadow(bx, 18.0, 36.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
+        ui.r.round_rect_gradient(bx, 18.0, t.window_top, t.window_bottom);
+        ui.r.round_rect_stroke(bx, 18.0, 1.0, t.border_strong);
+        draw_logo(&mut ui.r, bx.x + 18.0, bx.y + 15.0, 20.0, t.text, t.accent);
+        txt(ui, ty::OVERLINE, bx.x + 46.0, bx.y + 13.0, title, t.accent);
+        txta(ui, ty::BODY_STRONG, bx.x + 46.0, bx.y + 27.0, line, t.text, Align::Left, w - 64.0);
+        bx
+    }
+
+    /// How high the summary's card is; 0 when there is none on the screen.
+    fn summary_height(&self, now: f64) -> f32 {
+        let age = now - self.summary_at;
+        if age < 0.0 || age > f64::from(SUMMARY_LIFE) + 0.35 {
+            return 0.0;
         }
-        ui.r.pop_alpha();
+        let (rows, more) = self.summary_rows();
+        62.0 + if rows == 0 { 28.0 } else { rows as f32 * 38.0 } + if more > 0 { 24.0 } else { 0.0 }
+    }
+
+    fn summary_rows(&self) -> (usize, usize) {
+        let all = self.summary.flagged.len();
+        let rows = all.min(BRIEFING_ROWS as usize);
+        (rows, all - rows)
+    }
+
+    fn draw_summary(&mut self, c: &mut HudCtx<'_>) {
+        let h = self.summary_height(c.now);
+        if h <= 0.0 {
+            return;
+        }
+        let t = c.ui.th();
+        let (rows, more) = self.summary_rows();
+        let bx = self.begin_match_card(c, self.summary_at, SUMMARY_LIFE, h, "MATCH SUMMARY", &self.summary.headline());
+        let mut y = bx.y + 54.0;
+        if rows == 0 {
+            draw_icon(&mut c.ui.r, Icon::Check, bx.x + 23.0, y + 2.0, 15.0, t.sev_clear, 2.0);
+            txt(c.ui, ty::SMALL, bx.x + 46.0, y + 1.0, &self.outcome_line(), t.text_muted);
+        }
+        for (i, f) in self.summary.flagged.iter().take(rows).enumerate() {
+            let k = ease::out_cubic(motion::progress(c.now, self.summary_at + 0.18 + i as f64 * 0.07, 0.24));
+            c.ui.r.push_alpha(k);
+            let hs =
+                HaloStyle { confidence: f.confidence, marks: f.marks, cutout: t.window_bottom, ..HaloStyle::default() };
+            let id = mix_id(hash_id("summary-halo"), hash_bytes(&f.key));
+            player_halo(c.ui, c.host, id, &f.key, &f.name, Rect::new(bx.x + 16.0, y, 30.0, 30.0), &hs);
+            let ui = &mut *c.ui;
+            txta(ui, ty::BODY_STRONG, bx.x + 56.0, y, &s(&f.name), t.text, Align::Left, bx.w * 0.45);
+            let sure = format!("{} \u{b7} {:.0}%", f.check, f.confidence);
+            txta(ui, ty::CAPTION, bx.x + 56.0, y + 17.0, &sure, t.text_muted, Align::Left, bx.w - 200.0);
+            let (word, color) = if f.reported { ("Reported", t.sev_clear) } else { ("Not reported", t.text_faint) };
+            let ww = txta(ui, ty::SMALL, bx.r() - 18.0, y + 8.0, word, color, Align::Right, 0.0);
+            if f.reported {
+                draw_icon(&mut ui.r, Icon::Check, bx.r() - 18.0 - ww - 19.0, y + 8.0, 13.0, color, 2.0);
+            }
+            ui.r.pop_alpha();
+            y += 38.0;
+        }
+        if more > 0 {
+            let words = format!("+{more} more \u{b7} {} to open Vigil", c.menu_key);
+            txt(c.ui, ty::CAPTION, bx.x + 56.0, y + 2.0, &words, t.text_faint);
+        }
+        end_match_card(c.ui, bx, c.now - self.summary_at, SUMMARY_LIFE);
+    }
+
+    /// Beneath the heading when nobody was flagged.
+    fn outcome_line(&self) -> String {
+        match self.summary.reported {
+            0 => "Nobody was flagged.".into(),
+            n => format!("Nobody was flagged. You reported {n}."),
+        }
     }
 
     fn draw_notices(&mut self, c: &mut HudCtx<'_>) {
-        let ui = &mut *c.ui;
-        let t = ui.th();
+        let t = c.ui.th();
         while self.notices.front().is_some_and(|n| c.now - n.born > f64::from(NOTICE_LIFE) + 0.3) {
             self.notices.pop_front();
         }
@@ -665,6 +748,11 @@ impl Hud {
         if c.now - self.briefing_at < f64::from(BRIEFING_LIFE) && !self.briefing.entries.is_empty() {
             y += 60.0 + BRIEFING_ROWS.min(self.briefing.entries.len() as i32) as f32 * 38.0 + 34.0;
         }
+        let summary = self.summary_height(c.now);
+        if summary > 0.0 {
+            y += summary + 14.0;
+        }
+        let ui = &mut *c.ui;
         for n in &self.notices {
             let age = c.now - n.born;
             let inn = ease::out_cubic(motion::progress(c.now, n.born, 0.18));

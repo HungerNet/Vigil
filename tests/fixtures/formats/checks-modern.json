@@ -1,0 +1,915 @@
+{
+  "kind": "vigil-checks",
+  "checks": [
+    {
+      "id": "killaura",
+      "name": "KillAura",
+      "category": "Combat",
+      "summary": "Automated aiming and target selection",
+      "about": "For every attributed hit, Vigil reconstructs where the attacker was looking, allowing for latency and rotation precision, and looks for what a hand cannot do: hits outside the view, two targets in an instant, snaps that stop dead on the hitbox, and aim locked to a moving target.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.killaura.preset",
+      "entries": [
+        {
+          "key": "checks.killaura.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.killaura.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.killaura.outsideAngle",
+          "relaxed": 55,
+          "balanced": 40,
+          "strict": 30
+        },
+        {
+          "key": "checks.killaura.multiSeparation",
+          "relaxed": 75,
+          "balanced": 60,
+          "strict": 45
+        }
+      ]
+    },
+    {
+      "id": "reach",
+      "name": "Reach",
+      "category": "Combat",
+      "summary": "Melee hits from beyond vanilla range",
+      "about": "Measures every attributed hit from the attacker's eyes to the nearest point of the victim's hitbox, taking the closest the two were over the latency window, so the reading is always the most charitable one. Vanilla reach is 3.00 blocks.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.reach.preset",
+      "entries": [
+        {
+          "key": "checks.reach.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.reach.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.reach.threshold",
+          "relaxed": 3.45,
+          "balanced": 3.3,
+          "strict": 3.2
+        }
+      ]
+    },
+    {
+      "id": "autoclicker",
+      "name": "AutoClicker",
+      "category": "Combat",
+      "summary": "Machine-regular click timing",
+      "about": "Human clicking drifts across neighboring tick lengths; clicking software repeats one interval exactly. Vigil looks at the timing between swings in combat, not raw clicks per second, and ignores intervals at the server's relay limit, where every fast clicker looks the same.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.autoclicker.preset",
+      "entries": [
+        {
+          "key": "checks.autoclicker.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.autoclicker.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.autoclicker.modeShare",
+          "relaxed": 0.96,
+          "balanced": 0.92,
+          "strict": 0.88
+        },
+        {
+          "key": "checks.autoclicker.streak",
+          "relaxed": 26,
+          "balanced": 20,
+          "strict": 15
+        }
+      ]
+    },
+    {
+      "id": "velocity",
+      "name": "Velocity",
+      "category": "Combat",
+      "summary": "Reduced or cancelled knockback",
+      "about": "Knockback lifts a grounded player about 0.4 blocks per tick and pushes them away from the attacker. Vigil waits for the victim's response to arrive (their ping plus the server's relay) and compares the rise and push with vanilla physics. Hits that may not be melee, and victims who are burning, against a wall, under a ceiling, in water, cobwebs or on ladders, are skipped.",
+      "requirements": [
+        "Server positions",
+        "Hurt animations",
+        "Player latency"
+      ],
+      "tickSampling": false,
+      "preset": "checks.velocity.preset",
+      "entries": [
+        {
+          "key": "checks.velocity.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.velocity.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.velocity.minRise",
+          "relaxed": 0.07,
+          "balanced": 0.12,
+          "strict": 0.18
+        },
+        {
+          "key": "checks.velocity.minPush",
+          "relaxed": 0.08,
+          "balanced": 0.15,
+          "strict": 0.22
+        },
+        {
+          "key": "checks.velocity.minLeft",
+          "relaxed": 70,
+          "balanced": 85,
+          "strict": 90
+        }
+      ]
+    },
+    {
+      "id": "autoblock",
+      "name": "AutoBlock",
+      "category": "Combat",
+      "summary": "Attacking while holding a sword block",
+      "about": "In vanilla 1.8 a player cannot swing while their sword is raised: clicks are consumed until the block is released. Vigil counts new swings that begin while the player has been blocking continuously for several ticks and is still blocking afterwards.",
+      "requirements": [],
+      "tickSampling": true,
+      "preset": "checks.autoblock.preset",
+      "entries": [
+        {
+          "key": "checks.autoblock.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.autoblock.minEvidence",
+          "relaxed": 5,
+          "balanced": 4,
+          "strict": 3
+        },
+        {
+          "key": "checks.autoblock.minBlockTicks",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.autoblock.minTimed",
+          "relaxed": 75,
+          "balanced": 60,
+          "strict": 50
+        }
+      ]
+    },
+    {
+      "id": "speed",
+      "name": "Speed",
+      "category": "Movement",
+      "summary": "Movement faster than vanilla allows",
+      "about": "Compares horizontal speed with the vanilla envelope: about 0.28 blocks per tick sprinting on the ground and 0.36 sprint-jumping, scaled by the player's movement-speed attribute and Speed effects. Speeds are measured between received positions, so lag catch-ups don't count. Knockback, teleports, ice, slime, liquids, ladders, cobwebs, riding, flight, low ceilings and server lag are skipped; stairs and slabs are tolerated.",
+      "requirements": [
+        "Server positions",
+        "Movement attribute or potion effects",
+        "Surface blocks"
+      ],
+      "tickSampling": true,
+      "preset": "checks.speed.preset",
+      "entries": [
+        {
+          "key": "checks.speed.alert",
+          "relaxed": 84,
+          "balanced": 72,
+          "strict": 60
+        },
+        {
+          "key": "checks.speed.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.speed.limit",
+          "relaxed": 0.43,
+          "balanced": 0.4,
+          "strict": 0.385
+        },
+        {
+          "key": "checks.speed.groundLimit",
+          "relaxed": 0.33,
+          "balanced": 0.31,
+          "strict": 0.3
+        }
+      ]
+    },
+    {
+      "id": "bhop",
+      "name": "BHop",
+      "category": "Movement",
+      "summary": "Jump physics that vanilla cannot produce",
+      "about": "A vanilla jump on flat ground stays airborne for about 12 ticks, and in the air a player can add only 0.026 blocks per tick while momentum decays by 9% per tick. Vigil flags low hops, hop chains faster than vanilla, and mid-air turns or acceleration beyond air control. Jumps under ceilings (anywhere over the hitbox), with Jump Boost, after knockback, into walls or with lag gaps are skipped.",
+      "requirements": [
+        "Server positions",
+        "Ground state",
+        "Surface blocks"
+      ],
+      "tickSampling": false,
+      "preset": "checks.bhop.preset",
+      "entries": [
+        {
+          "key": "checks.bhop.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.bhop.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.bhop.maxAirTicks",
+          "relaxed": 7,
+          "balanced": 8,
+          "strict": 9
+        },
+        {
+          "key": "checks.bhop.hopLimit",
+          "relaxed": 0.43,
+          "balanced": 0.4,
+          "strict": 0.385
+        }
+      ]
+    },
+    {
+      "id": "noslow",
+      "name": "NoSlow",
+      "category": "Movement",
+      "summary": "No slowdown while eating, drinking, blocking or drawing a bow",
+      "about": "Using an item slows movement to a fifth and ends sprinting. Vigil flags players who keep sprinting for several ticks while using an item, or who keep moving fast on the ground after their momentum should have bled off. Lag catch-ups, ice, slime, knockback and server lag are skipped.",
+      "requirements": [],
+      "tickSampling": true,
+      "preset": "checks.noslow.preset",
+      "entries": [
+        {
+          "key": "checks.noslow.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.noslow.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.noslow.sprintTicks",
+          "relaxed": 12,
+          "balanced": 8,
+          "strict": 6
+        },
+        {
+          "key": "checks.noslow.speedLimit",
+          "relaxed": 0.2,
+          "balanced": 0.17,
+          "strict": 0.14
+        }
+      ]
+    },
+    {
+      "id": "keepy",
+      "name": "Scaffold (Keep-Y)",
+      "category": "World",
+      "summary": "Bridging while jumping without gaining height",
+      "about": "Watches jumps taken while looking down with blocks in hand. Placing several blocks during one jump and landing back at the starting height, at sprinting speed, is the signature of scaffolds that keep the player's Y level fixed. Legitimate jump-bridging is slower; the speed requirement and the evidence gate separate the two.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.keepy.preset",
+      "entries": [
+        {
+          "key": "checks.keepy.alert",
+          "relaxed": 84,
+          "balanced": 72,
+          "strict": 60
+        },
+        {
+          "key": "checks.keepy.minEvidence",
+          "relaxed": 5,
+          "balanced": 4,
+          "strict": 3
+        },
+        {
+          "key": "checks.keepy.placements",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        }
+      ]
+    },
+    {
+      "id": "flatscaff",
+      "name": "Scaffold (Flat)",
+      "category": "World",
+      "summary": "Fast bridging without sneaking or jumping",
+      "about": "Looks for players placing blocks under themselves while looking steeply down, without sneaking or jumping, at a speed only reachable while sprinting forward. Legitimate bridging is done backwards, which caps speed at walking pace.",
+      "requirements": [],
+      "tickSampling": true,
+      "preset": "checks.flatscaff.preset",
+      "entries": [
+        {
+          "key": "checks.flatscaff.alert",
+          "relaxed": 84,
+          "balanced": 72,
+          "strict": 60
+        },
+        {
+          "key": "checks.flatscaff.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.flatscaff.minSpeed",
+          "relaxed": 0.27,
+          "balanced": 0.25,
+          "strict": 0.235
+        }
+      ]
+    },
+    {
+      "id": "legitscaff",
+      "name": "LegitScaff",
+      "category": "World",
+      "summary": "Automated edge sneaking while bridging (eagle)",
+      "about": "Edge-sneaking scaffolds tap sneak for a tick or two exactly at each block edge. Vigil records the sneak taps a bridging player makes next to block placements and looks for taps that are both minimal in duration and metronome-regular, which skilled humans approach but do not sustain.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.legitscaff.preset",
+      "entries": [
+        {
+          "key": "checks.legitscaff.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.legitscaff.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.legitscaff.taps",
+          "relaxed": 8,
+          "balanced": 6,
+          "strict": 5
+        }
+      ]
+    },
+    {
+      "id": "autototem",
+      "name": "AutoTotem",
+      "category": "Combat",
+      "summary": "The next totem is in the hand at once",
+      "about": "When a totem of undying saves somebody, the hand that held it is empty. A person has to notice that and to act; software puts the next totem there as soon as its connection allows, every time. Vigil measures how long that hand stays empty, and takes the connection into account.",
+      "requirements": [
+        "Held items",
+        "Hurt animations"
+      ],
+      "tickSampling": false,
+      "preset": "checks.autototem.preset",
+      "entries": [
+        {
+          "key": "checks.autototem.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.autototem.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.autototem.maxTicks",
+          "relaxed": 2,
+          "balanced": 3,
+          "strict": 4
+        }
+      ]
+    },
+    {
+      "id": "fly",
+      "name": "Fly",
+      "category": "Movement",
+      "summary": "Moving where nothing carries anybody",
+      "about": "Gravity pulls everyone down in every tick. Vigil looks for players who stay at one height over nothing, who walk on water, or who rise along a wall evenly, and leaves out whatever can really do that: elytras, tridents, wind charges, slime, ladders, boats, knockback, a bad connection and everyone who may fly.",
+      "requirements": [
+        "Server positions",
+        "Block probes"
+      ],
+      "tickSampling": false,
+      "preset": "checks.fly.preset",
+      "entries": [
+        {
+          "key": "checks.fly.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.fly.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.fly.hoverTicks",
+          "relaxed": 32,
+          "balanced": 24,
+          "strict": 18
+        },
+        {
+          "key": "checks.fly.waterTicks",
+          "relaxed": 30,
+          "balanced": 20,
+          "strict": 14
+        }
+      ]
+    },
+    {
+      "id": "automace",
+      "name": "AutoMace",
+      "category": "Combat",
+      "summary": "The view snaps onto whoever the mace hits",
+      "about": "A mace hits hardest after a long fall, and for that everything has to be right in one moment. Software turns the view onto the target in one jump when it is in reach. Vigil looks at the last moments before each such hit: whoever falls onto somebody by hand has them in view on the way down and follows them in small steps. How short the mace is in the hand does not count: to take it only for the hit is a good way to fight. But a hand never needs exactly as long every time.",
+      "requirements": [
+        "Held items",
+        "Hurt animations"
+      ],
+      "tickSampling": false,
+      "preset": "checks.automace.preset",
+      "entries": [
+        {
+          "key": "checks.automace.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.automace.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.automace.minJump",
+          "relaxed": 12,
+          "balanced": 8,
+          "strict": 7
+        },
+        {
+          "key": "checks.automace.minEven",
+          "relaxed": 12,
+          "balanced": 8,
+          "strict": 8
+        }
+      ]
+    },
+    {
+      "id": "nuker",
+      "name": "Nuker",
+      "category": "World",
+      "summary": "Breaks blocks that they do not look at",
+      "about": "The game only lets somebody break the block under their crosshair. Software breaks beds and other blocks around its owner whatever they look at, and through the blocks that cover them. The server shows everybody who breaks which block; Vigil compares it with where that player looks, and with what is around the block.",
+      "requirements": [
+        "Head rotation",
+        "Block probes"
+      ],
+      "tickSampling": false,
+      "preset": "checks.nuker.preset",
+      "entries": [
+        {
+          "key": "checks.nuker.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.nuker.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.nuker.angle",
+          "relaxed": 45,
+          "balanced": 30,
+          "strict": 20
+        }
+      ]
+    },
+    {
+      "id": "criticals",
+      "name": "Criticals",
+      "category": "Combat",
+      "summary": "Critical hits without jumping or falling",
+      "about": "A hit is only critical while the attacker falls. Software tells the server of a tiny hop that nobody makes, so that every hit counts as one. The server says who was hit critically; Vigil looks whether the attacker left the ground.",
+      "requirements": [
+        "Server positions",
+        "Hurt animations"
+      ],
+      "tickSampling": false,
+      "preset": "checks.criticals.preset",
+      "entries": [
+        {
+          "key": "checks.criticals.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.criticals.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.criticals.height",
+          "relaxed": 0.01,
+          "balanced": 0.02,
+          "strict": 0.05
+        }
+      ]
+    },
+    {
+      "id": "fakelag",
+      "name": "FakeLag",
+      "category": "Combat",
+      "summary": "Stands still and jumps ahead, but only in fights",
+      "about": "Software holds back what its owner does and sends it all at once, so that nobody hits them where they are. A bad connection looks the same, but it does not know when somebody fights. Vigil counts such jumps in every fight, and compares them with the time right before and after it.",
+      "requirements": [
+        "Server positions"
+      ],
+      "tickSampling": false,
+      "preset": "checks.fakelag.preset",
+      "entries": [
+        {
+          "key": "checks.fakelag.alert",
+          "relaxed": 92,
+          "balanced": 80,
+          "strict": 68
+        },
+        {
+          "key": "checks.fakelag.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.fakelag.minPause",
+          "relaxed": 7,
+          "balanced": 5,
+          "strict": 4
+        },
+        {
+          "key": "checks.fakelag.minLate",
+          "relaxed": 5,
+          "balanced": 4,
+          "strict": 3
+        },
+        {
+          "key": "checks.fakelag.minPast",
+          "relaxed": 6,
+          "balanced": 5,
+          "strict": 4
+        }
+      ]
+    },
+    {
+      "id": "crystalaura",
+      "name": "CrystalAura",
+      "category": "Combat",
+      "summary": "Blows up crystals that they do not look at, or cannot have seen yet",
+      "about": "Whoever fights with end crystals sets one down, waits until the server shows it, and hits it. Software does this around its owner whatever they look at, and some of it hits crystals that the server has not even shown yet. The server says who hurt somebody with an explosion; Vigil knows which crystal that was, and for how long it was there.",
+      "requirements": [
+        "Head rotation",
+        "Hurt animations",
+        "Arm swings"
+      ],
+      "tickSampling": false,
+      "preset": "checks.crystalaura.preset",
+      "entries": [
+        {
+          "key": "checks.crystalaura.alert",
+          "relaxed": 92,
+          "balanced": 80,
+          "strict": 68
+        },
+        {
+          "key": "checks.crystalaura.minEvidence",
+          "relaxed": 5,
+          "balanced": 4,
+          "strict": 3
+        },
+        {
+          "key": "checks.crystalaura.angle",
+          "relaxed": 45,
+          "balanced": 30,
+          "strict": 20
+        },
+        {
+          "key": "checks.crystalaura.share",
+          "relaxed": 0.6,
+          "balanced": 0.75,
+          "strict": 0.9
+        }
+      ]
+    },
+    {
+      "id": "safewalk",
+      "name": "SafeWalk",
+      "category": "World",
+      "summary": "Stops at edges without sneaking",
+      "about": "Only sneaking keeps a player from walking over an edge, and it makes them slow. Software keeps its owner from falling at full speed. Vigil watches players who bridge without sneaking: whoever becomes slower always at the one place where the game would stop a sneaking player is held there by something.",
+      "requirements": [
+        "Server positions"
+      ],
+      "tickSampling": false,
+      "preset": "checks.safewalk.preset",
+      "entries": [
+        {
+          "key": "checks.safewalk.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.safewalk.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.safewalk.minShare",
+          "relaxed": 95,
+          "balanced": 90,
+          "strict": 80
+        }
+      ]
+    },
+    {
+      "id": "shieldbreaker",
+      "name": "ShieldBreaker",
+      "category": "Combat",
+      "summary": "Breaks shields as evenly as a machine",
+      "about": "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
+      "requirements": [
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.shieldbreaker.preset",
+      "entries": [
+        {
+          "key": "checks.shieldbreaker.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.shieldbreaker.minEvidence",
+          "relaxed": 3,
+          "balanced": 2,
+          "strict": 1
+        },
+        {
+          "key": "checks.shieldbreaker.minAlike",
+          "relaxed": 10,
+          "balanced": 8,
+          "strict": 7
+        }
+      ]
+    },
+    {
+      "id": "lungeswap",
+      "name": "LungeSwap",
+      "category": "Movement",
+      "summary": "Lunges with a spear as evenly as a machine",
+      "about": "A spear with Lunge throws its owner forward. Software takes the spear, lunges and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
+      "requirements": [
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.lungeswap.preset",
+      "entries": [
+        {
+          "key": "checks.lungeswap.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.lungeswap.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.lungeswap.minAlike",
+          "relaxed": 11,
+          "balanced": 8,
+          "strict": 8
+        }
+      ]
+    },
+    {
+      "id": "autopearlcatch",
+      "name": "AutoPearlCatch",
+      "category": "Movement",
+      "summary": "Catches ender pearls faster than a hand can",
+      "about": "A wind charge thrown right after an ender pearl catches it and carries its owner up. Software takes both, throws them and has the former item back within a tick each, every time. Vigil looks at how long the two are in the hand. Catching pearls by hand is a good way to move and does not count.",
+      "requirements": [
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.autopearlcatch.preset",
+      "entries": [
+        {
+          "key": "checks.autopearlcatch.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.autopearlcatch.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.autopearlcatch.minAtOnce",
+          "relaxed": 8,
+          "balanced": 5,
+          "strict": 5
+        }
+      ]
+    },
+    {
+      "id": "triggerbot",
+      "name": "TriggerBot",
+      "category": "Combat",
+      "summary": "Hits in the rhythm of a machine",
+      "about": "Software hits by itself whenever somebody is under the crosshair and the weapon has recovered, so that the pause between two hits is the same to the tick, every time. Vigil compares these pauses. A good player hits about as soon as the weapon is ready, but never equally soon every time.",
+      "requirements": [
+        "Arm swings",
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.triggerbot.preset",
+      "entries": [
+        {
+          "key": "checks.triggerbot.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.triggerbot.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.triggerbot.minEqual",
+          "relaxed": 11,
+          "balanced": 10,
+          "strict": 9
+        }
+      ]
+    },
+    {
+      "id": "hitboxes",
+      "name": "HitBoxes",
+      "category": "Combat",
+      "summary": "Hits opponents beside their body",
+      "about": "The game only hits who is under the crosshair. Software makes opponents wider than they are, so that hits land although the crosshair is beside them. Vigil looks at how close somebody aimed at the best, at every place where their opponent may have been for them, and counts how often that was still beside.",
+      "requirements": [
+        "Head rotation",
+        "Hurt animations"
+      ],
+      "tickSampling": true,
+      "preset": "checks.hitboxes.preset",
+      "entries": [
+        {
+          "key": "checks.hitboxes.alert",
+          "relaxed": 87,
+          "balanced": 75,
+          "strict": 63
+        },
+        {
+          "key": "checks.hitboxes.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.hitboxes.angle",
+          "relaxed": 6,
+          "balanced": 4,
+          "strict": 3.5
+        }
+      ]
+    },
+    {
+      "id": "breachswap",
+      "name": "BreachSwap",
+      "category": "Combat",
+      "summary": "Swaps to the mace for a hit as evenly as a machine",
+      "about": "A mace with Breach goes through armor, so some take it only for the moment of a hit. Software has it in the hand for that hit and the sword back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
+      "requirements": [
+        "Held items",
+        "Arm swings"
+      ],
+      "tickSampling": false,
+      "preset": "checks.breachswap.preset",
+      "entries": [
+        {
+          "key": "checks.breachswap.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.breachswap.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.breachswap.minAlike",
+          "relaxed": 11,
+          "balanced": 8,
+          "strict": 8
+        }
+      ]
+    },
+    {
+      "id": "autoanchor",
+      "name": "AutoAnchor",
+      "category": "Combat",
+      "summary": "Sets down and charges anchors faster than hands can",
+      "about": "Whoever fights with respawn anchors takes one, sets it down, takes glowstone, charges it and takes something else to set it off. Software does all of it within a few ticks, every time. Vigil measures how long that takes.",
+      "requirements": [
+        "Held items"
+      ],
+      "tickSampling": false,
+      "preset": "checks.autoanchor.preset",
+      "entries": [
+        {
+          "key": "checks.autoanchor.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.autoanchor.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
+        },
+        {
+          "key": "checks.autoanchor.maxTicks",
+          "relaxed": 3,
+          "balanced": 4,
+          "strict": 5
+        }
+      ]
+    }
+  ]
+}

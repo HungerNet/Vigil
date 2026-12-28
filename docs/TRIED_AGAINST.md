@@ -1,7 +1,7 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4). This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5). This list is for whoever works on the checks: Vigil itself does not show it.
 
 * **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
@@ -160,6 +160,11 @@ words, never as a setting to copy.
 | BackTrack | A little back | Unnoticed | 0 | 0 | 90 | Many honest connections are that slow, and their hits look the same. |
 | BackTrack | Second client, close to half a second | Evidence | 2 | 0 | 46 |  |
 | Reach | Second client, two blocks more | Evidence | 2 | 0 | 33 | Hits from 4.2 and 5.1 blocks. |
+| Reach | Second client, more than a block farther, a long run | Evidence | 13 | 0 | 304 | See below. |
+| Honest play | The same fight without a client, a long run | Silent | 0 | 0 | 306 | Played by a program, whose even hits TriggerBot rightly notices. |
+
+Why a longer reach seldom alerts: 13 of its 141 hits came from beyond 3.3 blocks, at most 5 of 40 in a row, because the two mostly stood closer than that. To remember such hits for longer does not
+work yet: in a real match 3 of 98 hits were as far, by three players over their own connections. It takes many more honest hits to know how often that happens to one of them.
 
 ### Velocity
 
@@ -181,6 +186,10 @@ words, never as a setting to copy.
 | Blink | Silent for seconds, in one fight after the other | Evidence | 1 | 0 | 195 | It takes about four fights. |
 | FakeLag | Uneven, or only to keep others at a distance | Unnoticed | 0 | 0 | 191 | It stops for a moment, a few times a minute. Honest connections do so as often. |
 | BackTrack | Second client, close to half a second | Evidence | 4 | 0 | 46 |  |
+| BackTrack | Far back, up to half a second, a long run | Alert | 26 | 4 | 294 | The first word came after about 100 seconds. |
+| BackTrack | Second client, close to half a second, a long run | Alert | 35 | 7 | 306 |  |
+| BackTrack | Second client, as it is delivered, a long run | Unnoticed | 0 | 0 | 306 | About an eighth of a second back. Many honest connections are that slow. |
+| Honest play | The same fight without a client, a long run | Silent | 0 | 0 | 306 | Played by a program, whose even hits TriggerBot rightly notices. |
 | FakeLag | Second client, for half a second to a second all the time | Unnoticed | 0 | 0 | 40 | 49 times in 40 seconds nothing came and then everything, but in and out of fights alike and never further than a computer that hangs: a broken connection looks the same. |
 | Honest play | A fight by hand | Silent | 0 | 0 | 80 |  |
 
@@ -210,6 +219,7 @@ words, never as a setting to copy.
 | AutoMace | 21 short duels, one after the other, two to nine blows each, seen by the same player's own Vigil | Alert | 52 | 11 | 2820 | From 1.0-alpha.1 on, which remembers a player from match to match; before, nothing was said. The mace was in the hand for exactly three ticks at 86 of 90 blows. Nothing was said of the 227 others. |
 | AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 5 | 1 | 50 |  |
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
+| AutoMace | Against a raised shield, blow after blow, a long run | Alert | 15 | 4 | 110 |  |
 | AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
 | AutoMace | Second client, blow after blow | Alert | 5 | 1 | 45 |  |
@@ -222,6 +232,9 @@ words, never as a setting to copy.
 | SpearLunge | Lunges only | Unnoticed | 0 | 0 | 35 | Too few of them. |
 | SpearLunge, AutoMace | Both together in duels, seen by the same player's own Vigil | Alert | 14 | 4 | 587 | The spear was in the hand for exactly one tick at 80 of 80 lunges; of two others who lunged, at 5 of 23 and at 1 of 65, and nothing was said of them. Every observation is the spear's: the view came onto the target in small steps, and three axes are too few. |
 | SpearLunge | Second client, 12 lunges | Evidence | 2 | 0 | 17 | The lunge comes in the same tick as the spear, which is gone two ticks later. |
+| SpearLunge | 40 lunges, a long run | Alert | 18 | 2 | 58 | The spear was in the hand for exactly one tick each time. |
+| SpearLunge | Second client, 40 lunges, a long run | Alert | 8 | 2 | 55 | For one tick or two, at random. |
+| Honest play | 40 lunges by hand, as fast as it goes, a long run | Silent | 0 | 0 | 66 | Played with a hand's times by a program. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### TriggerBot
@@ -283,6 +296,9 @@ which hides how smooth a turn was.
 |---|---|---|---:|---:|---:|---|
 | ShieldBreaker | At every raised shield, ten in all | Evidence | 1 | 0 | 55 | It is equally quick to the tick; more shields alert. |
 | ShieldBreaker | Second client, nine shields | Evidence | 2 | 0 | 54 | The axe is in the hand before others can see the shield. |
+| ShieldBreaker | 26 shields, a long run | Alert | 7 | 3 | 141 |  |
+| ShieldBreaker | Second client, 26 shields, a long run | Alert | 9 | 3 | 141 |  |
+| Honest play | 26 shields by hand, a long run | Silent | 0 | 0 | 141 | Played with a hand's times by a program. |
 | Honest play | The axe by hand, as fast as it goes | Silent | 0 | 0 | 65 |  |
 
 ### CrystalAura
@@ -309,6 +325,28 @@ which hides how smooth a turn was.
 |---|---|---|---:|---:|---:|---|
 | AutoTotem | The next totem at once | Alert | 6 | 1 | 28 |  |
 | AutoTotem | Second client | Alert | 11 | 1 | 28 |  |
+
+### AutoClicker
+
+There is no such check on servers with modern combat, on purpose.
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AutoClicker | Second client, as it is delivered | Unnoticed | 0 | 0 | 38 | See below. |
+
+What does not work: the clicks themselves. Others see an arm that begins to swing again only when the last swing is halfway over: 159 times, 4 to 8 ticks apart, unevenly. Whoever clicks quickly by hand looks the
+same. Software that waits for the weapon instead is found by its even pauses: that is TriggerBot.
+
+### AutoShield
+
+There is no such check, on purpose.
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| AutoShield | Second client, as it is delivered, in a fight | Unnoticed | 0 | 0 | 101 | See below. |
+
+What does not work: when the shield goes up and down. After a hit the module raised it 0 to 12 ticks later, and hit again 1 to 13 ticks after lowering it, with no time that stands out enough. Eleven real players
+did so 1 to 24 ticks later, spread as widely. The module holds it for a tick or two more often than they do (57 of 135 times; the closest of them 7 of 21), which is too close.
 
 ## After a try
 

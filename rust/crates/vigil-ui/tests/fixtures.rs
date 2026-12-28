@@ -13,7 +13,7 @@ use common::fixture;
 use vigil_ui::anim::{Spring, approach, ease, motion, motion_level, set_motion_level};
 use vigil_ui::cpp::lround;
 use vigil_ui::gfx::Color;
-use vigil_ui::sound::{Sound, synthesize_sound};
+use vigil_ui::sound::{Pack, Sound, synthesize_sound};
 use vigil_ui::theme::{
     CustomTheme, Theme, accent_choices, blend_themes, derive_custom_theme, hsv, themes, with_higher_contrast,
 };
@@ -185,6 +185,7 @@ fn themes_match_the_cpp_declarations() {
             contrast: contrasts[k % 5],
             radius: radii[(k / 3) % 3],
             glow: glows[(k / 2) % 3],
+            ..CustomTheme::default()
         };
         let label = format!(
             "custom:{}:{}:{}:{}:{}:{}",
@@ -216,7 +217,7 @@ fn sounds_match_the_cpp_synthesis() {
     let names = ["Notify", "Briefing", "Confirm", "Saved", "Error"];
     for (s, name) in Sound::ALL.into_iter().zip(names) {
         for vol in [-0.2f32, 0.0, 0.35, 0.7, 1.0, 1.5] {
-            let wav = synthesize_sound(s, vol);
+            let wav = synthesize_sound(s, Pack::Soft, vol);
             let mut h: u64 = 0xcbf2_9ce4_8422_2325;
             for &c in &wav {
                 h ^= u64::from(c);

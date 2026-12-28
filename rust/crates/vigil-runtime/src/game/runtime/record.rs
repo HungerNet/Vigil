@@ -16,12 +16,9 @@ impl Core {
         let in_match = self.host.query_state().in_match;
         match self.recorder.follow(self.on(match_recorder::SETTING), in_match, self.trace.active(), now) {
             Some(Order::Start) => {
-                match_recorder::make_room(&self.data_dir.join("traces"));
-                self.record_to(
-                    &match_recorder::name(&stamp()),
-                    match_recorder::MOST_FRAMES,
-                    match_recorder::MOST_BYTES,
-                );
+                let room = self.settings.get_number(match_recorder::ROOM, match_recorder::USUAL_ROOM);
+                match_recorder::make_room(&self.data_dir.join("traces"), (room as u64) << 20);
+                self.record_to(&match_recorder::name(&stamp()));
             }
             Some(Order::Stop) => self.stop_recording("the match is over"),
             None => {}
@@ -36,7 +33,10 @@ impl Core {
         }
     }
 
-    pub(super) fn record_to(&mut self, name: &str, most_frames: i32, most_bytes: u64) -> bool {
+    pub(super) fn record_to(&mut self, name: &str) -> bool {
+        let minutes = self.settings.get_number(match_recorder::MINUTES, match_recorder::USUAL_MINUTES);
+        let size = self.settings.get_number(match_recorder::SIZE, match_recorder::USUAL_SIZE);
+        let (most_frames, most_bytes) = ((minutes * 60.0 * 20.0) as i32, (size as u64) << 20);
         let path = self.data_dir.join("traces").join(name);
         let path = path.to_string_lossy().into_owned();
         let header = TraceHeader {
@@ -57,6 +57,7 @@ impl Core {
         }
         logf(b"runtime", format!("trace recording started: {path}"));
         self.last_trace_path = path;
+        self.trace_settings = None;
         self.extras.begin();
         self.extras_1_8_9.begin();
         true

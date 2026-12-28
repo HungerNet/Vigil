@@ -1,4 +1,4 @@
-// Generated from rust/crates/vigil-jni/src/sys/slots.rs (P9_PLAN.md §4.1, V1). SLOT(name, index): the index Rust
+// Generated from rust/crates/vigil-jni/src/sys/slots.rs. SLOT(name, index): the index Rust
 // uses for each slot of JNINativeInterface_. tests/jni/jni_layout.cpp checks every one with offsetof against the
 // JDK's jni.h; vigil-jni's test checks that this file equals its table.
 SLOT(reserved0, 0)

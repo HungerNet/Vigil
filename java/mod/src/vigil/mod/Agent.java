@@ -1,7 +1,7 @@
 package vigil.mod;
 
 /**
- * Where Java itself starts Vigil, for a game without a mod loader (docs/plans/INJECT_LINUX_MACOS.md): the game's launcher is told once to
+ * Where Java itself starts Vigil, for a game without a mod loader (docs/DESIGN.md): the game's launcher is told once to
  * start Java with {@code -javaagent:} and this file, and Java then calls this before the game's own beginning.
  */
 public final class Agent {

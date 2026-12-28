@@ -1,4 +1,4 @@
-//! Vigil's UI toolkit (docs/plans/DRAWING.md): shapes (`gfx`) and typography (`font`) write a list of triangles (`draw`), which a
+//! Vigil's UI toolkit (docs/DESIGN.md): shapes (`gfx`) and typography (`font`) write a list of triangles (`draw`), which a
 //! back end draws: old OpenGL (`gl1`), modern OpenGL (`gl3`), the game itself, or memory for the tests (`soft`; `stage` compares two).
 //! Themes, icons, motion, sounds and the widget toolkit (`widgets`); and the gallery's scene language (`gallery`) that
 //! `vigil-preview` interprets.
@@ -8,6 +8,7 @@
 
 pub mod anim;
 pub mod cpp;
+mod dither;
 pub mod draw;
 pub mod flat;
 pub mod font;

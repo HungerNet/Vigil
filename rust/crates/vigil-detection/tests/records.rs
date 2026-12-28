@@ -2,7 +2,7 @@
 //! marks (watch, confirmed by you, exempt), players added by name, saved / exported / imported
 //! profiles, and the format guards that keep one Vigil version from destroying another version's
 //! files. `settings keep unknown keys` tested the settings registry only and
-//! has no counterpart here (tests/test-parity.json).
+//! has no counterpart here.
 
 #[macro_use]
 mod common;

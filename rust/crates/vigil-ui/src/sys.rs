@@ -10,6 +10,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
+use std::sync::{Mutex, PoisonError};
 
 pub mod modern;
 pub mod opengl;
@@ -557,9 +558,26 @@ unsafe extern "system" {
     fn GlobalUnlock(h: Handle) -> i32;
 }
 
+/// A clipboard of the program's own, for the tests of the interface: with one, neither the computer's clipboard is read nor
+/// is anything put on it.
+static OWN_CLIPBOARD: Mutex<Option<ClipboardImport>> = Mutex::new(None);
+
+/// From now on this program has a clipboard of its own, which holds `content`.
+pub fn use_own_clipboard(content: ClipboardImport) {
+    *OWN_CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(content);
+}
+
+/// What is on the program's own clipboard; None when it uses the computer's.
+pub fn own_clipboard() -> Option<ClipboardImport> {
+    OWN_CLIPBOARD.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
 /// The clipboard's `CF_TEXT` bytes (up to the NUL), as `textField` reads them; None when it cannot be
 /// opened or holds no text.
 pub fn clipboard_text() -> Option<Vec<u8>> {
+    if let Some(own) = own_clipboard() {
+        return Some(own.text).filter(|t| !t.is_empty());
+    }
     if OpenClipboard(0) == 0 {
         return None;
     }
@@ -618,6 +636,9 @@ unsafe extern "system" {
 
 /// `copyToClipboard`: `text` (UTF-8, cut at the first NUL as the C string is) as `CF_UNICODETEXT`.
 pub fn copy_to_clipboard(text: &[u8]) {
+    if own_clipboard().is_some() {
+        return use_own_clipboard(ClipboardImport { files: Vec::new(), text: text.to_vec() });
+    }
     if OpenClipboard(0) == 0 {
         return;
     }
@@ -656,6 +677,9 @@ pub struct ClipboardImport {
 }
 
 pub fn read_clipboard_for_import() -> ClipboardImport {
+    if let Some(own) = own_clipboard() {
+        return own;
+    }
     let mut out = ClipboardImport::default();
     if OpenClipboard(0) == 0 {
         return out;
@@ -769,17 +793,19 @@ unsafe extern "system" {
     fn PlaySoundW(sound: *const u16, module: Handle, flags: u32) -> i32;
 }
 
-/// Stops any sound this process plays.
-pub fn stop_sound() {
-    // SAFETY: a null sound stops playback.
-    unsafe { PlaySoundW(std::ptr::null(), 0, 0) };
-}
+/// The sound that Windows reads from while it plays.
+static PLAYING: std::sync::Mutex<Option<std::sync::Arc<[u8]>>> = std::sync::Mutex::new(None);
 
-/// Plays a WAV image asynchronously. The buffer must stay alive and unchanged while it plays (the
-/// caller keeps it in a cache, as `playSound` does).
-pub fn play_wav(wav: &'static [u8]) {
-    // SAFETY: SND_MEMORY reads the WAV image at `wav`, which is 'static.
-    unsafe { PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+/// Plays a WAV image and returns at once. It takes the place of the one before.
+pub fn play_wav(wav: std::sync::Arc<[u8]>) {
+    let mut playing = PLAYING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // SAFETY: a null sound stops playback: afterwards nothing reads the one before, which is freed below. SND_MEMORY reads the image at
+    // `wav` until the next call here, and PLAYING keeps it until then.
+    unsafe {
+        PlaySoundW(std::ptr::null(), 0, 0);
+        PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    }
+    *playing = Some(wav);
 }
 
 // ── Memory (the test programs) ───────────────────────────────────────────────────────────────

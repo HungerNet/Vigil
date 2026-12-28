@@ -30,6 +30,7 @@ pub enum Query {
     Activity = 30,
     ActivityCount = 31,
     LiveState = 32,
+    Reported = 33,
 }
 
 /// The actions (`VIGIL_RS_UI_A_*`).
@@ -365,6 +366,24 @@ pub enum ActivityKind {
     FastBuy = 1,
     PartyChat = 2,
     PartyQueue = 3,
+    AutoGg = 4,
+    MatchSummary = 5,
+    ReportReminder = 6,
+    AutoGlhf = 7,
+}
+
+impl ActivityKind {
+    /// Each at the place of its number.
+    pub const ALL: [ActivityKind; 8] = [
+        ActivityKind::AutoWho,
+        ActivityKind::FastBuy,
+        ActivityKind::PartyChat,
+        ActivityKind::PartyQueue,
+        ActivityKind::AutoGg,
+        ActivityKind::MatchSummary,
+        ActivityKind::ReportReminder,
+        ActivityKind::AutoGlhf,
+    ];
 }
 
 /// `utilities::kindName`.
@@ -374,6 +393,10 @@ pub fn kind_name(k: ActivityKind) -> &'static str {
         ActivityKind::FastBuy => "Fast Buy",
         ActivityKind::PartyChat => "Party Detector",
         ActivityKind::PartyQueue => "Party Queue Detector",
+        ActivityKind::AutoGg => "Auto GG",
+        ActivityKind::MatchSummary => "Match summary",
+        ActivityKind::ReportReminder => "Report reminder",
+        ActivityKind::AutoGlhf => "Auto GLHF",
     }
 }
 
@@ -719,8 +742,14 @@ pub fn live_state(h: &mut dyn Host) -> LiveState {
     })
 }
 
-pub fn report_player(h: &mut dyn Host, name: &[u8]) {
-    h.action(Action::Report, name, 0.0);
+pub fn report_player(h: &mut dyn Host, name: &[u8], reason: &[u8]) {
+    let both = if reason.is_empty() { name.to_vec() } else { [name, b"\n", reason].concat() };
+    h.action(Action::Report, &both, 0.0);
+}
+
+/// Who was reported since Vigil started, in small letters, and when (the engine's time).
+pub fn reported(h: &mut dyn Host) -> Vec<(Vec<u8>, f64)> {
+    decode(&h.query(Query::Reported, &[]), |r| (0..r.count()?).map(|_| Ok((r.bytes()?.to_vec(), r.f64()?))).collect())
 }
 
 pub fn open_folder(h: &mut dyn Host, path: &str) {

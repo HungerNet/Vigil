@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Vigil mod's file (tools/make_mod.py, docs/plans/MOD.md), and what it does in a Java program.
+"""The Vigil mod's file (tools/make_mod.py, docs/DESIGN.md), and what it does in a Java program.
 
   python mod_checks.py file  --dll Vigil.dll --work DIR [--so libvigil_dll.so] [--dylib libvigil.dylib]
   python mod_checks.py loads --dll Vigil.dll --work DIR [--java java.exe]        on Linux with --so instead of --dll, on macOS with --dylib

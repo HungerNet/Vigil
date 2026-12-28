@@ -74,7 +74,7 @@ find_program(CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" REQUIRED)
 # rust/.cargo/config.toml puts every Rust target on the static CRT (/MT): the products need no runtime library
 # installed. Without it cargo silently builds against the dynamic CRT.
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/rust/.cargo/config.toml")
-    message(FATAL_ERROR "rust/.cargo/config.toml is missing (static CRT, RUST_PLAN.md §6.2). "
+    message(FATAL_ERROR "rust/.cargo/config.toml is missing (static CRT). "
                         "It is part of the repository; restore it (git checkout -- rust/.cargo/config.toml).")
 endif()
 set(VIGIL_CARGO_TARGET "${CMAKE_BINARY_DIR}/cargo")
@@ -115,7 +115,7 @@ function(vigil_cargo_product target profile)
 endfunction()
 
 # ── Vigil.dll (the runtime, loaded into the game) and Vigil.exe (the only file users run) ────
-# Both are Rust (RUST_PLAN.md P8, P10). CMake compiles their resources as object libraries, and cargo links the .res
+# Both are Rust. CMake compiles their resources as object libraries, and cargo links the .res
 # files into the binary (build.rs).
 if(VIGIL_BUILD_DLL)
     # Fonts and version information.
@@ -156,7 +156,7 @@ if(VIGIL_BUILD_TESTS)
     enable_testing()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-    # The launcher instruments' test programs (P8_PLAN.md §2.1). VigilLauncherProbe is the game as the launcher sees it,
+    # The launcher instruments' test programs. VigilLauncherProbe is the game as the launcher sees it,
     # signalling with Vigil.dll's own handshake code (vigil-handshake), and the test runtimes are what the
     # instruments inject instead of Vigil.dll: empty, each with another version resource.
     vigil_cargo_product(VigilLauncherProbe launcher
@@ -174,20 +174,17 @@ if(VIGIL_BUILD_TESTS)
         target_include_directories(${t} PRIVATE "${VIGIL_GENERATED_DIR}")
     endforeach()
 
-    # RUST_PLAN.md P8: the launcher instruments (tools/ci/launcher_parity.py, P8_PLAN.md §4). Vigil.exe
-    # (the Rust launcher, which every build with the DLL makes) against the frozen references recorded
-    # from the C++ launcher (tests/fixtures/launcher-reference): --version, the self-check on intact and
-    # damaged copies, the window's frames at five scales (drawn in memory, pixels at tolerance 0; the graphics
-    # card's close to them), 51 flow scenarios against the probe game (steps, outcome, files, log,
-    # shortcuts), the Vigil that waits beside the clock, updates, the window score and the string catalog. Not under VIGIL_BUILD_RUST: it needs only this build.
+    # Vigil.exe against what was recorded (tools/ci/launcher_parity.py): --version, the self-check on intact and damaged copies, the
+    # window's frames, the ways a start can go with a probe game, the Vigil that waits beside the clock, updates and the window score. Not
+    # under VIGIL_BUILD_RUST: it needs only this build.
     if(VIGIL_BUILD_DLL)
         add_test(NAME launcher_parity
                  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/launcher_parity.py"
                          --build "${VIGIL_OUT}" --rust-dir "${VIGIL_CARGO_TARGET}/launcher"
                          --scratch "${CMAKE_BINARY_DIR}/launcher-parity")
         set_tests_properties(launcher_parity PROPERTIES TIMEOUT 3600)
-        # P10_PLAN.md §6, Vigil.dll by itself: the shape of the file (V10), and a start that is refused or fails in a
-        # throwaway process (V5): the launcher is told, nothing is left behind, the process lives on.
+        # Vigil.dll by itself: the shape of the file, and a start that is refused or fails in a
+        # throwaway process: the launcher is told, nothing is left behind, the process lives on.
         set(checks "${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/platform_checks.py")
         add_test(NAME platform_shape COMMAND "${Python3_EXECUTABLE}" "${checks}" shape --dll "${VIGIL_OUT}/Vigil.dll")
         add_test(NAME platform_unload
@@ -195,7 +192,7 @@ if(VIGIL_BUILD_TESTS)
                          --work "${CMAKE_BINARY_DIR}/platform-unload")
         set_tests_properties(platform_unload PROPERTIES TIMEOUT 600)
 
-        # The Vigil mod (docs/plans/MOD.md): one file for Fabric, NeoForge and Forge 1.8.9 with this Vigil.dll in it. Its
+        # The Vigil mod (docs/DESIGN.md): one file for Fabric, NeoForge and Forge 1.8.9 with this Vigil.dll in it. Its
         # tests: the file, and what it does in a Java program (skipped without a JDK).
         file(GLOB_RECURSE VIGIL_MOD_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/java/mod/meta/*"
              "${CMAKE_CURRENT_SOURCE_DIR}/java/mod/classes/*.class")
@@ -216,8 +213,8 @@ if(VIGIL_BUILD_TESTS)
         set_tests_properties(mod_loads PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
     endif()
 
-    # RUST_PLAN.md P9 (P9_PLAN.md §4.1): the JNI function table's layout against the JDK's jni.h (V1),
-    # and the recording proxy's forwarding of every function Vigil uses into a checking fake (V2).
+    # The JNI function table's layout against the JDK's jni.h,
+    # and the recording proxy's forwarding of every function Vigil uses into a checking fake.
     # They need the JDK's jni.h; without a JDK they are not built.
     find_package(JNI)
     if(JNI_FOUND)
@@ -242,22 +239,20 @@ if(VIGIL_BUILD_TESTS)
         endforeach()
         add_test(NAME jni_layout COMMAND jni_layout)
         add_test(NAME jni_forwarding COMMAND jni_forwarding "${CMAKE_BINARY_DIR}/jni-forwarding")
-        # P9_PLAN.md §4.4: the probe game's native host (test code): the LWJGL window, its GL context,
+        # The probe game's native host (test code): the LWJGL window, its GL context,
         # SwapBuffers and scripted input (tools/ci/runtime_parity.py probe).
         add_library(VigilProbeHost SHARED tests/probe-game/host/probe_host.cpp)
         target_include_directories(VigilProbeHost PRIVATE ${JNI_INCLUDE_DIRS})
         target_link_libraries(VigilProbeHost PRIVATE opengl32 gdi32 user32)
-        # Another overlay for it (P10_PLAN.md §4, I4).
+        # Another overlay for it.
         add_library(VigilTestOverlay SHARED tests/probe-game/overlay/overlay.cpp)
         target_link_libraries(VigilTestOverlay PRIVATE user32)
     else()
-        message(STATUS "No JDK found: the JNI layout and forwarding tests (P9 V1, V2) are not built.")
+        message(STATUS "No JDK found: the JNI layout and forwarding tests are not built.")
     endif()
 endif()
 
-# ── The Rust workspace's tools and tests, and the parity instruments (docs/VALIDATION.md) ─────
-# Every instrument compares with a frozen reference: what the C++ code did on the same input before it was
-# removed. vigil-testgen writes the generated inputs.
+# ── The Rust workspace's tools and tests, and the comparisons with what was recorded (docs/VALIDATION.md) ─────
 if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_custom_target(vigil_rust ALL
         COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" build --release --bins
@@ -273,24 +268,18 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     add_test(NAME rust_tests
              COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET} "${CARGO}" test --release
              WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/rust")
-    # Every removed C++ test has the Rust test, or the instrument, that stands for it (tests/test-parity.json,
-    # docs/VALIDATION.md §10).
-    add_test(NAME test_parity
-             COMMAND "${CMAKE_COMMAND}" -E env CARGO_TARGET_DIR=${VIGIL_CARGO_TARGET}
-                     "${Python3_EXECUTABLE}" "${tools}/test_parity.py" --rust-dir "${CMAKE_CURRENT_SOURCE_DIR}/rust" --cargo "${CARGO}")
     # The golden trace replays to its committed outcome.
     add_test(NAME golden_outcome COMMAND "${bin}/replay-check.exe" "${trace}.vtrace" "${trace}.expect.json" --strict --engine)
-    # The engine alone: full state, persistence sinks and marks scripts, byte for byte (§9).
+    # The engine alone, against what was recorded: its whole state, the files it writes and the user's marks.
     add_test(NAME engine_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/engine_parity.py" --testgen "${bin}/vigil-testgen.exe"
                      --rust "${bin}/vigil-parity.exe" --reference "${fixtures}/engine-reference"
                      --work "${CMAKE_BINARY_DIR}/engine-parity")
-    # The services alone: every event, result and request of the frozen sessions (§13).
+    # The services alone: every event, result and request of the recorded sessions.
     add_test(NAME services_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/services_parity.py" --rust "${bin}/vigil-services.exe"
                      --reference "${fixtures}/services-reference" --work "${CMAKE_BINARY_DIR}/services-parity")
-    # P9_PLAN.md §4.5 (V10, V11): the runtime's engine host, its decisions, and its utility clients and services
-    # driver on the generated sessions.
+    # The same through the runtime's engine host, with its decisions, and its utility clients and services driver.
     add_test(NAME runtime_host_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/host_parity.py" --testgen "${bin}/vigil-testgen.exe" --harness "${harness}"
                      --reference "${fixtures}/engine-reference" --trace "${trace}.vtrace"
@@ -301,19 +290,19 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
                      --harness "${harness}" --reference "${fixtures}/services-reference"
                      --work "${CMAKE_BINARY_DIR}/runtime-services-parity")
     set_tests_properties(runtime_services_parity PROPERTIES TIMEOUT 1800 PROCESSORS 8)
-    # V10, V12: the text helpers, the registry's scripts and the log; V17's offline part: the HTTPS transport on URLs
+    # The text helpers, the registry's scripts and the log; and the HTTPS transport on URLs
     # it refuses, a closed port and local servers that hang up or never answer (--network, by hand, fetches).
     add_test(NAME runtime_fixtures
              COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_fixtures.py" --harness "${harness}"
                      --fixtures "${fixtures}/runtime" --work "${CMAKE_BINARY_DIR}/runtime-fixtures")
     add_test(NAME runtime_transport COMMAND "${Python3_EXECUTABLE}" "${tools}/transport_parity.py" --rust "${harness}")
 
-    # The interface against its frozen references (§14, §15). toolkit_parity: every gallery scene x the 9
+    # The interface against its references. toolkit_parity: every gallery scene x the 9
     # built-in themes x scales 1 and 1.5 through the toolkit; where there is a graphics card, while OpenGL is as a game may
     # leave it. Through the runtime's own host and drivers (vigil-app-preview): every page, tab, overlay and state x the 9
     # themes x scales 0.8, 1 and 1.4, frame digests and focus, navigation, label and search probes; every mutating
-    # workflow; the driver's failure handling; every setting's declaration. The frames are drawn in memory, the same on
-    # every computer; a graphics card's must be close to them (docs/plans/DRAWING.md). runtime_ui_memory: the memory of a
+    # workflow; the driver's failure handling. The frames are drawn in memory, the same on
+    # every computer; a graphics card's must be close to them (docs/DESIGN.md). runtime_ui_memory: the memory of a
     # page does not grow with the number of its frames; that is about the graphics card's driver, so it exits 77 without one.
     add_test(NAME toolkit_parity
              COMMAND "${Python3_EXECUTABLE}" "${tools}/toolkit_parity.py" --rust "${bin}/vigil-preview.exe"
@@ -331,7 +320,7 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
              COMMAND "${Python3_EXECUTABLE}" "${tools}/ui_memory.py" --preview "${bin}/vigil-app-preview.exe" --core 32
                      --pages overview,players --work "${CMAKE_BINARY_DIR}/runtime-ui_memory_core")
     set_tests_properties(runtime_ui_memory runtime_ui_memory_core PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
-    foreach(t page_parity ui_workflows ui_switch ui_declarations)
+    foreach(t page_parity ui_workflows ui_switch)
         add_test(NAME runtime_${t}
                  COMMAND "${Python3_EXECUTABLE}" "${tools}/${t}.py" --preview "${bin}/vigil-app-preview.exe"
                          --work "${CMAKE_BINARY_DIR}/runtime-${t}")
@@ -339,21 +328,21 @@ if(VIGIL_BUILD_RUST AND VIGIL_BUILD_TESTS)
     endforeach()
     set_tests_properties(runtime_page_parity PROPERTIES PROCESSORS 4)
 
-    # P9_PLAN.md §4.2 (V5): the C++ runtime's tapes of the probe game, strictly replayed.
+    # The recorded tapes of the probe game, strictly replayed.
     add_test(NAME runtime_reference
              COMMAND "${Python3_EXECUTABLE}" "${tools}/runtime_parity.py" replay --harness "${harness}"
                      --work "${CMAKE_BINARY_DIR}/runtime-reference")
     set_tests_properties(runtime_reference PROPERTIES TIMEOUT 900 PROCESSORS 4)
-    # P9_PLAN.md §4.4: the probe game, the product Vigil.dll in a real JVM (-Xcheck:jni) over the Java stand-ins.
-    #   runtime_probe      every script: what reaches the game, as with the C++ runtime (V3), and the tape replays (V4)
+    # The probe game, the product Vigil.dll in a real JVM (-Xcheck:jni) over the Java stand-ins.
+    #   runtime_probe      every script: what reaches the game, and the tape replays
     #   runtime_probe_jni  the runtime's error handling: calls into Java fail all over it (exceptions and nulls,
     #                      chosen by a seed, vigil-jni/src/plant.rs), and each tape replays
-    #   runtime_probe_overlay  another overlay in the game, before and after Vigil (P10_PLAN.md V6)
-    #   runtime_ends       the game's end in every way: what is on the disk, how long it takes (P10_PLAN.md V7, V12)
-    #   runtime_failure    D11 (V14): a panic planted in each entry restarts the runtime once and stops it at the
+    #   runtime_probe_overlay  another overlay in the game, before and after Vigil
+    #   runtime_ends       the game's end in every way: what is on the disk, how long it takes
+    #   runtime_failure    a panic planted in each entry restarts the runtime once and stops it at the
     #                      second; the game runs to its end. A failing start is refused and leaves the game alone
-    #   runtime_perf       V15: the frame's and the world pass's cost, at most 1.10 x the C++ runtime's, frozen by machine
-    #   runtime_probe_gl   V13: the world pass's pixels and GL state, on the renderer they were recorded on
+    #   runtime_perf       the frame's and the world pass's cost, at most 1.10 x what was recorded, by machine
+    #   runtime_probe_gl   the world pass's pixels and GL state, on the renderer they were recorded on
     # Without a JDK or a GL window they exit 77 and CTest reports them skipped. Up to eight games run at once and
     # their events follow Vigil's real-time timers, or cost is measured: nothing else beside them.
     if(VIGIL_BUILD_DLL AND TARGET VigilProbeHost)

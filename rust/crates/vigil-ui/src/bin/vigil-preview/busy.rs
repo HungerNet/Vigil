@@ -1,4 +1,4 @@
-//! `--busy` (docs/plans/DRAWING.md, D2): every frame is drawn while OpenGL is as a game may leave it, with everything on that could
+//! `--busy` (docs/DESIGN.md): every frame is drawn while OpenGL is as a game may leave it, with everything on that could
 //! change what Vigil draws. The frame must look the same as ever, and every value must be the same after it.
 #![allow(unsafe_code)]
 #![allow(non_snake_case)]
