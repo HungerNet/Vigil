@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 
+use vigil_formats::clip::Clip;
 use vigil_formats::json::{self, Value};
 
 use crate::cpp;
@@ -139,6 +140,8 @@ pub struct PlayerRecord {
     pub prior_detections: i32,
     pub prior_peak: f32,
     pub last_seen_epoch_ms: f64,
+    /// The seconds around the evidence, the oldest first ([`crate::engine::clips`]). Nothing is judged by them.
+    pub clips: VecDeque<Clip>,
 }
 
 impl Default for PlayerRecord {
@@ -170,11 +173,17 @@ impl Default for PlayerRecord {
             prior_detections: 0,
             prior_peak: 0.0,
             last_seen_epoch_ms: 0.0,
+            clips: VecDeque::new(),
         }
     }
 }
 
 impl PlayerRecord {
+    /// The clip that shows this tick; the latest, where two do.
+    pub fn clip_at(&self, tick: Tick) -> Option<&Clip> {
+        self.clips.iter().rev().find(|c| c.index_of(tick).is_some())
+    }
+
     /// How suspicious all checks together make the player; those in beta say nothing.
     pub fn combined_confidence(&self) -> f32 {
         let mut combined = 1.0f32;

@@ -23,7 +23,9 @@ use vigil_formats::catalog::CheckCatalog;
 use vigil_formats::profile::{self, Profile};
 use vigil_ui::sound::Sound;
 
+use crate::evidence_card;
 use crate::host::{self, Host};
+use crate::matches::Matches;
 
 /// Local time as the C runtime tells it: saved profiles are named after it.
 pub fn crt_local_time() -> LocalTime {
@@ -56,6 +58,9 @@ pub struct Snapshot {
     pub record: PlayerRecord,
 }
 
+/// Before the name of a profile that was kept with a match, where a saved profile's id is asked for.
+pub const OF_A_MATCH: &str = "match:";
+
 /// `RecordsService`.
 #[derive(Debug)]
 pub struct RecordsService {
@@ -64,6 +69,8 @@ pub struct RecordsService {
     catalog: Option<CheckCatalog>,
     refreshed_at: f64,
     cache: BTreeMap<String, Snapshot>,
+    /// The match history.
+    pub matches: Matches,
     last: ActionResult,
     last_at: f64,
     /// `playSound` for an announced result (the shell plays it with the user's settings).
@@ -78,6 +85,7 @@ impl Default for RecordsService {
             catalog: None,
             refreshed_at: -100.0,
             cache: BTreeMap::new(),
+            matches: Matches::default(),
             last: ActionResult::default(),
             last_at: -100.0,
             pending_sound: None,
@@ -95,6 +103,7 @@ impl RecordsService {
         self.data_dir = data_dir.to_string();
         let d = PathBuf::from(data_dir);
         self.store.set_directories(&d.join("profiles"), &d.join("exports"), &d.join("imports"));
+        self.matches.configure(&d);
         self.refreshed_at = -100.0;
         self.cache.clear();
     }
@@ -176,6 +185,38 @@ impl RecordsService {
                 file_name(Path::new(&res.path))
             );
         }
+        res
+    }
+
+    /// The folder of the evidence cards.
+    pub fn cards_dir(&self) -> PathBuf {
+        PathBuf::from(&self.data_dir).join("cards")
+    }
+
+    /// Draws a player's evidence card, saves it, and copies it where the system can: `when` is the time that is on it.
+    pub fn save_card(&mut self, e: &Engine, r: &PlayerRecord, version: &str, when: f64) -> ActionResult {
+        let mut res = ActionResult::default();
+        if !self.configured() {
+            res.message = "Cards can't be saved here.".into();
+            return res;
+        }
+        let picture = evidence_card::draw(e, r, version, when);
+        let dir = self.cards_dir();
+        let path = dir.join(evidence_card::file_name(&r.name, when) + ".png");
+        let file = vigil_formats::picture::png(picture.w, picture.h, &picture.rgba).unwrap_or_default();
+        if std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, file)).is_err() {
+            res.message = "The card could not be written to the cards folder.".into();
+            return res;
+        }
+        let copied = vigil_ui::sys::copy_picture(picture.w, picture.h, &picture.rgba);
+        let name = String::from_utf8_lossy(&r.name);
+        res.ok = true;
+        res.path = path.to_string_lossy().into_owned();
+        res.message = if copied {
+            format!("{name}'s card is copied: paste it with Ctrl+V. It is in the cards folder too.")
+        } else {
+            format!("Saved {name}'s card in the cards folder.")
+        };
         res
     }
 
@@ -288,7 +329,10 @@ impl RecordsService {
     pub fn loaded(&mut self, e: &Engine, id: &str) -> Result<&Snapshot, String> {
         if !self.cache.contains_key(id) {
             let cat = self.catalog(e);
-            let p = self.store.load(id, &cat)?;
+            let p = match id.strip_prefix(OF_A_MATCH) {
+                Some(name) => self.load_of_match(name, &cat)?,
+                None => self.store.load(id, &cat)?,
+            };
             if self.cache.len() > 8 {
                 self.cache.clear();
             }
@@ -296,6 +340,30 @@ impl RecordsService {
             self.cache.insert(id.to_string(), Snapshot { id: id.to_string(), profile: p, record });
         }
         Ok(&self.cache[id])
+    }
+
+    fn load_of_match(&self, name: &str, cat: &CheckCatalog) -> Result<Profile, String> {
+        let path = self.matches.profile_file(name).ok_or("No profile was kept.")?;
+        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= 32 << 20);
+        let text = if small { std::fs::read(&path).unwrap_or_default() } else { Vec::new() };
+        if text.is_empty() {
+            return Err("Only the profiles of the latest matches are kept, and this one is gone.".into());
+        }
+        profile::from_json(&text, cat)
+    }
+
+    /// Copies a profile that was kept with a match to the saved ones.
+    pub fn save_of_match(&mut self, e: &Engine, s: &Profile) -> ActionResult {
+        let cat = self.catalog(e);
+        match self.store.save(s, &cat) {
+            Ok(id) => ActionResult {
+                ok: true,
+                id,
+                message: format!("Saved {}'s profile to Records.", String::from_utf8_lossy(&s.record.name)),
+                ..ActionResult::default()
+            },
+            Err(message) => ActionResult { message, ..ActionResult::default() },
+        }
     }
 
     /// The loaded profile, taken out of the cache while it is drawn (the page needs the service and the
@@ -446,6 +514,7 @@ pub fn record_from_profile(p: &profile::PlayerRecord) -> PlayerRecord {
             cps_peak: st.cps_peak,
             ..BehaviorStats::default()
         },
+        clips: p.clips.iter().cloned().collect(),
         ..PlayerRecord::default()
     }
 }

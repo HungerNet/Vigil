@@ -1,6 +1,6 @@
 //! What opens from a profile's buttons: confirming or reporting a player with the reasons for it, and "More".
 
-use crate::common::epoch_ago_label;
+use crate::common::{epoch_ago_label, epoch_now_ms};
 use crate::host;
 use crate::pages::servers::report_here;
 use crate::state::{Ctx, MarkEdit, Overlay, Page, lh, play, s, txt, txta};
@@ -340,6 +340,7 @@ pub(super) fn more_menu(ctx: &mut Ctx<'_>, p: &PlayerRecord, anchor: Rect) {
             hint: "Save a shareable copy to the exports folder",
             action: 2,
         },
+        MoreItem { icon: Icon::Picture, label: "Evidence card", hint: "A picture for Discord or a report", action: 5 },
     ];
     if !p.local {
         items.push(if exempt {
@@ -417,6 +418,12 @@ pub fn draw_more(ctx: &mut Ctx<'_>, o: MoreMenu) {
             if it.action == 2 {
                 if let Some(r) = rec {
                     let res = ctx.records.export_live(e, ctx.host, r, ctx.version);
+                    ctx.records.announce(res, ctx.ui.time);
+                }
+            }
+            if it.action == 5 {
+                if let Some(r) = rec {
+                    let res = ctx.records.save_card(e, r, ctx.version, epoch_now_ms());
                     ctx.records.announce(res, ctx.ui.time);
                 }
             }

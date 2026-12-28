@@ -134,10 +134,20 @@ def raw_signature(der: bytes) -> str:
     return out
 
 
+def plain(text: str) -> str:
+    """Without Markdown: what shows the news in Vigil and the mod shows letters only. (GitHub's page keeps it.)"""
+    code: list[str] = []
+    text = re.sub(r"`([^`]+)`", lambda m: code.append(m[1]) or f"\0{len(code) - 1}\0", text)  # What is in it is no Markdown.
+    text = re.sub(r"!?\[([^\]]+)\]\([^)\s]+\)", r"\1", text)
+    for mark in (r"\*\*", "__", "~~", r"\*", "_"):
+        text = re.sub(rf"(?<!\w){mark}(?=\S)(.+?)(?<=\S){mark}(?!\w)", r"\1", text)
+    return re.sub("\0(\\d+)\0", lambda m: code[int(m[1])], text)
+
+
 def news_of(version_yaml: Path) -> list[str]:
-    """The changelog entry's own points, without what is indented below them and without the list of files."""
+    """The changelog entry's own points as plain text, without what is indented below them and without the list of files."""
     lines = version_yaml.read_text(encoding="utf-8").partition("description: |")[2].partition("**Take one of these files**")[0].splitlines()
-    points = [ln[4:].strip().rstrip(":") for ln in lines if ln.startswith("  - ")]
+    points = [plain(ln[4:].strip()).rstrip(":") for ln in lines if ln.startswith("  - ")]
     return [p if len(p) <= 140 else p[:139].rsplit(" ", 1)[0] + "\u2026" for p in points[:8]]
 
 

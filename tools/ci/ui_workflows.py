@@ -54,7 +54,7 @@ WORKFLOWS = {
         + ["24 open players|Lowhop_"]
         + click(28, 1112, 234)           # watch
         + ["36 open players|Ashen", "40 option more"]
-        + click(44, 1077, 393)           # More > Exempt from checks
+        + click(44, 1077, 444)           # More > Exempt from checks
         + ["52 open players|Kestrel"]
         + click(56, 1225, 234)           # the confirm toggle of a confirmed player: its popover
         + click(62, 1138, 420)           # Remove confirmation
@@ -83,6 +83,16 @@ WORKFLOWS = {
         + ["26 open players|Disguised", "30 option more"]
         + click(34, 1077, 292),          # a nicked player's profile (its identity fields)
         [("records.txt", "== profiles/"), ("records.txt", "== exports/"), ("records.txt", "Disguised")],
+    ),
+    "evidence-card": (                   # of a player here, and of a past match
+        ["--page", "players", "--player", "Kestrel"],
+        click(6, 1007, 235) + ["40 open matches"] + click(60, 1000, 445) + click(80, 1195, 235),
+        [("records.txt", "== cards/Kestrel")],
+    ),
+    "past-match": (                      # a flagged player of it is opened and saved; the match is deleted (asks, then does)
+        ["--page", "matches"],
+        click(6, 1000, 445) + click(30, 1240, 235) + click(50, 851, 249) + click(60, 1370, 234) + click(66, 1370, 234),
+        [("records.txt", "== profiles/Kestrel"), ("records.txt", "== history/matches.json")],
     ),
     "saved-profile": (
         ["--page", "records", "--option", "records=3"],
@@ -117,14 +127,24 @@ WORKFLOWS = {
     ),
     "settings-alerts": (
         ["--page", "settings", "--section", "alerts"],
-        click(6, 1335, 735)              # Notification position: Bottom left
-        + click(14, 1081, 897)           # Match briefing: Off
-        + click(22, 1250, 649)           # the duration slider
-        + click(30, 1342, 649)           # its value: typed
-        + ["36 key 8", "37 key 8", "38 key 8", "39 key 8", "40 key 8", "42 char 9.5", "46 key 13"]
-        + click(50, 1328, 813),          # Notification size: Detailed
+        click(6, 1218, 745) + click(30, 1107, 896)       # Notification position: Bottom left
+        + click(50, 1250, 649)           # the duration slider
+        + click(58, 1342, 649)           # its value: typed
+        + ["64 key 8", "65 key 8", "66 key 8", "67 key 8", "68 key 8", "70 char 9.5", "74 key 13"]
+        + click(78, 1328, 831)           # Notification size: Detailed
+        + ["84 move 900 700", "85 wheel -12"]
+        + click(130, 1081, 734),         # Match briefing: Off
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
+    ),
+    "move-overlay": (                    # Both are dragged, then one moved on with the arrow keys; Escape goes back to the settings.
+        ["--page", "settings", "--section", "alerts"],
+        ["5 move 900 700", "6 wheel -12"]
+        + click(50, 1300, 848)
+        + ["90 move 1400 50", "92 down 1400 50", "94 move 900 500", "96 move 500 600", "98 up 500 600",
+           "102 move 800 100", "104 down 800 100", "106 move 805 700", "108 move 805 960", "110 up 805 960",
+           "114 key 9", "118 key 39", "120 key 39 shift", "130 key 27", "150 trace state"],
+        [("settings.txt", "ui.toastPosition = 4\n"), ("settings.txt", "ui.cardY = 1\n"), ("state", "open 1 ")],
     ),
     "settings-advanced": (
         ["--page", "settings", "--section", "advanced"],

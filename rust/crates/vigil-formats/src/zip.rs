@@ -215,6 +215,21 @@ impl Deflate {
     }
 }
 
+/// CRC-32 of these bytes.
+pub(crate) fn crc(bytes: &[u8]) -> u32 {
+    let mut c = Crc(!0);
+    c.add(bytes);
+    !c.0
+}
+
+/// The bytes compressed, as one stream.
+pub(crate) fn deflated(bytes: &[u8]) -> Vec<u8> {
+    let mut d = Deflate::new();
+    d.add(bytes);
+    d.end();
+    d.out
+}
+
 struct Entry {
     name: Vec<u8>,
     at: u32,

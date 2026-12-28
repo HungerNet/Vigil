@@ -1117,8 +1117,20 @@ ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	
 ui.toastSeconds	type=2	label=Notification duration	group=Alerts	advanced=0	deferred=0	def=6	textDef=	range=2,20,0.5,1,s	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How long on-screen detection notifications stay visible. Critical detections and notifications that combine several checks stay a little longer.
 	warning=
-ui.toastPosition	type=3	label=Notification position	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Top right|Top left|Bottom right|Bottom left	warnWhen=0	warningAtDefault=0
-	tooltip=Where detection notifications appear on screen.
+ui.toastPosition	type=3	label=Notification position	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Top right|Top left|Bottom right|Bottom left|Custom	warnWhen=0	warningAtDefault=0
+	tooltip=Where detection notifications appear on screen. “Custom” is the place you dragged them to with “Move the overlay”.
+	warning=
+ui.toastX	type=2	label=Place on screen	group=	advanced=0	deferred=0	def=1	textDef=	range=0,1,0.0001,4,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Set by dragging in “Move the overlay”.
+	warning=
+ui.toastY	type=2	label=Place on screen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0.0001,4,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Set by dragging in “Move the overlay”.
+	warning=
+ui.cardX	type=2	label=Place on screen	group=	advanced=0	deferred=0	def=0.5	textDef=	range=0,1,0.0001,4,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Set by dragging in “Move the overlay”.
+	warning=
+ui.cardY	type=2	label=Place on screen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0.0001,4,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Set by dragging in “Move the overlay”.
 	warning=
 ui.toastSize	type=3	label=Notification size	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Compact|Detailed	warnWhen=0	warningAtDefault=0
 	tooltip=Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.
@@ -1132,7 +1144,7 @@ ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	
 ui.onboarded	type=0	label=Introduction seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Whether the first-run introduction was shown.
 	warning=
-ui.hintsSeen	type=1	label=Hints seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,127,1,0,	choices=	warnWhen=0	warningAtDefault=0
+ui.hintsSeen	type=1	label=Hints seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,255,1,0,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=The pages whose hint was seen, one bit each.
 	warning=
 ui.custom.base	type=3	label=Start from	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal	warnWhen=0	warningAtDefault=0
@@ -1170,6 +1182,12 @@ ui.custom.shadow	type=2	label=Shadows	group=Theme editor	advanced=0	deferred=0	d
 	warning=
 ui.custom.dim	type=2	label=Backdrop dim	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,1.5,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How much the game behind Vigil is darkened, or brightened in a light theme.
+	warning=
+data.replays	type=0	label=Evidence replays	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keeps the seconds around each piece of evidence, so that you can watch them again from above. Only while Vigil runs, in at most 12 MB of memory, and in the profiles that you save or that a past match keeps.
+	warning=
+data.matches	type=0	label=Match history	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Remembers your last 500 matches: server, length, and who was detected. They stay on your computer.
 	warning=
 utilities.autoWho	type=0	label=Auto Who	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Sends /who as soon as a game starts so you see everyone in the lobby.

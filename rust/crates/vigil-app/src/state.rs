@@ -4,6 +4,7 @@
 //!   MONITOR      Overview
 //!   INVESTIGATE  Players (live: profile tabs Summary · Evidence · Behavior · Identity)
 //!                Records (yours, kept across sessions: Confirmed · Watching · Exempt · Saved)
+//!                Matches (each match after it ended, and what they come to on each server)
 //!   CONFIGURE    Checks · Utilities · Settings
 //!   SYSTEM       Status (rail footer)
 //! ```
@@ -20,6 +21,8 @@ use vigil_ui::sound::{Pack, Sound};
 use vigil_ui::widgets::Ui;
 
 use crate::host::Host;
+use crate::overlay_editor::Editor;
+use crate::pages::replay::Replay;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 
@@ -33,9 +36,10 @@ pub enum Page {
     Utilities = 4,
     Settings = 5,
     Status = 6,
+    Matches = 7,
 }
 
-pub const PAGE_COUNT: i32 = 7;
+pub const PAGE_COUNT: i32 = 8;
 
 impl Page {
     pub fn from_index(i: i32) -> Page {
@@ -46,6 +50,7 @@ impl Page {
             4 => Page::Utilities,
             5 => Page::Settings,
             6 => Page::Status,
+            7 => Page::Matches,
             _ => Page::Overview,
         }
     }
@@ -104,6 +109,8 @@ pub struct AppState {
     pub timeline_window: i32,
     pub inspector_tab: i32,
     pub inspector_details: bool,
+    /// The open replay of the Evidence tab.
+    pub replay: Replay,
 
     // Confirm flow.
     pub confirm_key: Text,
@@ -124,6 +131,15 @@ pub struct AppState {
     pub add_query: String,
     pub snapshot_tab: ProfileTab,
 
+    // Matches: 0 the matches, 1 the servers.
+    pub matches_tab: i32,
+    pub matches_search: String,
+    /// When the shown match began; 0: none.
+    pub selected_match: f64,
+    pub selected_server: String,
+    /// The file of the kept profile that is open; empty: none.
+    pub match_profile: String,
+
     // Checks.
     pub selected_check: i32,
     pub check_search: String,
@@ -135,6 +151,9 @@ pub struct AppState {
     // Attention.
     pub unseen_players: BTreeSet<Text>,
     pub detection_pulse_at: f64,
+
+    /// "Move the overlay".
+    pub overlay: Editor,
 
     // History (Back).
     pub history: Vec<NavEntry>,
@@ -224,6 +243,7 @@ impl Default for AppState {
             timeline_window: 1,
             inspector_tab: 0,
             inspector_details: false,
+            replay: Replay::default(),
             confirm_key: Text::new(),
             report_key: Text::new(),
             confirm_reasons: BTreeSet::new(),
@@ -236,12 +256,18 @@ impl Default for AppState {
             add_open: false,
             add_query: String::new(),
             snapshot_tab: ProfileTab::Summary,
+            matches_tab: 0,
+            matches_search: String::new(),
+            selected_match: 0.0,
+            selected_server: String::new(),
+            match_profile: String::new(),
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,
             show_advanced: false,
             unseen_players: BTreeSet::new(),
             detection_pulse_at: -10.0,
+            overlay: Editor::default(),
             history: Vec::new(),
             focus_setting: String::new(),
             focus_at: -10.0,
@@ -366,6 +392,17 @@ impl Ctx<'_> {
 }
 
 impl AppState {
+    /// Whether a replay is on the page.
+    pub fn replay_shown(&self) -> bool {
+        self.replay.evidence != 0
+            && match self.page {
+                Page::Players => self.profile_tab == ProfileTab::Evidence && self.replay.player == self.selected_player,
+                Page::Records => self.records_tab == 3 && self.snapshot_tab == ProfileTab::Evidence,
+                Page::Matches => !self.match_profile.is_empty() && self.snapshot_tab == ProfileTab::Evidence,
+                _ => false,
+            }
+    }
+
     pub fn current(&self) -> NavEntry {
         NavEntry {
             page: self.page,
@@ -414,6 +451,7 @@ impl AppState {
         self.profile_tab = tab;
         self.selected_evidence = 0;
         self.selected_detection = 0;
+        self.replay.evidence = 0;
         self.unseen_players.remove(key);
     }
 

@@ -1,0 +1,145 @@
+{
+ "matches": [
+  {
+   "when": 1699998680000.0,
+   "server": "Hypixel",
+   "mode": "BED WARS",
+   "length": 1012000.0,
+   "players": 16,
+   "reported": 1,
+   "flagged": [
+    {
+     "key": "5f1c0004-7a2b-4c3d-9e8f-000000031676",
+     "name": "Kestrel",
+     "check": "KillAura",
+     "confidence": 99,
+     "reasons": [
+      "Hit Nimbus and Vale 0 ticks apart, 149° apart",
+      "Snapped 149° onto Vale"
+     ],
+     "reported": true,
+     "file": "1699998680000-Kestrel"
+    },
+    {
+     "key": "5f1c0007-7a2b-4c3d-9e8f-000000055433",
+     "name": "Morrow",
+     "check": "Reach",
+     "confidence": 94,
+     "reasons": [
+      "Hit Nimbus from 3.91 blocks"
+     ],
+     "reported": false,
+     "file": ""
+    }
+   ]
+  },
+  {
+   "when": 1699995680000.0,
+   "server": "Hypixel",
+   "mode": "BED WARS",
+   "length": 744000.0,
+   "players": 16,
+   "reported": 0,
+   "flagged": []
+  },
+  {
+   "when": 1699994240000.0,
+   "server": "Hypixel",
+   "mode": "SKYWARS",
+   "length": 402000.0,
+   "players": 12,
+   "reported": 0,
+   "flagged": [
+    {
+     "key": "name:Lowhop_",
+     "name": "Lowhop_",
+     "check": "BHop",
+     "confidence": 88,
+     "reasons": [
+      "Moved 8.4 blocks/s in the air"
+     ],
+     "reported": false,
+     "file": ""
+    }
+   ]
+  },
+  {
+   "when": 1699989200000.0,
+   "server": "pvp.example.net",
+   "mode": "DUELS",
+   "length": 121000.0,
+   "players": 2,
+   "reported": 0,
+   "flagged": []
+  },
+  {
+   "when": 1699988480000.0,
+   "server": "pvp.example.net",
+   "mode": "DUELS",
+   "length": 95000.0,
+   "players": 2,
+   "reported": 0,
+   "flagged": [
+    {
+     "key": "name:Quill",
+     "name": "Quill",
+     "check": "AutoClicker",
+     "confidence": 91,
+     "reasons": [
+      "21.4 clicks per second"
+     ],
+     "reported": false,
+     "file": ""
+    }
+   ]
+  },
+  {
+   "when": 1699906400000.0,
+   "server": "Hypixel",
+   "mode": "BED WARS",
+   "length": 1310000.0,
+   "players": 16,
+   "reported": 0,
+   "flagged": []
+  },
+  {
+   "when": 1699902800000.0,
+   "server": "Hypixel",
+   "mode": "SKYWARS",
+   "length": 288000.0,
+   "players": 12,
+   "reported": 0,
+   "flagged": []
+  },
+  {
+   "when": 1699820000000.0,
+   "server": "Hypixel",
+   "mode": "BED WARS",
+   "length": 860000.0,
+   "players": 8,
+   "reported": 2,
+   "flagged": [
+    {
+     "key": "user:vexley",
+     "name": "Vexley",
+     "check": "Velocity",
+     "confidence": 97,
+     "reasons": [
+      "Took 0% of the knockback"
+     ],
+     "reported": true,
+     "file": ""
+    }
+   ]
+  },
+  {
+   "when": 1699730000000.0,
+   "server": "play.example.org",
+   "mode": "",
+   "length": 640000.0,
+   "players": 24,
+   "reported": 0,
+   "flagged": []
+  }
+ ]
+}

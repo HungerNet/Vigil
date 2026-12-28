@@ -982,7 +982,7 @@ fn dump_state(dir: &Path, p: &Preview, records: &Path) {
         settings.push(b'\n');
     }
     let _ = std::fs::write(dir.join("settings.txt"), settings);
-    let mut files: Vec<PathBuf> = ["profiles", "exports", "imports"]
+    let mut files: Vec<PathBuf> = ["profiles", "exports", "imports", "cards", "history"]
         .iter()
         .filter_map(|sub| std::fs::read_dir(records.join(sub)).ok())
         .flat_map(|d| d.flatten().map(|e| e.path()))
@@ -993,7 +993,13 @@ fn dump_state(dir: &Path, p: &Preview, records: &Path) {
         let name = |x: Option<&std::ffi::OsStr>| x.map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let folder = name(f.parent().and_then(Path::file_name));
         out.extend_from_slice(format!("== {folder}/{}\n", name(f.file_name())).as_bytes());
-        out.extend_from_slice(&std::fs::read(&f).unwrap_or_default());
+        let content = std::fs::read(&f).unwrap_or_default();
+        if folder == "cards" {
+            // A picture: that it is one is enough here.
+            out.extend_from_slice(if content.starts_with(b"\x89PNG") { b"a picture" } else { b"no picture" });
+        } else {
+            out.extend_from_slice(&content);
+        }
         out.push(b'\n');
     }
     let _ = std::fs::write(dir.join("records.txt"), out);
@@ -1131,6 +1137,7 @@ pub fn main() -> ExitCode {
             p.engine.set_config(&config);
             let trial_alerts = p.settings.find("alerts.trial").is_some_and(|s| s.b());
             p.engine.set_rules(Rules { trial_alerts, ..rules });
+            p.engine.set_replays(p.settings.find("data.replays").is_some_and(|s| s.b()));
         }
         *identity.lock().unwrap_or_else(PoisonError::into_inner) = identity_config(&p.settings);
     };
@@ -1140,7 +1147,7 @@ pub fn main() -> ExitCode {
     p.set("ui.theme", f64::from(o.theme));
     p.set("ui.accent", f64::from(o.accent));
     p.set("ui.onboarded", if o.onboarding.is_some() { 0.0 } else { 1.0 });
-    p.set("ui.hintsSeen", 127.0);
+    p.set("ui.hintsSeen", 255.0);
     p.set("ui.scale", o.scale);
     // Off by default since 1.0-dev.37; the references were recorded with it on, and show its cards at work.
     p.set("identity.skinDenick", 1.0);
@@ -1213,6 +1220,15 @@ pub fn main() -> ExitCode {
     if seeded.is_none() {
         println!("[preview] the saved profile could not be written");
     }
+    // Past matches; the profile that was kept with the latest is the same one.
+    let put = |path: PathBuf, content: Option<Vec<u8>>| {
+        let _ = path.parent().map(std::fs::create_dir_all);
+        if content.and_then(|c| std::fs::write(&path, c).ok()).is_none() {
+            println!("[preview] {} could not be written", path.display());
+        }
+    };
+    put(records.join("history").join("matches.json"), read_seed("seed-matches.json"));
+    put(records.join("matches").join("1699998680000-Kestrel.json"), std::fs::read(&profile).ok());
 
     // The interface: the driver as the runtime runs it.
     let mut ui = UiDriver::default();

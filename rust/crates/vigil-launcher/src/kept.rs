@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 /// What Vigil keeps in its data folder (docs/ARCHITECTURE.md §4). Removing the data deletes these and the folder, if nothing else is in it.
-const DATA: [&str; 15] = [
+const DATA: [&str; 17] = [
+    "cards",
     "config.json",
     "config.json.tmp",
     "diagnostics",
@@ -11,6 +12,7 @@ const DATA: [&str; 15] = [
     "history",
     "launcher.json",
     "logs",
+    "matches",
     "mod",
     "profiles",
     "run",

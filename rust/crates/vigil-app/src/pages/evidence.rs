@@ -16,6 +16,7 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{ago_label, sparkline};
+use crate::pages::replay;
 use crate::plain;
 use crate::state::{Ctx, s, tw, txt, txta};
 use crate::suspicion::{tier_color, tier_name, tier_of};
@@ -630,6 +631,12 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             det.evidence_count, det.distinct_indicators
         );
         y += ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, x, y, w, &text, t.text_muted, 3.0, 0) + 12.0;
+        // The strongest that can be watched.
+        let kept = det.evidence.iter().filter_map(|&id| find_evidence(p, id)).filter(|e| p.clip_at(e.tick).is_some());
+        if let Some(best) = kept.max_by(|a, b| a.contribution.total_cmp(&b.contribution)) {
+            y = replay::watch_button(ctx, p, best.id, x, y).map_or(y, |below| below + 16.0);
+        }
+        let ui = &mut *ctx.ui;
         txt(ui, ty::OVERLINE, x, y, "SUPPORTING EVIDENCE", t.text_faint);
         y += 20.0;
         for &id in &det.evidence {
@@ -674,6 +681,8 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             t.text_faint,
         );
         y += 26.0;
+        y = replay::watch_button(ctx, p, ev.id, x, y).map_or(y, |below| below + 16.0);
+        let ui = &mut *ctx.ui;
         y = envelope_block(ui, ev, x, y, w);
         txt(ui, ty::OVERLINE, x, y, "WHY IT MATTERS", t.text_faint);
         y += 18.0;
@@ -701,6 +710,9 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
 }
 
 pub fn draw_evidence_tab(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) {
+    if replay::draw(ctx, p, area) {
+        return;
+    }
     let tl_h = minf(250.0, maxf(190.0, area.h * 0.40));
     let tl = Rect::new(area.x, area.y, area.w, tl_h);
     timeline(ctx, p, tl);

@@ -571,12 +571,7 @@ fn read_activity(r: &mut Reader<'_>) -> Result<Vec<ActivityEntry>, Bad> {
     for _ in 0..r.count()? {
         v.push(ActivityEntry {
             time_ms: r.f64()?,
-            kind: match r.i32()? {
-                1 => ActivityKind::FastBuy,
-                2 => ActivityKind::PartyChat,
-                3 => ActivityKind::PartyQueue,
-                _ => ActivityKind::AutoWho,
-            },
+            kind: usize::try_from(r.i32()?).ok().and_then(|n| ActivityKind::ALL.get(n)).copied().unwrap_or_default(),
             text: r.string()?,
             highlight: r.bool()?,
         });

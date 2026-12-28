@@ -41,6 +41,11 @@ pub fn copy_to_clipboard(text: &[u8]) {
     }
 }
 
+/// The game's own clipboard holds text alone.
+pub fn copy_picture(_w: usize, _h: usize, _rgba: &[u8]) -> bool {
+    false
+}
+
 /// What the clipboard holds for an import: its text (under 9 MB). A copied file is there as its path or `file://` address, one in each line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClipboardImport {
