@@ -80,7 +80,7 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
-/// The interface's sounds: whether, and how loud.
+/// The interface's sounds: whether, which, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
         "ui.sounds",
@@ -88,20 +88,39 @@ fn register_sound_settings(s: &mut Settings) {
         0,
         names(&["Off", "On"]),
         "Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a \
-         confirmation or exemption you made, a saved or imported profile, or an error. Never for clicks or navigation.",
+         confirmation or exemption you made, a saved or imported profile, or an error. With click sounds, in the menu too.",
     );
     s.meta(mode).group = "Accessibility".into();
-    let volume = s.add_float(
+    let off = "Interface sounds are off; this applies when they are on.";
+    let below = |s: &mut Settings, i: usize| {
+        let m = s.meta(i);
+        m.group = "Accessibility".into();
+        m.warning = off.into();
+        m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
+    };
+    let i = s.add_bool(
+        "ui.clickSounds",
+        "Click sounds",
+        true,
+        "Soft clicks in Vigil's menu too: buttons, switches, sliders, and when it opens and closes.",
+    );
+    below(s, i);
+    let i = s.add_choice(
+        "ui.soundPack",
+        "Sound pack",
+        0,
+        names(&vigil_ui::sound::Pack::NAMES),
+        "What the sounds are like. You hear the new one as soon as you choose it.",
+    );
+    below(s, i);
+    let i = s.add_float(
         "ui.soundVolume",
         "Sound volume",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
         "Loudness of interface sounds, relative to your system volume.",
     );
-    let m = s.meta(volume);
-    m.group = "Accessibility".into();
-    m.warning = "Interface sounds are off; this volume applies when they are on.".into();
-    m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
+    below(s, i);
 }
 
 /// `utilities::registerSettings`.
@@ -236,8 +255,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.scale",
         "Interface scale",
         1.0,
-        range(0.8, 1.4, 0.05, 2, "x"),
-        "Size of the Vigil interface relative to the game window.",
+        range(0.5, 2.0, 0.05, 2, "x"),
+        "Size of the Vigil interface relative to the game window. It grows only as far as the window has room for it.",
     );
     grp(s, i, "Appearance", false);
     s.meta(i).deferred = true;
@@ -272,8 +291,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.blur",
         "Backdrop blur",
         1.0,
-        range(0.0, 1.0, 0.05, 2, ""),
-        "How strongly the game behind Vigil is blurred while the menu is open.",
+        range(0.0, 3.0, 0.05, 2, ""),
+        "How strongly the game behind Vigil is blurred while the menu is open. Above 1 it also spreads farther, until only colors are left.",
     );
     grp(s, i, "Appearance", false);
     let i = s.add_float(
@@ -339,8 +358,24 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.custom.hue",
         "Accent hue",
         228.0,
-        range(0.0, 360.0, 1.0, 0, "\u{B0}"),
+        range(0.0, 360.0, 0.1, 1, "\u{B0}"),
         "Hue of the accent color, used for focus, selection and charts.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.saturation",
+        "Accent saturation",
+        1.0,
+        range(0.0, 2.1, 0.001, 3, "x"),
+        "How colorful the accent is. 0 is gray.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.brightness",
+        "Accent brightness",
+        1.0,
+        range(0.0, 1.4, 0.001, 3, "x"),
+        "How bright the accent is.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -348,7 +383,23 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Surface tint",
         0.3,
         range(0.0, 1.0, 0.05, 2, ""),
-        "How much the surfaces lean toward the accent hue.",
+        "How much the surfaces lean toward a color.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.surfaceHue",
+        "Surface hue",
+        0.0,
+        range(-180.0, 180.0, 5.0, 0, "\u{B0}"),
+        "Which color that is, counted from the accent's hue: 0\u{B0} is the same, 180\u{B0} the opposite one.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.surfaceLight",
+        "Surface brightness",
+        0.0,
+        range(-1.0, 1.0, 0.05, 2, ""),
+        "Darker or lighter windows and cards than those of the theme you started from.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -373,6 +424,22 @@ pub fn register_interface_settings(s: &mut Settings) {
         0.5,
         range(0.0, 1.0, 0.05, 2, ""),
         "Soft light around accented elements.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.shadow",
+        "Shadows",
+        1.0,
+        range(0.0, 2.0, 0.05, 2, "x"),
+        "How strongly windows and cards stand out from what is behind them.",
+    );
+    grp(s, i, "Theme editor", false);
+    let i = s.add_float(
+        "ui.custom.dim",
+        "Backdrop dim",
+        1.0,
+        range(0.0, 1.5, 0.05, 2, "x"),
+        "How much the game behind Vigil is darkened, or brightened in a light theme.",
     );
     grp(s, i, "Theme editor", false);
     register_utility_settings(s);
@@ -456,8 +523,15 @@ pub fn register_recorder_setting(s: &mut Settings) {
         "Record my matches",
         false,
         "Records each Hypixel match as \u{201c}Record this session\u{201d} in Status does. Such recordings show how honest players play, which the \
-         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat. The oldest are \
-         deleted when all together take more than 500 MB.",
+         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        crate::match_recorder::ROOM,
+        "Room for recorded matches",
+        crate::match_recorder::USUAL_ROOM,
+        range(256.0, 20480.0, 256.0, 0, " MB"),
+        "When all recorded matches together come near this, the oldest are deleted. Recordings that you started yourself stay.",
     );
     grp(s, i, "Data", false);
 }
@@ -476,7 +550,8 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "alerts.clickReport",
         "Click to report",
         true,
-        "Clicking a chat alert runs /wdr for that player. When off, clicking opens the player in Vigil.",
+        "Clicking a chat alert reports that player with the server's command: /wdr on Hypixel, /report elsewhere, or what the server's \
+         profile says. When off, clicking opens the player in Vigil.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_bool("alerts.sound", "Alert sound", true, "Play a soft chime when a detection fires.");
@@ -488,6 +563,22 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "Show a notification card when a detection fires. Pressing the menu key while it is visible opens that player.",
     );
     grp(s, i, "Alerts", false);
+    let i = s.add_float(
+        crate::match_recorder::MINUTES,
+        "Longest recording",
+        crate::match_recorder::USUAL_MINUTES,
+        range(10.0, 720.0, 10.0, 0, " min"),
+        "A recording stops by itself after this time, or at the size below, so that a forgotten one does not fill the disk.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        crate::match_recorder::SIZE,
+        "Largest recording",
+        crate::match_recorder::USUAL_SIZE,
+        range(64.0, 8192.0, 64.0, 0, " MB"),
+        "How large the file of one recording may become. One minute takes about 1 to 2 MB; the copy to send is much smaller.",
+    );
+    grp(s, i, "Data", false);
     let h = "Suspect Highlight";
     let i = s.add_bool(
         "highlight.enabled",
@@ -638,7 +729,7 @@ mod tests {
         register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9));
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 16);
+        assert_eq!(s.all().len(), before + 18);
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");

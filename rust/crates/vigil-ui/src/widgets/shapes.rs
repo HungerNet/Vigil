@@ -22,7 +22,8 @@ pub fn card(ui: &mut Ui, rc: Rect, raised: bool, radius: f32) {
         );
     }
     let base = if raised { t.surface_raised } else { t.surface };
-    ui.r.round_rect_gradient(rc, rad, base.lighter(if t.light { 0.0 } else { 0.015 }), base);
+    // (One colour: a change this small over a whole card would be three stripes.)
+    ui.r.round_rect(rc, rad, base.lighter(if t.light { 0.0 } else { 0.0075 }));
     ui.r.round_rect_stroke(rc, rad, 1.0, t.border);
     if t.highlight.a > 0.0 {
         ui.r.push_clip(Rect::new(rc.x, rc.y, rc.w, 2.0));

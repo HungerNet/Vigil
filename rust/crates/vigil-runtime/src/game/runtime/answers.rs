@@ -10,7 +10,6 @@ use super::{Core, now_ms};
 use crate::host::EngineState;
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesDriver};
-use crate::support::TraceWriter;
 use crate::ui_host::{Host, build_id, version};
 use std::path::PathBuf;
 use vigil_app::host::{EngineInfo, FaceTexture, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo};
@@ -47,9 +46,10 @@ impl Host for Core {
     fn marks_path(&self) -> PathBuf {
         self.data_dir.join("history").join("marks.json")
     }
-    fn report_player(&mut self, name: &[u8]) {
+    fn report_player(&mut self, name: &[u8], reason: &[u8]) {
         if is_valid_ign(name) {
-            self.pending_reports.push_back(name.to_vec());
+            let line = vigil_formats::servers::report_line(self.servers.report(), name, reason);
+            self.pending_reports.push_back(line);
         }
     }
     fn open_folder(&mut self, path: &[u8]) {
@@ -191,6 +191,6 @@ impl Host for Core {
             return true;
         }
         let name = format!("trace-{}.vtrace", stamp());
-        self.record_to(&name, TraceWriter::DEFAULT_MAX_FRAMES, TraceWriter::DEFAULT_MAX_BYTES)
+        self.record_to(&name)
     }
 }

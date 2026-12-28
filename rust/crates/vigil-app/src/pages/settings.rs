@@ -3,28 +3,25 @@
 //! advanced settings and about.
 
 use vigil_detection::marks::MarkKind;
-use vigil_formats::servers::{self, Combat, Kind, Profile};
 use vigil_ui::anim::motion;
-use vigil_ui::cpp::{clampi, maxf, minf};
+use vigil_ui::cpp::{clampi, maxf};
 use vigil_ui::font::{Align, type_ as ty};
-use vigil_ui::gfx::{Color, Point, Rect, pt};
+use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon, draw_logo};
-use vigil_ui::theme::{CustomTheme, Theme, accent_choices, derive_custom_theme, hsv, themes};
+use vigil_ui::theme::themes;
 use vigil_ui::widgets::{
-    ButtonKind, Id, begin_scroll, button, button_width, card, end_scroll, hash_id, hash_id_seed, icon_button,
-    info_icon, keycap, keycap_width, mix_id, scroll_to_flash, section_header, segmented, text_field,
+    ButtonKind, begin_scroll, button, button_width, card, end_scroll, hash_id, hash_id_seed, icon_button, keycap,
+    keycap_width, scroll_to_flash, section_header,
 };
 
 use crate::common::{page_header, page_purpose};
 use crate::host;
 use crate::new_version::{self, How};
 use crate::onboarding;
+use crate::pages::{appearance, servers};
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
-use crate::state::{Ctx, MarkEdit, Page, ServerDraft, lh, s, tw, txt, txta};
-
-/// The setting that keeps the user's server profiles (vigil-runtime's declarations.rs).
-const OWN_SERVERS: &str = "servers.own";
+use crate::state::{Ctx, MarkEdit, Page, lh, s, txt, txta};
 
 struct Section {
     name: &'static str,
@@ -165,8 +162,11 @@ fn of_group(ctx: &Ctx<'_>, group: &str, advanced: bool) -> Vec<usize> {
     let shown = |st: &Setting| {
         st.group == group
             && in_advanced(st) == advanced
-            && !matches!(st.key.as_str(), "ui.theme" | "ui.accent" | OWN_SERVERS)
+            && !matches!(st.key.as_str(), "ui.theme" | "ui.accent")
+            // (The editor's own card has them as a colour to pick.)
+            && !matches!(st.key.as_str(), "ui.custom.hue" | "ui.custom.saturation" | "ui.custom.brightness")
             && !st.key.starts_with("checks.")
+            && !st.key.starts_with("servers.")
     };
     (0..ctx.settings.all().len()).filter(|&i| shown(ctx.settings.get(i))).collect()
 }
@@ -187,7 +187,7 @@ fn rows_card(ctx: &mut Ctx<'_>, title: &str, note: &str, rows: &[usize], x: f32,
     c.h + 14.0
 }
 
-fn group_card(ctx: &mut Ctx<'_>, g: &str, x: f32, y: f32, w: f32) -> f32 {
+pub(super) fn group_card(ctx: &mut Ctx<'_>, g: &str, x: f32, y: f32, w: f32) -> f32 {
     let rows = of_group(ctx, g, false);
     rows_card(ctx, g, "", &rows, x, y, w)
 }
@@ -220,210 +220,6 @@ fn advanced(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         h += 44.0;
     }
     h
-}
-
-fn hue_of(c: Color) -> f32 {
-    let mx = maxf(maxf(c.r, c.g), c.b);
-    let mn = minf(minf(c.r, c.g), c.b);
-    let d = mx - mn;
-    if d < 1e-4 {
-        return 220.0;
-    }
-    let mut h = if mx == c.r {
-        ((c.g - c.b) / d) % 6.0
-    } else if mx == c.g {
-        (c.b - c.r) / d + 2.0
-    } else {
-        (c.r - c.g) / d + 4.0
-    };
-    h *= 60.0;
-    if h < 0.0 { h + 360.0 } else { h }
-}
-
-fn theme_tile(ctx: &mut Ctx<'_>, th: &Theme, rc: Rect, sel: bool, id: Id) -> bool {
-    let ui = &mut *ctx.ui;
-    let cur = ui.th();
-    let (clicked, h, _) = ui.pressable(id, &rc);
-    let hv = ui.anim(
-        mix_id(id, 1),
-        if sel {
-            1.0
-        } else if h {
-            0.5
-        } else {
-            0.0
-        },
-        motion::HOVER,
-    );
-    ui.r.shadow(rc, 12.0, 14.0, Color::new(0.0, 0.0, 0.0, 0.25 * hv), 4.0, 0.0);
-    ui.r.round_rect_gradient(rc, 12.0, th.window_top, th.window_bottom);
-    let mut mini = rc.inset(10.0);
-    mini.h = 62.0;
-    let rail_r = Rect::new(mini.x, mini.y, 20.0, mini.h);
-    ui.r.round_rect(rail_r, 6.0, if th.rail.a > 0.0 { th.rail.with_alpha(1.0) } else { th.surface });
-    for k in 0..3 {
-        ui.r.round_rect(
-            Rect::new(rail_r.x + 5.0, rail_r.y + 8.0 + k as f32 * 11.0, 10.0, 4.0),
-            2.0,
-            if k == 0 { th.accent } else { th.text_faint },
-        );
-    }
-    let card1 = Rect::new(rail_r.r() + 6.0, mini.y, mini.w - 26.0, 26.0);
-    ui.r.round_rect(card1, 6.0, th.surface);
-    ui.r.round_rect_stroke(card1, 6.0, 1.0, th.border);
-    let room_for_ring = card1.w >= 64.0;
-    let text_room = card1.w - 16.0 - if room_for_ring { 22.0 } else { 0.0 };
-    ui.r.round_rect(Rect::new(card1.x + 8.0, card1.y + 7.0, minf(30.0, text_room * 0.6), 4.0), 2.0, th.text);
-    ui.r.round_rect(Rect::new(card1.x + 8.0, card1.y + 15.0, minf(46.0, text_room), 4.0), 2.0, th.text_faint);
-    if room_for_ring {
-        ui.r.arc(card1.r() - 12.0, card1.cy(), 6.0, 2.0, 0.0, 4.0, th.severity(80.0), true);
-    }
-    let card2 = Rect::new(rail_r.r() + 6.0, card1.b() + 6.0, mini.w - 26.0, 30.0);
-    ui.r.round_rect(card2, 6.0, th.surface);
-    ui.r.round_rect_stroke(card2, 6.0, 1.0, th.border);
-    let spark: Vec<Point> = (0..8)
-        .map(|k| {
-            pt(
-                card2.x + 8.0 + k as f32 * (card2.w - 16.0) / 7.0,
-                card2.b() - 8.0 - (k % 3) as f32 * 4.0 - k as f32 * 1.1,
-            )
-        })
-        .collect();
-    ui.r.polyline(&spark, 1.4, th.accent, false);
-    txt(ui, ty::BODY_STRONG, rc.x + 12.0, rc.b() - 54.0, th.name, th.text);
-    ui.fonts.draw_wrapped(
-        &mut ui.r,
-        &ty::CAPTION,
-        rc.x + 12.0,
-        rc.b() - 36.0,
-        rc.w - 20.0,
-        th.description,
-        th.text_muted,
-        0.0,
-        2,
-    );
-    ui.r.round_rect_stroke(
-        rc,
-        12.0,
-        if sel { 2.0 } else { 1.0 },
-        if sel { cur.accent } else { th.border_strong.mix(&cur.accent.with_alpha(0.5), hv * 0.5) },
-    );
-    if sel {
-        ui.r.circle(rc.r() - 16.0, rc.y + 16.0, 9.0, cur.accent);
-        draw_icon(&mut ui.r, Icon::Check, rc.r() - 23.0, rc.y + 9.0, 14.0, cur.text_on_accent, 2.0);
-    }
-    clicked
-}
-
-fn appearance(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
-    let cur = ctx.ui.th();
-    let theme_i = ctx.settings.index_of("ui.theme");
-    let accent_i = ctx.settings.index_of("ui.accent");
-    let all = themes();
-    let custom_index = all.len() as i32;
-    let theme_v = theme_i.map_or(0, |i| ctx.settings.get(i).i());
-    let is_custom = theme_v == custom_index;
-    let gap = 12.0f32;
-    // Where five are too narrow for what they say, four.
-    let cols = if (w - 36.0 - gap * 4.0) / 5.0 < 100.0 { 4 } else { 5 };
-    let cw = (w - 36.0 - gap * (cols - 1) as f32) / cols as f32;
-    let ch = 136.0f32;
-    let tiles = custom_index + 1;
-    let rows = (tiles + cols - 1) / cols;
-    let accent_h = if is_custom { 0.0 } else { 52.0 };
-    let card_h = 46.0 + rows as f32 * ch + (rows - 1) as f32 * gap + 22.0 + accent_h;
-    card(ctx.ui, Rect::new(x, y, w, card_h), false, -1.0);
-    section_header(ctx.ui, x + 22.0, y + 16.0, "THEME", "");
-    let fval = |ctx: &Ctx<'_>, k: &str, d: f32| ctx.settings.find(k).map_or(d, Setting::f);
-    for i in 0..tiles {
-        let rc =
-            Rect::new(x + 18.0 + (cw + gap) * (i % cols) as f32, y + 42.0 + (ch + gap) * (i / cols) as f32, cw, ch);
-        if i < custom_index {
-            let th = all[i as usize];
-            if theme_tile(ctx, &th, rc, theme_v == i, hash_id_seed(th.name, 31337)) {
-                if let Some(ti) = theme_i {
-                    ctx.settings.set(ctx.host, ti, f64::from(i));
-                }
-            }
-        } else {
-            let d = CustomTheme::default();
-            let preview = CustomTheme {
-                base: ctx.settings.find("ui.custom.base").map_or(0, Setting::i),
-                hue: fval(ctx, "ui.custom.hue", d.hue),
-                tint: fval(ctx, "ui.custom.tint", d.tint),
-                contrast: fval(ctx, "ui.custom.contrast", d.contrast),
-                radius: fval(ctx, "ui.custom.radius", d.radius),
-                glow: fval(ctx, "ui.custom.glow", d.glow),
-            };
-            let th = derive_custom_theme(&preview);
-            if theme_tile(ctx, &th, rc, is_custom, hash_id("custom-theme-tile")) && !is_custom {
-                ctx.settings.set_key(ctx.host, "ui.custom.base", f64::from(theme_v.min(custom_index - 1)));
-                ctx.settings.set_key(ctx.host, "ui.custom.hue", f64::from(hue_of(cur.accent).round()));
-                if let Some(ti) = theme_i {
-                    ctx.settings.set(ctx.host, ti, f64::from(custom_index));
-                }
-            }
-        }
-    }
-    let yy = y + 42.0 + rows as f32 * ch + (rows - 1) as f32 * gap + 22.0;
-    if !is_custom {
-        let ui = &mut *ctx.ui;
-        txt(ui, ty::BODY_STRONG, x + 28.0, yy, "Accent", cur.text);
-        let tip = accent_i.map(|i| ctx.settings.get(i).tooltip.clone()).unwrap_or_default();
-        let aw = tw(ui, ty::BODY_STRONG, "Accent");
-        info_icon(ui, hash_id("accent-info"), x + 28.0 + aw + 7.0, yy + 0.5, tip);
-        let mut sx = x + 160.0;
-        let acc = accent_choices();
-        let theme_now = theme_i.map_or(0, |i| ctx.settings.get(i).i());
-        for (i, (aname, acolor)) in acc.iter().enumerate() {
-            let sw = Rect::new(sx, yy - 6.0, 30.0, 30.0);
-            let id = hash_id_seed(aname, 4545);
-            let (clicked, h, _) = ctx.ui.pressable(id, &sw);
-            if clicked {
-                if let Some(ai) = accent_i {
-                    ctx.settings.set(ctx.host, ai, i as f64);
-                }
-            }
-            let sel = accent_i.is_some_and(|ai| ctx.settings.get(ai).i() == i as i32);
-            let ui = &mut *ctx.ui;
-            let c = if i == 0 { all[theme_now.min(custom_index - 1) as usize].accent } else { *acolor };
-            let grow = ui.spring_to(
-                mix_id(id, 1),
-                if sel {
-                    1.0
-                } else if h {
-                    0.5
-                } else {
-                    0.0
-                },
-                motion::GROW.stiffness,
-                motion::GROW.damping,
-            );
-            if sel {
-                ui.r.ring(sw.cx(), sw.cy(), 14.0 + 2.0 * grow, 2.0, c);
-            }
-            ui.r.circle(sw.cx(), sw.cy(), 9.0 + 1.5 * grow, c);
-            if i == 0 {
-                ui.r.ring(sw.cx(), sw.cy(), 9.0, 1.5, cur.text.alpha(0.5));
-            }
-            ui.tooltip(mix_id(id, 2), &sw, aname.to_string());
-            sx += 42.0;
-        }
-    }
-    let mut total = card_h + 14.0;
-    if is_custom {
-        let ed_y = y + total;
-        let h = group_card(ctx, "Theme editor", x, ed_y, w);
-        let spec = Rect::new(x + w - 272.0, ed_y + 44.0 + 54.0 + 27.0 + 9.0, 164.0, 3.0);
-        for i in 0..36 {
-            ctx.ui.r.rect(
-                Rect::new(spec.x + spec.w * i as f32 / 36.0, spec.y, spec.w / 36.0 + 0.5, spec.h),
-                hsv(i as f32 * 10.0, 0.55, 1.0),
-            );
-        }
-        total += h;
-    }
-    total
 }
 
 fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
@@ -616,129 +412,6 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             ctx.ui.kb_focus = ctx.ui.focus;
         }
     }
-    c.h + 14.0
-}
-
-fn draft_of(p: &Profile, number: u64) -> ServerDraft {
-    ServerDraft {
-        name: p.name.clone(),
-        kind: i32::from(p.kind != Kind::Smp),
-        combat: match p.combat {
-            Combat::Automatic => 0,
-            Combat::OneEight => 1,
-            Combat::Modern => 2,
-        },
-        addresses: p.addresses.join(", "),
-        number,
-    }
-}
-
-/// What a draft still needs before Vigil can use it.
-fn needs(drafts: &[ServerDraft], i: usize) -> Option<&'static str> {
-    let name = drafts[i].name.trim();
-    if name.is_empty() {
-        Some("Give it a name.")
-    } else if drafts[..i].iter().any(|d| d.name.trim() == name) {
-        Some("Another one has this name already.")
-    } else if servers::addresses(drafts[i].addresses.as_bytes()).is_empty() {
-        Some("Add its address, for example play.example.net.")
-    } else {
-        None
-    }
-}
-
-/// The profiles as they are kept. (One without an address stays: somebody is still typing it.)
-fn text_of(drafts: &[ServerDraft]) -> String {
-    let mut own: Vec<Profile> = Vec::new();
-    for d in drafts {
-        let name = d.name.trim().to_string();
-        if name.is_empty() || own.iter().any(|p| p.name == name) {
-            continue;
-        }
-        own.push(Profile {
-            name,
-            kind: if d.kind == 0 { Kind::Smp } else { Kind::Pvp },
-            combat: [Combat::Automatic, Combat::OneEight, Combat::Modern][d.combat.clamp(0, 2) as usize],
-            addresses: servers::addresses(d.addresses.as_bytes()),
-        });
-    }
-    s(&servers::to_text(&own)).into_owned()
-}
-
-/// The server profiles that the user makes: a name, an SMP or a server for PvP, how people fight there, and the addresses.
-fn own_servers_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
-    let Some(kept) = ctx.settings.find(OWN_SERVERS).map(|st| st.text.clone()) else { return 0.0 };
-    if ctx.state.own_servers_text != kept {
-        let own = servers::from_text(kept.as_bytes());
-        ctx.state.own_servers = own.iter().enumerate().map(|(i, p)| draft_of(p, i as u64)).collect();
-        ctx.state.own_servers_text = kept;
-    }
-    let t = ctx.ui.th();
-    // (1.8.9 has only its own way to fight.)
-    let has_combat = ctx.settings.find("combat.rules").is_some();
-    let mut drafts = std::mem::take(&mut ctx.state.own_servers);
-    let missing: Vec<_> = (0..drafts.len()).map(|i| needs(&drafts, i)).collect();
-    let height = |m: &Option<&str>| if m.is_some() { 110.0 } else { 90.0 };
-    let c = Rect::new(x, y, w, 118.0 + missing.iter().map(height).sum::<f32>());
-    card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "YOUR SERVER PROFILES", "asked before the lists above");
-    let (left, inner) = (c.x + 22.0, c.w - 44.0);
-    let mut yy = c.y + 44.0;
-    let (mut edited, mut gone) = (false, None);
-    for (i, d) in drafts.iter_mut().enumerate() {
-        let ui = &mut *ctx.ui;
-        let id = |part: &str| hash_id_seed(part, d.number);
-        let (kinds_w, combat_w) = (130.0, if has_combat { 230.0 } else { 0.0 });
-        let right = left + inner - 32.0;
-        let combat_x = right - combat_w - if has_combat { 10.0 } else { 0.0 };
-        let kinds_x = combat_x - kinds_w - 10.0;
-        let name = Rect::new(left, yy, kinds_x - left - 10.0, 30.0);
-        edited |=
-            text_field(ui, id("server-name"), name, &mut d.name, "Name, for example My SMP", Icon::Edit, false, 40);
-        let kinds = ["SMP".to_string(), "PvP".to_string()];
-        edited |= segmented(ui, id("server-kind"), Rect::new(kinds_x, yy, kinds_w, 30.0), &kinds, &mut d.kind);
-        if has_combat {
-            let ways = ["Automatic", "1.8", "Modern"].map(String::from);
-            edited |= segmented(ui, id("server-combat"), Rect::new(combat_x, yy, combat_w, 30.0), &ways, &mut d.combat);
-        }
-        let bin = Rect::new(right + 2.0, yy, 30.0, 30.0);
-        if icon_button(ui, id("server-remove"), bin, Icon::Trash, "Remove this profile", false) {
-            gone = Some(i);
-        }
-        let addresses = Rect::new(left, yy + 38.0, inner - 32.0, 30.0);
-        let hint = "Addresses, with commas between them";
-        edited |= text_field(ui, id("server-addresses"), addresses, &mut d.addresses, hint, Icon::Globe, false, 1000);
-        if let Some(what) = missing[i] {
-            let tone = if t.light { t.sev_notice.darker(0.2) } else { t.sev_notice };
-            draw_icon(&mut ui.r, Icon::Warning, left, yy + 75.0, 14.0, t.sev_notice, 1.5);
-            txta(ui, ty::SMALL, left + 20.0, yy + 74.0, what, tone, Align::Left, inner - 60.0);
-        }
-        yy += height(&missing[i]);
-    }
-    if let Some(i) = gone {
-        drafts.remove(i);
-        (ctx.ui.focus, ctx.ui.kb_focus) = (0, 0);
-        edited = true;
-    }
-    let about = "An SMP is watched as soon as you join, a PvP server from the first hit on.";
-    txta(ctx.ui, ty::SMALL, left, yy, about, t.text_muted, Align::Left, inner);
-    let lbl = "Add a server profile";
-    let bw = button_width(ctx.ui, lbl, true);
-    let add = Rect::new(left, yy + 26.0, bw, 32.0);
-    if button(ctx.ui, hash_id("server-add"), add, lbl, ButtonKind::Secondary, Some(Icon::Plus)) {
-        let number = drafts.iter().map(|d| d.number + 1).max().unwrap_or(0);
-        drafts.push(ServerDraft { number, ..ServerDraft::default() });
-        ctx.ui.focus = hash_id_seed("server-name", number);
-        ctx.ui.kb_focus = ctx.ui.focus;
-    }
-    if edited {
-        let text = text_of(&drafts);
-        if let (true, Some(i)) = (text != ctx.state.own_servers_text, ctx.settings.index_of(OWN_SERVERS)) {
-            ctx.settings.set_text(ctx.host, i, &text);
-            ctx.state.own_servers_text = text;
-        }
-    }
-    ctx.state.own_servers = drafts;
     c.h + 14.0
 }
 
@@ -939,7 +612,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     y += 56.0 - more;
 
     if name == "Appearance" {
-        y += appearance(ctx, panel.x, y, w);
+        y += appearance::draw(ctx, panel.x, y, w);
     }
     if name == "Keybinds" {
         y += keybinds(ctx, panel.x, y, w);
@@ -950,7 +623,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
         if *g == "Your servers" {
-            y += own_servers_card(ctx, panel.x, y, w);
+            y += servers::draw(ctx, panel.x, y, w);
         }
     }
     if name == "Advanced" {

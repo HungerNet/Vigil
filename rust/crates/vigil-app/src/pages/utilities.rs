@@ -283,17 +283,17 @@ fn identity_tool(ctx: &mut Ctx<'_>, hypixel: bool, live: &LiveState, x: f32, y: 
 
 /// The tab that has this setting: the skin denicker alone works everywhere.
 pub fn tab_of(key: &str) -> i32 {
-    i32::from(matches!(key, "identity.skinDenick" | "identity.autoLookup" | "identity.announce"))
+    i32::from(!matches!(key, "identity.skinDenick" | "identity.autoLookup" | "identity.announce"))
 }
 
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let top = page_header(ctx.ui, area, "Utilities", page_purpose(Page::Utilities));
     let live = host::live_state(ctx.host);
-    let labels = ["Hypixel".to_string(), "Every server".to_string()];
+    let labels = ["Every server".to_string(), "Hypixel".to_string()];
     tabs(ctx.ui, hash_id("utility-tabs"), area.x + 6.0, top + 2.0, &labels, &mut ctx.state.utility_tab);
     divider(ctx.ui, area.x, area.r() - 8.0, top + 30.0);
     let view = Rect::new(area.x, top + 42.0, area.w, area.b() - top - 42.0);
-    if ctx.state.utility_tab == 0 {
+    if ctx.state.utility_tab == 1 {
         hypixel(ctx, &live, view);
     } else {
         let sid = hash_id("utilities-everywhere-scroll");

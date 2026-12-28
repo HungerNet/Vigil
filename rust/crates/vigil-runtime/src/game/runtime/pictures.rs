@@ -72,8 +72,8 @@ impl Runtime {
             display_screen(env, mc, Obj::NULL);
             c.open_player(&name);
         }
-        for name in reports {
-            send_chat_message(env, mc, &cat(&[b"/wdr ", &name]));
+        for line in reports {
+            send_chat_message(env, mc, &line);
         }
         let from_a_list = crate::names::place().by_mod && !self.core.menu_on_screen && self.ui.available();
         if from_a_list && is_menu_screen(env, screen) {

@@ -45,6 +45,9 @@ VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN = 37, 38, 39, 40
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REFERENCE = os.path.join(HERE, "..", "..", "tests", "fixtures", "ui-reference", "pages.json")
 
+# A server where a report wants its reason.
+OWN_WITH_REASON = '{"profiles":[{"name":"Friends","addresses":["example.net"],"report":"/report <player> <reason>"}]}'
+
 # Each view: name, preview arguments, script lines ("frame action args"; the page opens at frame 1).
 VIEWS = [
     ("overview", ["--page", "overview"], []),
@@ -70,8 +73,14 @@ VIEWS = [
     ("player-behavior", ["--page", "players", "--player", "Kestrel", "--tab", "behavior"], []),
     ("player-identity", ["--page", "players", "--player", "Kestrel", "--tab", "identity"], []),
     ("player-confirm", ["--page", "players", "--player", "Morrow", "--option", "confirm"], []),
+    ("player-confirmed", ["--page", "players", "--player", "Kestrel", "--option", "confirm"], []),
+    ("player-confirm-several", ["--page", "players", "--player", "Lowhop_", "--option", "confirm"], []),
+    ("player-report", ["--page", "players", "--player", "Lowhop_", "--option", "report"],
+     ["0 server play.example.net", f"0 set servers.own|{OWN_WITH_REASON}"]),
     ("player-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], []),
     ("records", ["--page", "records"], []),
+    ("records-reasons", ["--page", "records"],
+     ["8 move 990 438", "9 down 990 438", "10 up 990 438", "11 move 700 800"]),
     ("records-1", ["--page", "records", "--option", "records=1"], []),
     ("records-2", ["--page", "records", "--option", "records=2"], []),
     ("records-3", ["--page", "records", "--option", "records=3"], []),
@@ -95,7 +104,8 @@ VIEWS = [
     ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
     ("utilities-below", [*"--page utilities --mouse 900,700 --wheel -12 --frames 60".split()], []),
-    ("utilities-everywhere", ["--page", "utilities", "--option", "utility-tab=1"], []),
+    ("utilities-hypixel", ["--page", "utilities", "--option", "utility-tab=1"], []),
+    ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("status", ["--page", "status"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
     ("search-empty", ["--page", "overview", "--search", "-"], []),
@@ -131,12 +141,16 @@ VIEWS = [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
                                 "--frames", "60"], ["0 set ui.theme 9"]),
-    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
-                                "--frames", "70"], ["0 set ui.theme 9", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360"]),
+    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=43", "--frames", "100"],
+     ["0 set ui.theme 9", "80 key 13"]),
+    ("settings-small", ["--page", "settings", "--section", "accessibility"], ["0 set ui.scale 0.5", "0 set ui.sounds 1"]),
+    ("overview-large", ["--page", "overview"], ["0 set ui.scale 2"]),
+    ("overview-blur-most", ["--page", "overview"], ["0 set ui.blur 3"]),
     ("settings-scrolled", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-8",
                            "--frames", "60"], []),
     ("settings-own-servers", ["--page", "settings", "--section", "general", "--mouse", "900,600", "--wheel", "-12", "--frames", "60"],
-     ['0 set servers.own {"profiles":[{"name":"Friends","kind":"smp","addresses":["play.example.net","10.0.0.7"]},{"name":"Arena","kind":"pvp"}]}']),
+     ['0 set servers.own {"profiles":[{"name":"Friends","kind":"smp","addresses":["play.example.net","10.0.0.7"]},{"name":"Arena","kind":"pvp"}]}',
+      "0 set servers.smp|survival.example.net, 10.0.0.9", "0 set servers.pvp|duels.example.net"]),
     ("settings-advanced-changed", ["--page", "settings", "--section", "advanced"],
      ["2 set combat.range 8", "5 move 900 600", "20 wheel -40"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),
@@ -175,9 +189,8 @@ KEYBOARD = [
     ("kb-escape-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], keys(3, VK_DOWN, VK_ESCAPE, VK_ESCAPE)),
     ("kb-escape-search", ["--page", "overview", "--search", "kes"], keys(3, VK_ESCAPE, VK_ESCAPE)),
     # A popup (the theme editor's "Start from" dropdown) is the innermost layer: Escape closes it first.
-    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance"],
-     ["0 set ui.theme 9", "2 move 900 600", "3 wheel -8", "50 move 1217 360", "51 down 1217 360", "52 up 1217 360",
-      "54 trace state"] + keys(55, VK_ESCAPE, VK_ESCAPE)),
+    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=43"],
+     ["0 set ui.theme 9", "80 key 13", "90 trace state"] + keys(91, VK_ESCAPE, VK_ESCAPE)),
     ("kb-onboarding", ["--onboarding", "0"], keys(4, VK_RIGHT, VK_RIGHT, VK_LEFT, TAB, TAB, VK_ESCAPE)),
     ("kb-picker", ["--page", "records", "--option", "add"], ["3 char Ve"] + keys(5, VK_DOWN, VK_UP, VK_ESCAPE)),
 ]

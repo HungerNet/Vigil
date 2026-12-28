@@ -16,6 +16,7 @@ use vigil_detection::marks::MarkKind;
 use vigil_formats::config::EngineConfig;
 use vigil_ui::font::{Align, TextStyle};
 use vigil_ui::gfx::Color;
+use vigil_ui::sound::{Pack, Sound};
 use vigil_ui::widgets::Ui;
 
 use crate::host::Host;
@@ -106,11 +107,15 @@ pub struct AppState {
 
     // Confirm flow.
     pub confirm_key: Text,
+    /// Whose report is being given a reason.
+    pub report_key: Text,
     pub confirm_reasons: BTreeSet<Text>,
     pub more_key: Text,
 
     // Records.
     pub records_tab: i32,
+    /// Whose reasons are being chosen in Records.
+    pub reasons_key: Text,
     /// Utilities: 0 what works on Hypixel only, 1 on every server.
     pub utility_tab: i32,
     pub records_search: String,
@@ -160,12 +165,27 @@ pub struct AppState {
     pub note_owner: String,
     pub note_buffer: String,
     pub pick: Option<(Text, Text)>,
-    // Settings: the user's server profiles as they are being typed, and the text that was made of them.
+    // Settings: the user's servers while somebody edits them (`pages/servers.rs`), and the text that was made of the profiles.
     pub own_servers: Vec<ServerDraft>,
     pub own_servers_text: String,
+    pub new_server: AddressField,
+    /// What the next one will be: 0 SMP, 1 PvP.
+    pub new_server_kind: i32,
+    // The theme editor (`pages/appearance.rs`): what is typed, and what came of the last action.
+    pub theme_hex: String,
+    pub theme_code: String,
+    pub theme_note: &'static str,
+    pub theme_note_until: f64,
 }
 
-/// A server profile while somebody types it.
+/// An address that somebody types, and why the last one was not taken.
+#[derive(Clone, Debug, Default)]
+pub struct AddressField {
+    pub text: String,
+    pub refused: String,
+}
+
+/// A server profile while somebody edits it.
 #[derive(Clone, Debug, Default)]
 pub struct ServerDraft {
     pub name: String,
@@ -173,7 +193,13 @@ pub struct ServerDraft {
     pub kind: i32,
     /// 0 automatic, 1 with 1.8's rules, 2 modern.
     pub combat: i32,
-    pub addresses: String,
+    pub addresses: Vec<String>,
+    /// How a player is reported there: 0 with the server's own window, 1 with a reason, 2 with `report`.
+    pub reports: i32,
+    pub report: String,
+    pub new_address: AddressField,
+    /// Whether it is open to be edited.
+    pub open: bool,
     /// Its controls' own number.
     pub number: u64,
 }
@@ -199,9 +225,11 @@ impl Default for AppState {
             inspector_tab: 0,
             inspector_details: false,
             confirm_key: Text::new(),
+            report_key: Text::new(),
             confirm_reasons: BTreeSet::new(),
             more_key: Text::new(),
             records_tab: 0,
+            reasons_key: Text::new(),
             utility_tab: 0,
             records_search: String::new(),
             selected_record: Text::new(),
@@ -235,6 +263,12 @@ impl Default for AppState {
             pick: None,
             own_servers: Vec::new(),
             own_servers_text: String::new(),
+            new_server: AddressField::default(),
+            new_server_kind: 0,
+            theme_hex: String::new(),
+            theme_code: String::new(),
+            theme_note: "",
+            theme_note_until: -1.0,
         }
     }
 }
@@ -395,11 +429,13 @@ impl AppState {
     }
 }
 
-/// `playSound` with the user's settings (Accessibility → Interface sounds, Sound volume).
-pub fn play(settings: &Settings, snd: vigil_ui::sound::Sound) {
-    let enabled = settings.find("ui.sounds").is_some_and(|s| s.i() != 0);
+/// A sound with the user's settings (Accessibility → Interface sounds and what is below it).
+pub fn play(settings: &Settings, snd: Sound) {
+    let on = |key: &str| settings.find(key).is_some_and(|s| s.i() != 0);
+    let enabled = on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds"));
+    let pack = Pack::of(settings.find("ui.soundPack").map_or(0, |s| s.i()));
     let volume = settings.find("ui.soundVolume").map_or(0.5, |s| s.f());
-    vigil_ui::sound::play_sound(snd, enabled, volume);
+    vigil_ui::sound::play_sound(snd, enabled, pack, volume);
 }
 
 // ── Drawing shorthands ─────────────────────────────────────────────────────────────────────────

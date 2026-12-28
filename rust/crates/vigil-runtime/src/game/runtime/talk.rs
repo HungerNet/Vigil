@@ -6,6 +6,7 @@ use super::super::mc::{play_sound, print_chat, print_json_chat};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::{Core, cat};
 use crate::services::ServicesCaller;
+use vigil_formats::servers::{reason_of, report_line};
 use vigil_jni::jni::{Jni, Obj};
 
 impl Core {
@@ -36,7 +37,10 @@ impl Core {
             self.alert_seq = a.seq;
             if self.on("alerts.chat") {
                 let cm = alert_marks(&a);
-                if !print_json_chat(env, mc, &build_alert_json(&a, self.on("alerts.clickReport"), &cm)) {
+                let check = String::from_utf8_lossy(&a.check_name).into_owned();
+                let line = report_line(self.servers.report(), &a.name, reason_of(&check).as_bytes());
+                let report = self.on("alerts.clickReport").then_some(line.as_slice());
+                if !print_json_chat(env, mc, &build_alert_json(&a, report, &cm)) {
                     print_chat(env, mc, &build_alert_legacy(&a, &cm));
                 }
             }

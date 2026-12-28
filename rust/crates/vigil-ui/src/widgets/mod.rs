@@ -13,6 +13,7 @@ use crate::anim::{Spring, approach, motion};
 use crate::cpp::{clampd, clampf, maxf, minf};
 use crate::font::{Align, Cut, Fonts, Layer, TextStyle, type_};
 use crate::gfx::{Color, Rect, Renderer};
+use crate::sound::Sound;
 use crate::theme::{Theme, theme};
 pub use controls::{
     ButtonKind, button, button_width, dropdown, icon_button, info_icon, keybind, number_box, segmented, slider, tabs,
@@ -195,6 +196,8 @@ pub struct Ui {
     scroll_focus_into_view: bool,
     ring_alpha: f32,
     scroll_states: HashMap<Id, ScrollState>,
+    /// What the user's hand did in this frame, to be heard. Whoever draws the frame takes it.
+    pub heard: Option<Sound>,
 }
 
 impl std::fmt::Debug for Ui {
@@ -249,6 +252,7 @@ impl Ui {
             scroll_focus_into_view: false,
             ring_alpha: 0.0,
             scroll_states: HashMap::new(),
+            heard: None,
         }
     }
 
@@ -499,6 +503,9 @@ impl Ui {
                     self.focus_visible = true;
                 }
             }
+        }
+        if clicked {
+            self.heard = Some(Sound::Click);
         }
         let hovered = h || (self.kb_focus == id && self.focus_visible && !self.modal);
         let held = self.active == id && self.input.down[0];

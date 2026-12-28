@@ -49,16 +49,15 @@ WORKFLOWS = {
     "marks": (
         ["--page", "overview"],
         ["3 open players|Morrow", "6 option confirm"]
-        + click(10, 920, 397)            # the Reach reason chip
-        + click(13, 984, 397)            # and Other (two reasons: their order is kept)
-        + click(17, 1170, 441)           # Confirm
+        + click(12, 950, 424)            # Reach is ticked already, now "Something else" as well
+        + click(17, 1170, 479)           # Confirm
         + ["24 open players|Lowhop_"]
-        + click(28, 1181, 234)           # watch
+        + click(28, 1112, 234)           # watch
         + ["36 open players|Ashen", "40 option more"]
         + click(44, 1077, 393)           # More > Exempt from checks
         + ["52 open players|Kestrel"]
         + click(56, 1225, 234)           # the confirm toggle of a confirmed player: its popover
-        + click(62, 1138, 410)           # Remove confirmation
+        + click(62, 1138, 420)           # Remove confirmation
         + ["70 open records", "74 option add", "78 char Zephyrine", "84 key 13"],
         [("marks.json", "Morrow"), ("marks.json", "Zephyrine"), ("marks.json", "Lowhop_")],
     ),
@@ -94,20 +93,36 @@ WORKFLOWS = {
         ["--page", "settings", "--section", "appearance"],
         click(6, 910, 520)               # the Dusk theme
         + click(14, 1067, 653)           # an accent
-        + click(22, 1200, 885)           # the blur slider
-        + ["30 key 37", "32 key 37", "34 key 39 shift"]  # the focused slider by keyboard: steps away from
+        + ["20 move 900 600", "21 wheel -12"]
+        + click(42, 1240, 839)           # the blur slider
+        + ["50 key 37", "52 key 37", "54 key 39 shift"]  # the focused slider by keyboard: steps away from
         #                                        # its ends (a step's size shows), then Shift: 10 steps
-        + click(40, 1230, 807),          # the interface scale (deferred until release)
-        [("settings.txt", "ui.theme = 6")],
+        + click(60, 1230, 743),          # the interface scale (deferred until release)
+        [("settings.txt", "ui.theme = 6"), ("settings.txt", "ui.scale = 1.5\n"), ("settings.txt", "ui.blur = 2.")],
+    ),
+    "settings-theme-editor": (
+        ["--page", "settings", "--section", "appearance"],
+        click(6, 1325, 540)              # the Custom theme
+        + click(14, 940, 760)            # a colour from the field
+        + click(22, 1150, 735) + [f"{26 + k} key 8" for k in range(8)] + ["36 char #20C040", "40 key 13"],
+        [("settings.txt", "ui.theme = 9"), ("settings.txt", "ui.custom.hue = 132")],
+    ),
+    "settings-server-list": (
+        ["--page", "settings", "--section", "general"],
+        ["5 move 900 600", "6 wheel -12"]
+        + click(40, 1000, 448) + ["46 char Survival.example.net:25565", "50 key 13"]
+        + click(60, 809, 448)            # PvP
+        + click(66, 1000, 448) + ["72 char duels.example.net", "76 key 13"],
+        [("settings.txt", "servers.smp = 0 text survival.example.net\n"), ("settings.txt", "servers.pvp = 0 text duels.example.net\n")],
     ),
     "settings-alerts": (
         ["--page", "settings", "--section", "alerts"],
-        click(6, 1335, 699)              # Notification position: Bottom left
-        + click(14, 1081, 863)           # Match briefing: Off
-        + click(22, 1250, 612)           # the duration slider
-        + click(30, 1342, 612)           # its value: typed
+        click(6, 1335, 735)              # Notification position: Bottom left
+        + click(14, 1081, 897)           # Match briefing: Off
+        + click(22, 1250, 649)           # the duration slider
+        + click(30, 1342, 649)           # its value: typed
         + ["36 key 8", "37 key 8", "38 key 8", "39 key 8", "40 key 8", "42 char 9.5", "46 key 13"]
-        + click(50, 1328, 777),          # Notification size: Detailed
+        + click(50, 1328, 813),          # Notification size: Detailed
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
     ),
@@ -122,8 +137,8 @@ WORKFLOWS = {
         ["--page", "settings", "--section", "general"],
         ["5 move 900 600", "6 wheel -12"]
         + click(40, 808, 624) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
-        + click(90, 1300, 473)           # PvP
-        + click(98, 1000, 515) + ["104 char play.example.net:25565,10.0.0.7"],
+        + click(90, 1335, 382)           # PvP
+        + click(98, 1000, 534) + ["104 char play.example.net:25565", "108 key 13", "112 char 10.0.0.7", "116 key 13"],
         [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
     ),
     "keybind-capture": (
@@ -182,6 +197,22 @@ WORKFLOWS = {
         + click(28, 1348, 234)           # Report (arms)
         + click(34, 1348, 234),          # Confirm /wdr
         [("actions.txt", "new session"), ("actions.txt", "report")],
+    ),
+    "report-with-a-reason": (
+        ["--page", "players", "--player", "Lowhop_"],
+        ["0 server play.example.net",
+         '1 set servers.own|{"profiles":[{"name":"Friends","addresses":["example.net"],"report":"/report <player> <reason>"}]}']
+        + click(6, 1348, 234)            # Report: asks for the reason
+        + click(20, 1100, 395)           # the second one
+        + click(30, 1333, 488),          # Send
+        [("actions.txt", "report Lowhop_: Speed")],
+    ),
+    "report-command": (                  # a server's own command, typed
+        ["--page", "settings", "--section", "general"],
+        ['1 set servers.own|{"profiles":[{"name":"Friends","kind":"smp","addresses":["example.net"]}]}', "5 move 900 600", "6 wheel -12"]
+        + click(40, 900, 562) + ["50 move 900 500", "51 wheel -12"]
+        + click(90, 1303, 420) + click(110, 1000, 464) + ["116 char ticket {player}"],
+        [("settings.txt", '"report":"/ticket <player>"')],
     ),
     "status": (
         ["--page", "status"],

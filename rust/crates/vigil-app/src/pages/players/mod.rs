@@ -6,7 +6,7 @@
 mod behavior;
 mod header;
 mod identity;
-mod popovers;
+pub(crate) mod popovers;
 mod roster;
 mod summary;
 

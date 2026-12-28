@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::io::BufRead;
 use std::path::Path;
 use vigil_formats::config::{EngineConfig, Schema};
+use vigil_formats::servers::report_line;
 use vigil_formats::trace::{WorldFrame, parse_frame};
 
 const DIGEST_PULSE: u32 = 1;
@@ -632,9 +633,9 @@ impl Observer for RuntimeCheck {
                 let cm = alert_marks(&a);
                 now.push(
                     [
-                        build_alert_json(&a, true, &cm),
+                        build_alert_json(&a, Some(&report_line("/wdr <player>", &a.name, b"")), &cm),
                         b"\n".to_vec(),
-                        as_recorded(&build_alert_json(&a, false, &cm)),
+                        as_recorded(&build_alert_json(&a, None, &cm)),
                         b"\n".to_vec(),
                         build_alert_legacy(&a, &cm),
                     ]

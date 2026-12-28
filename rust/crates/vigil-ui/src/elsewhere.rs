@@ -4,7 +4,7 @@
 
 use std::ffi::{c_char, c_long};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 #[path = "sys/opengl.rs"]
 pub mod opengl;
@@ -17,8 +17,7 @@ pub struct Host {
     pub clipboard: fn() -> Option<String>,
     pub copy: fn(&str),
     /// A complete WAV file. Returns at once.
-    pub play: fn(&'static [u8]),
-    pub stop_sound: fn(),
+    pub play: fn(Arc<[u8]>),
 }
 
 static HOST: OnceLock<Host> = OnceLock::new();
@@ -87,15 +86,10 @@ fn plain(address: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-pub fn play_wav(wav: &'static [u8]) {
+/// Plays a WAV image and returns at once. It takes the place of the one before.
+pub fn play_wav(wav: Arc<[u8]>) {
     if let Some(host) = HOST.get() {
         (host.play)(wav);
-    }
-}
-
-pub fn stop_sound() {
-    if let Some(host) = HOST.get() {
-        (host.stop_sound)();
     }
 }
 

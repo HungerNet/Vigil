@@ -684,11 +684,16 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     if button(ui, hash_id("record"), Rect::new(bx, by, b1, 32.0), record, kind, Some(icon)) {
         host::set_trace_recording(ctx.host, !ti.active);
     }
+    let limit = |key: &str| ctx.settings.find(key).map_or(0, |s| s.i());
     ctx.ui.tooltip(
         hash_id("record-tip"),
         &Rect::new(bx, by, b1, 32.0),
-        "Records what Vigil sees: positions, hits, items and the chat. It stops by itself after 45 minutes or 128 MB, and stays on your computer."
-            .to_string(),
+        format!(
+            "Records what Vigil sees: positions, hits, items and the chat. It stays on your computer. It stops by itself after {} minutes or \
+             {} MB; Settings \u{2192} Data changes that.",
+            limit("data.recordMinutes"),
+            limit("data.recordSize"),
+        ),
     );
     bx += b1 + 8.0;
     let kind = if ti.active || working { ButtonKind::Ghost } else { ButtonKind::Secondary };

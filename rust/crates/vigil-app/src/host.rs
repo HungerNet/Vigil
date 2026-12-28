@@ -719,8 +719,9 @@ pub fn live_state(h: &mut dyn Host) -> LiveState {
     })
 }
 
-pub fn report_player(h: &mut dyn Host, name: &[u8]) {
-    h.action(Action::Report, name, 0.0);
+pub fn report_player(h: &mut dyn Host, name: &[u8], reason: &[u8]) {
+    let both = if reason.is_empty() { name.to_vec() } else { [name, b"\n", reason].concat() };
+    h.action(Action::Report, &both, 0.0);
 }
 
 pub fn open_folder(h: &mut dyn Host, path: &str) {

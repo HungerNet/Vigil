@@ -447,6 +447,8 @@ struct Preview {
     stage: Option<Stage>,
     /// The host actions the workflows compare (report, folders, new session, trace).
     actions: Vec<Vec<u8>>,
+    /// The server's address, as the script says it.
+    server: String,
     /// The game the pages are to believe they are in; empty: none, and they say that this is a preview.
     game: String,
 }
@@ -463,9 +465,10 @@ impl Host for Preview {
     fn marks_path(&self) -> PathBuf {
         self.marks.clone()
     }
-    fn report_player(&mut self, name: &[u8]) {
+    fn report_player(&mut self, name: &[u8], reason: &[u8]) {
         println!("[preview] report {}", String::from_utf8_lossy(name));
-        self.actions.push([b"report ", name].concat());
+        let because: &[u8] = if reason.is_empty() { b"" } else { b": " };
+        self.actions.push([b"report ", name, because, reason].concat());
     }
     fn open_folder(&mut self, path: &[u8]) {
         let path = String::from_utf8_lossy(path).into_owned();
@@ -513,7 +516,7 @@ impl Host for Preview {
             menu_host: in_game,
             place: place_of(&self.game),
             hypixel: true,
-            server: "mc.hypixel.net".into(),
+            server: self.server.clone(),
             sampler_resolved: true,
             signals: names.iter().map(|n| signal(n)).collect(),
             data_dir: DATA_DIR.into(),
@@ -911,6 +914,7 @@ fn run_script_line(ui: &mut UiDriver, p: &mut Preview, s: &ScriptLine, records: 
         "option" => ui.preview_option(p, s.arg(0).as_bytes()),
         "search" => ui.open_search(p, s.arg(0).as_bytes()),
         "notify" => ui.notify(p, s.arg(0).as_bytes(), s.arg(1).as_bytes()),
+        "server" => p.server = s.arg(0).into(),
         "set" if s.args.len() > 1 => {
             // A setting changed outside the interface (as a settings file reload would).
             if let Some(i) = p.settings.index(s.arg(0)) {
@@ -1080,6 +1084,7 @@ pub fn main() -> ExitCode {
         faces: HashMap::new(),
         stage: None,
         actions: Vec::new(),
+        server: "mc.hypixel.net".into(),
         game: o.game.clone(),
     };
     p.engine.set_rules(rules);
@@ -1353,7 +1358,7 @@ pub fn main() -> ExitCode {
         }
         let failing = o.fail_at.contains(&f);
         if o.fail_place == 4 && o.fail_at.contains(&(f + 1)) {
-            ui.on_mouse_button(&mut p, 0, true, 1181, 234);
+            ui.on_mouse_button(&mut p, 0, true, 1112, 234);
         }
         if failing && ui.available() {
             ui.rust().selftest_panic(o.fail_place);
@@ -1365,7 +1370,7 @@ pub fn main() -> ExitCode {
                 }
                 3 => ui.preview_option(&mut p, b"details"),
                 // A marks edit in this frame (the watch button of the open profile, pressed the frame before).
-                4 => ui.on_mouse_button(&mut p, 0, false, 1181, 234),
+                4 => ui.on_mouse_button(&mut p, 0, false, 1112, 234),
                 _ => {}
             }
         }

@@ -64,11 +64,20 @@ pub struct Clip {
     pub h: i32,
 }
 
+/// The strongest blur.
+pub const MOST_BLUR: f32 = 3.0;
+
+/// How far apart the four pictures lie, in pixels of the smallest one, each time that a blur beyond 1 draws it over itself.
+pub fn wider(strength: f32) -> Vec<f32> {
+    let more = strength.min(MOST_BLUR) - 1.0;
+    if more > 0.0 { (1..=4).map(|i| i as f32 * more).collect() } else { Vec::new() }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
     /// `indices[first..first + count]`: triangles.
     Draw { texture: Texture, clip: Option<Clip>, first: usize, count: usize },
-    /// Blurs what is on the screen so far, all of it; `strength` from 0 to 1.
+    /// Blurs what is on the screen so far, all of it; `strength` from 0 to 1, and up to [`MOST_BLUR`] over a wider area.
     Blur { strength: f32 },
 }
 

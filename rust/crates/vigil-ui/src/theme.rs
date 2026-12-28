@@ -489,28 +489,162 @@ pub fn accent_choices() -> [(&'static str, Color); 7] {
 pub struct CustomTheme {
     pub base: i32,
     pub hue: f32,
+    /// The accent's saturation and brightness, as multiples of what suits the base.
+    pub saturation: f32,
+    pub brightness: f32,
     pub tint: f32,
+    /// How far the hue of the surfaces is from the accent's, in degrees.
+    pub surface_hue: f32,
+    /// From -1, much darker surfaces, to 1, lighter ones.
+    pub surface_light: f32,
     pub contrast: f32,
     pub radius: f32,
     pub glow: f32,
+    /// Multiples of the base's shadows, and of how dark the game behind Vigil gets.
+    pub shadow: f32,
+    pub dim: f32,
 }
 
 impl Default for CustomTheme {
     fn default() -> CustomTheme {
-        CustomTheme { base: 0, hue: 228.0, tint: 0.3, contrast: 1.0, radius: 1.0, glow: 0.5 }
+        CustomTheme {
+            base: 0,
+            hue: 228.0,
+            saturation: 1.0,
+            brightness: 1.0,
+            tint: 0.3,
+            surface_hue: 0.0,
+            surface_light: 0.0,
+            contrast: 1.0,
+            radius: 1.0,
+            glow: 0.5,
+            shadow: 1.0,
+            dim: 1.0,
+        }
     }
 }
 
 impl CustomTheme {
-    /// `memcmp` equality.
-    fn same(&self, o: &CustomTheme) -> bool {
-        self.base == o.base
-            && self.hue.to_bits() == o.hue.to_bits()
-            && self.tint.to_bits() == o.tint.to_bits()
-            && self.contrast.to_bits() == o.contrast.to_bits()
-            && self.radius.to_bits() == o.radius.to_bits()
-            && self.glow.to_bits() == o.glow.to_bits()
+    /// Every value but the base, with the name it has in a theme code and at the end of its setting's key.
+    pub fn values(&self) -> [(&'static str, f32); 11] {
+        [
+            ("hue", self.hue),
+            ("saturation", self.saturation),
+            ("brightness", self.brightness),
+            ("tint", self.tint),
+            ("surfaceHue", self.surface_hue),
+            ("surfaceLight", self.surface_light),
+            ("contrast", self.contrast),
+            ("radius", self.radius),
+            ("glow", self.glow),
+            ("shadow", self.shadow),
+            ("dim", self.dim),
+        ]
     }
+
+    fn set(&mut self, name: &str, v: f32) {
+        let place = match name {
+            "hue" => &mut self.hue,
+            "saturation" => &mut self.saturation,
+            "brightness" => &mut self.brightness,
+            "tint" => &mut self.tint,
+            "surfaceHue" => &mut self.surface_hue,
+            "surfaceLight" => &mut self.surface_light,
+            "contrast" => &mut self.contrast,
+            "radius" => &mut self.radius,
+            "glow" => &mut self.glow,
+            "shadow" => &mut self.shadow,
+            "dim" => &mut self.dim,
+            _ => return,
+        };
+        *place = v;
+    }
+
+    /// With each value that `of` has for its name.
+    pub fn read(base: i32, of: impl Fn(&str) -> Option<f32>) -> CustomTheme {
+        let mut c = CustomTheme { base, ..CustomTheme::default() };
+        for (name, _) in c.values() {
+            if let Some(v) = of(name) {
+                c.set(name, v);
+            }
+        }
+        c
+    }
+
+    /// The theme as a line that somebody can give to a friend: the base's name, and what is not as it is delivered.
+    pub fn code(&self) -> String {
+        let all = themes();
+        let mut out = format!("{CODE} {}", all[self.base.clamp(0, all.len() as i32 - 1) as usize].name);
+        for ((name, v), (_, usual)) in self.values().into_iter().zip(CustomTheme::default().values()) {
+            if v != usual || name == "hue" {
+                let v = (f64::from(v) * 1000.0).round() / 1000.0;
+                out += &format!(" {name}={v}");
+            }
+        }
+        out
+    }
+
+    /// What such a line says. A value that this version does not know is left out; None when it is no theme code.
+    pub fn of_code(code: &str) -> Option<CustomTheme> {
+        let mut words = code.split_ascii_whitespace();
+        if !words.next()?.eq_ignore_ascii_case(CODE) {
+            return None;
+        }
+        let base = words.next()?;
+        let base = themes().iter().position(|t| t.name.eq_ignore_ascii_case(base))?;
+        let given: Vec<(&str, f32)> = words
+            .filter_map(|w| w.split_once('='))
+            .filter_map(|(name, v)| Some((name, v.parse::<f32>().ok().filter(|v| v.is_finite())?)))
+            .collect();
+        Some(CustomTheme::read(base as i32, |name| given.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)))
+    }
+
+    /// The saturation and brightness (`hsv`'s) that the multiples 1 stand for.
+    pub fn usual_accent(light: bool) -> (f32, f32) {
+        if light { (0.62, 0.72) } else { (0.48, 1.0) }
+    }
+
+    /// The hue, saturation and brightness of the accent.
+    pub fn accent_hsv(&self, light: bool) -> [f32; 3] {
+        let (s, v) = CustomTheme::usual_accent(light);
+        [self.hue, clampf(s * self.saturation, 0.0, 1.0), clampf(v * self.brightness, 0.0, 1.0)]
+    }
+
+    /// Bit for bit.
+    fn same(&self, o: &CustomTheme) -> bool {
+        let bits = |c: &CustomTheme| c.values().map(|(_, v)| v.to_bits());
+        self.base == o.base && bits(self) == bits(o)
+    }
+}
+
+/// What a theme code begins with.
+const CODE: &str = "vigil-theme";
+
+/// How far apart two colours are for the eye, from 1 to 21 (WCAG 2): 3 for a sign or a control, 4.5 for text.
+pub fn contrast_ratio(a: &Color, b: &Color) -> f32 {
+    let light = |c: &Color| {
+        let part = |v: f32| if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        0.2126 * part(c.r) + 0.7152 * part(c.g) + 0.0722 * part(c.b) + 0.05
+    };
+    let (a, b) = (light(a), light(b));
+    a.max(b) / a.min(b)
+}
+
+/// A colour's hue in degrees, saturation and brightness: what `hsv` makes it of.
+pub fn hsv_of(c: &Color) -> [f32; 3] {
+    let most = c.r.max(c.g).max(c.b);
+    let d = most - c.r.min(c.g).min(c.b);
+    if d < 1e-4 {
+        return [220.0, 0.0, most];
+    }
+    let h = if most == c.r {
+        ((c.g - c.b) / d) % 6.0
+    } else if most == c.g {
+        (c.b - c.r) / d + 2.0
+    } else {
+        (c.r - c.g) / d + 4.0
+    } * 60.0;
+    [if h < 0.0 { h + 360.0 } else { h }, d / most, most]
 }
 
 /// Linear blend of two themes; `light` follows the nearer one.
@@ -552,12 +686,24 @@ pub fn derive_custom_theme(c: &CustomTheme) -> Theme {
     let mut t = all[c.base.clamp(0, all.len() as i32 - 1) as usize];
     t.name = "Custom";
     t.description = "Your own variation";
-    let hue_color = if t.light { hsv(c.hue, 0.62, 0.72) } else { hsv(c.hue, 0.48, 1.0) };
+    let [hue, saturation, brightness] = c.accent_hsv(t.light);
+    let hue_color = hsv(hue, saturation, brightness);
     t.accent = hue_color;
     t.chart[0] = hue_color;
-    t.text_on_accent = if t.light { h(0xFFFFFF) } else { hsv(c.hue, 0.6, 0.08) };
+    let (dark, white) = (hsv(c.hue, 0.6, 0.08), h(0xFFFFFF));
+    let usual = if t.light { white } else { dark };
+    // Another one only where it cannot be read.
+    t.text_on_accent = if contrast_ratio(&usual, &hue_color) >= 2.0 {
+        usual
+    } else if t.light {
+        dark
+    } else {
+        white
+    };
     let k = clampf(c.tint, 0.0, 1.0) * if t.light { 0.05 } else { 0.09 };
-    let tint_to = if t.light { hsv(c.hue, 0.25, 1.0) } else { hsv(c.hue, 0.6, 0.35) };
+    let surface_hue = c.hue + c.surface_hue;
+    let tint_to = if t.light { hsv(surface_hue, 0.25, 1.0) } else { hsv(surface_hue, 0.6, 0.35) };
+    let light = clampf(c.surface_light, -1.0, 1.0);
     for s in [
         &mut t.window_top,
         &mut t.window_bottom,
@@ -568,6 +714,11 @@ pub fn derive_custom_theme(c: &CustomTheme) -> Theme {
     ] {
         let a = s.a;
         *s = s.mix(&tint_to, k);
+        if light > 0.0 {
+            *s = s.lighter(light * 0.12);
+        } else if light < 0.0 {
+            *s = s.darker(-light * if t.light { 0.12 } else { 0.7 });
+        }
         s.a = a;
     }
     let ct = clampf(c.contrast, 0.8, 1.4);
@@ -585,6 +736,8 @@ pub fn derive_custom_theme(c: &CustomTheme) -> Theme {
     t.radius_card *= rs;
     t.radius_control *= rs;
     t.glow = clampf(c.glow, 0.0, 1.0);
+    t.shadow_strength *= clampf(c.shadow, 0.0, 2.0);
+    t.backdrop_tint.a = clampf(t.backdrop_tint.a * c.dim, 0.0, 0.95);
     t
 }
 
@@ -714,4 +867,55 @@ pub fn tick_theme(now: f64, motion: f32) {
 
 pub fn theme_transitioning() -> bool {
     with(|g| g.transitioning)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_can_be_given_to_a_friend() {
+        let mine = CustomTheme {
+            base: 4,
+            hue: 151.0,
+            saturation: 1.35,
+            surface_hue: -40.0,
+            dim: 0.5,
+            ..CustomTheme::default()
+        };
+        let code = mine.code();
+        assert_eq!(code, "vigil-theme Aurora hue=151 saturation=1.35 surfaceHue=-40 dim=0.5");
+        assert_eq!(CustomTheme::of_code(&format!("  {code}\n")), Some(mine));
+        assert_eq!(
+            CustomTheme::of_code("VIGIL-THEME paper later=3 hue=x glow=inf"),
+            Some(CustomTheme { base: 7, ..CustomTheme::default() })
+        );
+        for none in ["", "vigil-theme", "vigil-theme Nothing hue=3", "hue=3", "{}"] {
+            assert_eq!(CustomTheme::of_code(none), None, "{none:?}");
+        }
+    }
+
+    #[test]
+    fn a_colour_and_its_hue_belong_together() {
+        for rgb in [0x8FA8FF, 0xE2B866, 0x4ADE9F, 0xFF8A73, 0x102030, 0xFFFFFF, 0x808080] {
+            let c = h(rgb);
+            let [hue, s, v] = hsv_of(&c);
+            let back = hsv(hue, s, v);
+            assert!([back.r - c.r, back.g - c.g, back.b - c.b].iter().all(|d| d.abs() < 1e-3), "{rgb:06x}");
+        }
+    }
+
+    #[test]
+    fn the_text_on_an_accent_can_be_read() {
+        for base in 0..9 {
+            for hue in (0..360).step_by(15) {
+                for (saturation, brightness) in [(1.0, 1.0), (0.0, 0.3), (2.0, 0.4), (2.0, 1.4), (0.0, 1.4)] {
+                    let c = CustomTheme { base, hue: hue as f32, saturation, brightness, ..CustomTheme::default() };
+                    let t = derive_custom_theme(&c);
+                    assert!(contrast_ratio(&t.text_on_accent, &t.accent) >= 2.0, "{c:?}");
+                }
+            }
+        }
+        assert!((contrast_ratio(&h(0xFFFFFF), &h(0x000000)) - 21.0).abs() < 0.01);
+    }
 }

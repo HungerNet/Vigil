@@ -793,17 +793,19 @@ unsafe extern "system" {
     fn PlaySoundW(sound: *const u16, module: Handle, flags: u32) -> i32;
 }
 
-/// Stops any sound this process plays.
-pub fn stop_sound() {
-    // SAFETY: a null sound stops playback.
-    unsafe { PlaySoundW(std::ptr::null(), 0, 0) };
-}
+/// The sound that Windows reads from while it plays.
+static PLAYING: std::sync::Mutex<Option<std::sync::Arc<[u8]>>> = std::sync::Mutex::new(None);
 
-/// Plays a WAV image asynchronously. The buffer must stay alive and unchanged while it plays (the
-/// caller keeps it in a cache, as `playSound` does).
-pub fn play_wav(wav: &'static [u8]) {
-    // SAFETY: SND_MEMORY reads the WAV image at `wav`, which is 'static.
-    unsafe { PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+/// Plays a WAV image and returns at once. It takes the place of the one before.
+pub fn play_wav(wav: std::sync::Arc<[u8]>) {
+    let mut playing = PLAYING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // SAFETY: a null sound stops playback: afterwards nothing reads the one before, which is freed below. SND_MEMORY reads the image at
+    // `wav` until the next call here, and PLAYING keeps it until then.
+    unsafe {
+        PlaySoundW(std::ptr::null(), 0, 0);
+        PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    }
+    *playing = Some(wav);
 }
 
 // ── Memory (the test programs) ───────────────────────────────────────────────────────────────

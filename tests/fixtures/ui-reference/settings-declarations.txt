@@ -1031,13 +1031,19 @@ alerts.chat	type=0	label=Chat alerts	group=Alerts	advanced=0	deferred=0	def=1	te
 	tooltip=Print a line in chat when a detection fires. Hover it to read the evidence.
 	warning=
 alerts.clickReport	type=0	label=Click to report	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Clicking a chat alert runs /wdr for that player. When off, clicking opens the player in Vigil.
+	tooltip=Clicking a chat alert reports that player with the server's command: /wdr on Hypixel, /report elsewhere, or what the server's profile says. When off, clicking opens the player in Vigil.
 	warning=
 alerts.sound	type=0	label=Alert sound	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Play a soft chime when a detection fires.
 	warning=
 alerts.toast	type=0	label=On-screen notifications	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Show a notification card when a detection fires. Pressing the menu key while it is visible opens that player.
+	warning=
+data.recordMinutes	type=2	label=Longest recording	group=Data	advanced=0	deferred=0	def=120	textDef=	range=10,720,10,0, min	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=A recording stops by itself after this time, or at the size below, so that a forgotten one does not fill the disk.
+	warning=
+data.recordSize	type=2	label=Largest recording	group=Data	advanced=0	deferred=0	def=512	textDef=	range=64,8192,64,0, MB	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How large the file of one recording may become. One minute takes about 1 to 2 MB; the copy to send is much smaller.
 	warning=
 highlight.enabled	type=0	label=Suspect Highlight	group=Suspect Highlight	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Outline players whose suspicion is above the threshold, in the same colors as their halo. Drawn by Vigil; nametags, teams and the player list are never changed.
@@ -1081,8 +1087,8 @@ ui.theme	type=3	label=Theme	group=Appearance	advanced=0	deferred=0	def=0	textDef
 ui.accent	type=3	label=Accent	group=Appearance	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Theme|Iris|Gold|Mint|Coral|Violet|Sky	warnWhen=0	warningAtDefault=0
 	tooltip=Accent color used for focus, selection and charts. "Theme" keeps each theme's own signature color.
 	warning=
-ui.scale	type=2	label=Interface scale	group=Appearance	advanced=0	deferred=1	def=1	textDef=	range=0.80000000000000004,1.3999999999999999,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Size of the Vigil interface relative to the game window.
+ui.scale	type=2	label=Interface scale	group=Appearance	advanced=0	deferred=1	def=1	textDef=	range=0.5,2,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Size of the Vigil interface relative to the game window. It grows only as far as the window has room for it.
 	warning=
 ui.motion	type=3	label=Motion	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Full|Reduced|Off	warnWhen=0	warningAtDefault=0
 	tooltip=Reduced keeps state changes but removes travel and overshoot. Off disables animation.
@@ -1094,13 +1100,19 @@ ui.focusRing	type=3	label=Keyboard focus ring	group=Accessibility	advanced=0	def
 	tooltip=Tab and Shift+Tab move through every control; Enter or Space activates it; arrows adjust sliders, choices and lists. The ring shows where you are.
 	warning=
 ui.sounds	type=3	label=Interface sounds	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Off|On	warnWhen=0	warningAtDefault=0
-	tooltip=Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a confirmation or exemption you made, a saved or imported profile, or an error. Never for clicks or navigation.
+	tooltip=Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a confirmation or exemption you made, a saved or imported profile, or an error. With click sounds, in the menu too.
 	warning=
+ui.clickSounds	type=0	label=Click sounds	group=Accessibility	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+	tooltip=Soft clicks in Vigil's menu too: buttons, switches, sliders, and when it opens and closes.
+	warning=Interface sounds are off; this applies when they are on.
+ui.soundPack	type=3	label=Sound pack	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Glass|Wood|Retro|Mechanical	warnWhen=1	warningAtDefault=1
+	tooltip=What the sounds are like. You hear the new one as soon as you choose it.
+	warning=Interface sounds are off; this applies when they are on.
 ui.soundVolume	type=2	label=Sound volume	group=Accessibility	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=1	warningAtDefault=1
 	tooltip=Loudness of interface sounds, relative to your system volume.
-	warning=Interface sounds are off; this volume applies when they are on.
-ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How strongly the game behind Vigil is blurred while the menu is open.
+	warning=Interface sounds are off; this applies when they are on.
+ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly the game behind Vigil is blurred while the menu is open. Above 1 it also spreads farther, until only colors are left.
 	warning=
 ui.toastSeconds	type=2	label=Notification duration	group=Alerts	advanced=0	deferred=0	def=6	textDef=	range=2,20,0.5,1,s	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How long on-screen detection notifications stay visible. Critical detections and notifications that combine several checks stay a little longer.
@@ -1126,11 +1138,23 @@ ui.hintsSeen	type=1	label=Hints seen	group=	advanced=0	deferred=0	def=0	textDef=
 ui.custom.base	type=3	label=Start from	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal	warnWhen=0	warningAtDefault=0
 	tooltip=The built-in theme your custom theme is based on.
 	warning=
-ui.custom.hue	type=2	label=Accent hue	group=Theme editor	advanced=0	deferred=0	def=228	textDef=	range=0,360,1,0,°	choices=	warnWhen=0	warningAtDefault=0
+ui.custom.hue	type=2	label=Accent hue	group=Theme editor	advanced=0	deferred=0	def=228	textDef=	range=0,360,0.10000000000000001,1,°	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Hue of the accent color, used for focus, selection and charts.
 	warning=
+ui.custom.saturation	type=2	label=Accent saturation	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,2.1000000000000001,0.001,3,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How colorful the accent is. 0 is gray.
+	warning=
+ui.custom.brightness	type=2	label=Accent brightness	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,1.3999999999999999,0.001,3,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How bright the accent is.
+	warning=
 ui.custom.tint	type=2	label=Surface tint	group=Theme editor	advanced=0	deferred=0	def=0.29999999999999999	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How much the surfaces lean toward the accent hue.
+	tooltip=How much the surfaces lean toward a color.
+	warning=
+ui.custom.surfaceHue	type=2	label=Surface hue	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=-180,180,5,0,°	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Which color that is, counted from the accent's hue: 0° is the same, 180° the opposite one.
+	warning=
+ui.custom.surfaceLight	type=2	label=Surface brightness	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=-1,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Darker or lighter windows and cards than those of the theme you started from.
 	warning=
 ui.custom.contrast	type=2	label=Contrast	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0.80000000000000004,1.3999999999999999,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Strength of borders and secondary text.
@@ -1140,6 +1164,12 @@ ui.custom.radius	type=2	label=Corner radius	group=Theme editor	advanced=0	deferr
 	warning=
 ui.custom.glow	type=2	label=Glow	group=Theme editor	advanced=0	deferred=0	def=0.5	textDef=	range=0,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Soft light around accented elements.
+	warning=
+ui.custom.shadow	type=2	label=Shadows	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,2,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly windows and cards stand out from what is behind them.
+	warning=
+ui.custom.dim	type=2	label=Backdrop dim	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,1.5,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How much the game behind Vigil is darkened, or brightened in a light theme.
 	warning=
 utilities.autoWho	type=0	label=Auto Who	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Sends /who as soon as a game starts so you see everyone in the lobby.

@@ -8,6 +8,7 @@
 
 pub mod anim;
 pub mod cpp;
+mod dither;
 pub mod draw;
 pub mod flat;
 pub mod font;

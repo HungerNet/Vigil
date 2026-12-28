@@ -60,7 +60,7 @@ checks stay one code. Items and blocks are mapped onto the numbers of 1.8.9; wha
 
 * The game asks its notes in the corner (`ToastManager`) last in every frame. A class made from it takes its place, and from there Vigil is called: the substitute for the `SwapBuffers` hook.
 * A triangle is a quad whose last two corners are the same. The game leaves out what shows its back and cuts only in whole units, so `flat.rs` turns and cuts by itself.
-* The blur behind the menu is the game's own.
+* The blur behind the menu is the game's own: on or off, once per frame. *Backdrop blur* above 1 makes it no stronger there.
 
 ## Linux and macOS
 

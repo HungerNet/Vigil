@@ -8,6 +8,7 @@ use crate::cpp::{clampf, clampi, maxf, minf};
 use std::sync::Arc;
 use std::sync::Mutex;
 
+use crate::dither::Dither;
 use crate::draw::{Backend, Clip, Command, DrawList, Format, Frame, Shape, Texture, TextureId, TextureOp, Vertex};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -203,6 +204,7 @@ pub struct Renderer {
     textures: Vec<TextureOp>,
     texture_ids: u32,
     arcs: Arcs,
+    dither: Dither,
     backend: Box<dyn Backend>,
 }
 
@@ -247,6 +249,7 @@ impl Renderer {
             textures: Vec::new(),
             texture_ids: 0,
             arcs: Arcs::default(),
+            dither: Dither::default(),
             backend,
         }
     }
@@ -339,6 +342,7 @@ impl Renderer {
     pub fn release_resources(&mut self) {
         self.backend.release(&self.textures);
         self.textures.clear();
+        self.dither = Dither::default();
     }
 
     // ── Textures ─────────────────────────────────────────────────────────────────────────────
@@ -519,6 +523,78 @@ impl Renderer {
         self.contour(&r, radius, -f, &mut inner);
         self.contour(&r, radius, f, &mut outer);
         self.fill_contour_aa(&inner, &outer, &r, top, bottom, false);
+    }
+
+    /// `round_rect_gradient` for a large area of opaque colours that are close to each other: without bands (`dither.rs`).
+    pub fn round_rect_smooth(&mut self, r: Rect, radius: f32, top: Color, bottom: Color) {
+        self.round_rect_gradient(r, radius, top, bottom);
+        // While something fades, or the theme changes, nobody sees a band, and each frame would need another picture.
+        if self.alpha < 1.0 || top.a < 1.0 || bottom.a < 1.0 || crate::theme::theme_transitioning() {
+            return;
+        }
+        let px = |v: f32, o: f32| (v + o) * self.scale;
+        // Whole pixels inside the edge, which stays as it is.
+        let (x0, x1) = (px(r.x, self.ox).ceil() as i32 + 1, px(r.r(), self.ox).floor() as i32 - 1);
+        let (y0, y1) = (px(r.y, self.oy).ceil() as i32 + 1, px(r.b(), self.oy).floor() as i32 - 1);
+        let corner = (radius * self.scale).ceil() as i32;
+        let (w, h) = (x1 - x0, y1 - y0);
+        if w <= corner * 2 || h <= corner * 2 || h > 8192 {
+            return;
+        }
+        let bits = |c: &Color| [c.r, c.g, c.b].map(f32::to_bits);
+        let ([a, b, c], [d, e, f]) = (bits(&top), bits(&bottom));
+        let of = [h as u32, a, b, c, d, e, f];
+        let id = match self.dither.sheet {
+            Some((same, id)) if same == of => id,
+            old => {
+                if let Some((_, id)) = old {
+                    self.delete_texture(id);
+                }
+                let pixels = crate::dither::sheet(h as usize, &top, &bottom);
+                let id = self.create_texture(crate::dither::TILE as i32, h, Format::Rgba, pixels);
+                self.dither.sheet = Some((of, id));
+                id
+            }
+        };
+        for (from, to, inset) in [(0, corner, corner), (corner, h - corner, 0), (h - corner, h, corner)] {
+            let area = [x0 + inset, y0 + from, x1 - inset, y0 + to];
+            self.tiles(id, area, [crate::dither::TILE as i32, h], [0, from]);
+        }
+    }
+
+    /// Fills whole pixels (left, top, right, bottom) with a picture, as large as it is, side by side. `at`: where in it the first one begins.
+    fn tiles(&mut self, id: TextureId, [x0, y0, x1, y1]: [i32; 4], [w, h]: [i32; 2], [u0, v0]: [i32; 2]) {
+        let dp = |v: i32, o: f32| v as f32 / self.scale - o;
+        let (ox, oy) = (self.ox, self.oy);
+        let white = Color::new(1.0, 1.0, 1.0, 1.0);
+        let mut quads = Vec::new();
+        let (mut y, mut v) = (y0, v0);
+        while y < y1 {
+            let high = (h - v).min(y1 - y);
+            let (mut x, mut u) = (x0, u0);
+            while x < x1 {
+                let wide = (w - u).min(x1 - x);
+                let rc = Rect::new(dp(x, ox), dp(y, oy), wide as f32 / self.scale, high as f32 / self.scale);
+                let part = |a: i32, of: i32| a as f32 / of as f32;
+                quads.push((rc, part(u, w), part(v, h), part(u + wide, w), part(v + high, h)));
+                (x, u) = (x + wide, 0);
+            }
+            (y, v) = (y + high, 0);
+        }
+        for (rc, u0, v0, u1, v1) in quads {
+            self.image(Texture::Own(id), rc, u0, v0, u1, v1, white);
+        }
+    }
+
+    /// A grain over the whole screen that nobody sees, and that hides the bands of what is blurred or darkened below it.
+    pub fn grain(&mut self) {
+        let side = crate::dither::GRAIN as i32;
+        let id = match self.dither.grain {
+            Some(id) => id,
+            None => self.create_texture(side, side, Format::Rgba, crate::dither::grain()),
+        };
+        self.dither.grain = Some(id);
+        self.tiles(id, [0, 0, self.pixel_width(), self.pixel_height()], [side, side], [0, 0]);
     }
 
     pub fn round_rect_hgradient(&mut self, r: Rect, radius: f32, left: Color, right: Color) {
@@ -952,7 +1028,9 @@ impl Renderer {
             return;
         }
         if blur_strength > 0.01 {
-            self.list.commands.push(Command::Blur { strength: clampf(blur_strength, 0.0, 1.0) * amount });
+            self.list
+                .commands
+                .push(Command::Blur { strength: clampf(blur_strength, 0.0, crate::draw::MOST_BLUR) * amount });
         }
         let full = Rect::new(0.0, 0.0, self.width(), self.height());
         self.rect(full, tint.alpha(amount));

@@ -42,6 +42,60 @@ pub struct Profile {
     pub kind: Kind,
     pub addresses: Vec<String>,
     pub combat: Combat,
+    /// The command that reports a player there, with [`PLAYER`] and perhaps [`REASON`] in it; empty: the usual one.
+    pub report: String,
+}
+
+pub const PLAYER: &str = "<player>";
+pub const REASON: &str = "<reason>";
+/// The server asks for the reason itself, or knows it.
+pub const REPORT: &str = "/report <player>";
+pub const REPORT_WITH_REASON: &str = "/report <player> <reason>";
+const REPORT_HYPIXEL: &str = "/wdr <player>";
+/// So long a line may be that Minecraft 1.8.9 sends to a server.
+const LONGEST_LINE: usize = 100;
+
+/// A report command as somebody types it: with its slash, and with the player in it. Empty when it is none.
+pub fn report_command(typed: &str) -> String {
+    let mut text: String = typed.chars().filter(|c| !c.is_control() && *c != '\u{a7}').collect();
+    for (as_typed, meant) in [("{player}", PLAYER), ("<name>", PLAYER), ("{name}", PLAYER), ("{reason}", REASON)] {
+        text = text.replace(as_typed, meant);
+    }
+    let words: Vec<&str> = text.trim().trim_start_matches('/').split_whitespace().collect();
+    if words.first().is_none_or(|w| w.starts_with('<')) {
+        return String::new();
+    }
+    let mut out = format!("/{}", words.join(" "));
+    if !out.contains(PLAYER) {
+        let at = out.find(REASON).unwrap_or(out.len());
+        let (before, after) = out.split_at(at);
+        out = format!("{} {PLAYER} {after}", before.trim_end()).trim_end().to_string();
+    }
+    if out.chars().count() > LONGEST_LINE { String::new() } else { out }
+}
+
+/// What is sent to the server.
+pub fn report_line(command: &str, player: &[u8], reason: &[u8]) -> Text {
+    let (player, reason) = (String::from_utf8_lossy(player), String::from_utf8_lossy(reason));
+    // (The reason first: a player's name can hold no other place to fill.)
+    let clean: String = reason.chars().filter(|c| !c.is_control() && *c != '\u{a7}').collect();
+    let line = command.replace(REASON, &clean).replace(PLAYER, &player);
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    line.chars().take(LONGEST_LINE).collect::<String>().into_bytes()
+}
+
+/// A check's name as a reason: without what tells its variants apart.
+pub fn reason_of(check: &str) -> &str {
+    check.split(" (").next().unwrap_or(check)
+}
+
+/// The report command of a server's profile, or of a server without one.
+pub fn report_of(profile: Option<&Profile>) -> &str {
+    match profile {
+        Some(p) if p.kind == Kind::Hypixel => REPORT_HYPIXEL,
+        Some(p) if !p.report.is_empty() => &p.report,
+        _ => REPORT,
+    }
 }
 
 /// So many profiles and addresses a file may hold.
@@ -77,7 +131,7 @@ pub fn addresses(typed: &[u8]) -> Vec<String> {
 }
 
 /// Whether a host is the address, or a part of it: `eu.example.net` of `example.net`. (A number has no parts.)
-fn is_of(host: &str, address: &str) -> bool {
+pub fn is_of(host: &str, address: &str) -> bool {
     let is_number = |s: &str| s.contains(':') || s.chars().all(|c| c.is_ascii_digit() || c == '.');
     host == address
         || !is_number(address)
@@ -89,7 +143,7 @@ fn built_in() -> Vec<Profile> {
         name: name.into(),
         kind,
         addresses: vec![address.into()],
-        combat: Combat::Automatic,
+        ..Profile::default()
     };
     vec![of("Hypixel", Kind::Hypixel, "hypixel.net"), of("PvP Club", Kind::Pvp, "mcpvp.club")]
 }
@@ -138,7 +192,8 @@ fn from_value(v: &Value) -> Vec<Profile> {
         };
         let typed: Vec<u8> = one.get("addresses").items().iter().map(Value::as_bytes).collect::<Vec<_>>().join(&b' ');
         if !name.is_empty() && !all.iter().any(|p| p.name == name) {
-            all.push(Profile { name, kind, addresses: addresses(&typed), combat });
+            let report = report_command(&String::from_utf8_lossy(one.get("report").as_bytes()));
+            all.push(Profile { name, kind, addresses: addresses(&typed), combat, report });
         }
     }
     all
@@ -159,6 +214,9 @@ fn to_value(own: &[Profile]) -> Value {
         let mut addresses = Value::array();
         p.addresses.iter().for_each(|a| addresses.push(Value::str(a)));
         one.set("addresses", addresses);
+        if !p.report.is_empty() {
+            one.set("report", Value::str(&p.report));
+        }
         list.push(one);
     }
     let mut v = Value::object();
@@ -191,6 +249,42 @@ mod tests {
     }
 
     #[test]
+    fn a_report_as_the_server_wants_it() {
+        for (typed, meant) in [
+            ("/report <player>", REPORT),
+            (" report ", REPORT),
+            ("/report <reason>", REPORT_WITH_REASON),
+            ("/report {player} {reason}", REPORT_WITH_REASON),
+            ("/ac  report <name> cheating", "/ac report <player> cheating"),
+            ("", ""),
+            ("/", ""),
+            ("<player>", ""),
+        ] {
+            assert_eq!(report_command(typed), meant, "{typed:?}");
+            assert_eq!(report_command(meant), meant, "said twice");
+        }
+        assert_eq!(report_command(&"x".repeat(200)), "");
+        let line = |c: &str, reason: &str| String::from_utf8(report_line(c, b"Quill", reason.as_bytes())).unwrap();
+        assert_eq!(line(REPORT, "Reach"), "/report Quill");
+        assert_eq!(line(REPORT_WITH_REASON, reason_of("Scaffold (Flat)")), "/report Quill Scaffold");
+        assert_eq!(line(REPORT_WITH_REASON, ""), "/report Quill");
+        assert_eq!(
+            line(REPORT_WITH_REASON, "a\n/op <player>\u{a7}"),
+            "/report Quill a/op Quill",
+            "one line, whatever it holds"
+        );
+        assert_eq!(line(REPORT_WITH_REASON, &"long ".repeat(50)).len(), 100);
+        let own = from_text(
+            br#"{"profiles":[{"name":"A","addresses":["a.net","hypixel.net"],"report":"/ticket <player>"}]}"#,
+        );
+        assert_eq!(from_text(&to_text(&own)), own);
+        let all = Profiles::new(&own, b"b.net", b"");
+        let of = |s: &str| report_of(all.of(s.as_bytes()));
+        assert_eq!([of("a.net"), of("b.net"), of("c.net")], ["/ticket <player>", REPORT, REPORT]);
+        assert_eq!(of("mc.hypixel.net"), "/wdr <player>", "Hypixel is always Hypixel");
+    }
+
+    #[test]
     fn which_profile_a_server_has() {
         let own = [
             Profile {
@@ -198,12 +292,14 @@ mod tests {
                 kind: Kind::Smp,
                 addresses: addresses(b"10.0.0.7 pvp.example.net"),
                 combat: Combat::Modern,
+                ..Profile::default()
             },
             Profile {
                 name: "Not Hypixel".into(),
                 kind: Kind::Pvp,
                 addresses: addresses(b"hypixel.net"),
                 combat: Combat::Modern,
+                ..Profile::default()
             },
         ];
         let all = Profiles::new(&own, b"smp.example.org", b"example.net, mcpvp.club.example");
@@ -227,8 +323,9 @@ mod tests {
                 kind: Kind::Smp,
                 addresses: addresses(b"a.net b.net"),
                 combat: Combat::OneEight,
+                ..Profile::default()
             },
-            Profile { name: "Arena".into(), kind: Kind::Pvp, addresses: Vec::new(), combat: Combat::Automatic },
+            Profile { name: "Arena".into(), kind: Kind::Pvp, ..Profile::default() },
         ];
         assert_eq!(from_text(&to_text(&own)), own);
         assert!(to_text(&[]).is_empty() && from_text(b"").is_empty() && from_text(b"{\"profiles\":").is_empty());

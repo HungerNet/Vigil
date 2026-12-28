@@ -462,7 +462,7 @@ mod tests {
         fn marks_path(&self) -> PathBuf {
             PathBuf::new()
         }
-        fn report_player(&mut self, _: &[u8]) {}
+        fn report_player(&mut self, _: &[u8], _: &[u8]) {}
         fn open_folder(&mut self, _: &[u8]) {}
         fn data_directory(&self) -> PathBuf {
             PathBuf::new()

@@ -117,7 +117,11 @@ fn alert(click_to_report: bool) -> Vec<u8> {
         confirmed: false,
         watched: true,
     };
-    build_alert_json(&alert, click_to_report, &ChatMarks { glyph: "!", confirmed: false, watched: true })
+    build_alert_json(
+        &alert,
+        click_to_report.then_some(&b"/wdr Quill"[..]),
+        &ChatMarks { glyph: "!", confirmed: false, watched: true },
+    )
 }
 
 #[test]

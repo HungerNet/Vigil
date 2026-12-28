@@ -4,7 +4,7 @@
 //! blended in floating point and stored in 8 bits. Only additions, multiplications and divisions are used, which give the
 //! same result on every computer.
 
-use crate::draw::{Backend, Clip, Command, Format, Frame, Texture, TextureId, TextureOp, Vertex};
+use crate::draw::{Backend, Clip, Command, Format, Frame, Texture, TextureId, TextureOp, Vertex, wider};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -275,7 +275,11 @@ fn blur(pixels: &mut [u8], w: usize, h: usize, strength: f32) {
     };
     let (s1, s2) = (((w / 4).max(1), (h / 4).max(1)), ((w / 10).max(1), (h / 10).max(1)));
     let one = smaller(pixels, (w, h), s1, 2.0);
-    let two = smaller(&one, s1, s2, 1.0);
+    let mut two = smaller(&one, s1, s2, 1.0);
+    for reach in wider(strength) {
+        two = smaller(&two, s2, s2, reach);
+    }
+    let strength = strength.min(1.0);
     // The copy that `gl1` puts back has no opacity of its own.
     for p in pixels.chunks_exact_mut(4) {
         p[3] = 255;
@@ -361,6 +365,22 @@ mod tests {
             r.delete_texture(id);
         });
         assert_eq!([px[0], px[1], px[16], px[17]], [51, 0, 0, 255]);
+    }
+
+    /// How far a bright edge reaches into the dark: farther with each step of the setting, without a jump at 1.
+    #[test]
+    fn a_stronger_blur_reaches_farther() {
+        let (w, h) = (640, 40);
+        let of = |strength: f32| {
+            let mut px: Vec<u8> =
+                (0..w * h).flat_map(|i| if i % w < w / 2 { [255; 4] } else { [0, 0, 0, 255] }).collect();
+            blur(&mut px, w, h, strength);
+            let row = 20 * w;
+            (0..w / 2).filter(|x| px[(row + w / 2 + x) * 4] > 12).count()
+        };
+        let reach = [1.0f32, 1.05, 1.5, 2.0, 3.0].map(of);
+        assert!(reach.is_sorted() && reach[4] > reach[0] * 3, "{reach:?}");
+        assert!(reach[1] - reach[0] <= 6, "{reach:?}");
     }
 
     #[test]

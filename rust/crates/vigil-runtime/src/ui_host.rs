@@ -51,7 +51,8 @@ pub trait Host {
     fn settings(&mut self) -> &mut Settings;
     fn services(&self) -> &ServicesDriver;
     fn marks_path(&self) -> PathBuf;
-    fn report_player(&mut self, name: &[u8]);
+    /// With the server's own command; `reason` is for one that wants it.
+    fn report_player(&mut self, name: &[u8], reason: &[u8]);
     fn open_folder(&mut self, path: &[u8]);
     fn data_directory(&self) -> PathBuf;
     fn connected_to_hypixel(&self) -> bool;
@@ -339,7 +340,9 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             None => 0,
         },
         10 => {
-            h.report_player(arg);
+            let mut parts = arg.splitn(2, |b| *b == b'\n');
+            let (name, reason) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+            h.report_player(name, reason);
             1
         }
         11 => {

@@ -64,8 +64,8 @@ pub fn clicked_player(chat_input: &[u8]) -> Option<&[u8]> {
     (!name.is_empty() && !name.contains(&b' ')).then_some(name)
 }
 
-/// `buildAlertJson`.
-pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &ChatMarks) -> Vec<u8> {
+/// `buildAlertJson`. `report`: the line that a click sends; without one it opens the player in Vigil.
+pub fn build_alert_json(alert: &RuntimeAlert, report: Option<&[u8]>, marks: &ChatMarks) -> Vec<u8> {
     let check_name = &alert.check_name;
     let pct = pct(alert.confidence);
     let sev = severity_color(alert.confidence);
@@ -81,8 +81,8 @@ pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &Cha
         let lead: &[u8] = if i == 0 { b"\n" } else { b"" };
         add(&mut hx, &cat(&[lead, "\u{2022} ".as_bytes(), r, b"\n"]), if i == 0 { "white" } else { "gray" }, false);
     }
-    let tail = if click_to_report {
-        cat(&[b"\nClick to report with /wdr ", &alert.name])
+    let tail = if let Some(line) = report {
+        cat(&[b"\nClick to report with ", line])
     } else {
         b"\nClick to see the full evidence in Vigil".to_vec()
     };
@@ -115,9 +115,9 @@ pub fn build_alert_json(alert: &RuntimeAlert, click_to_report: bool, marks: &Cha
     he.set("value", hover);
     root.set("hoverEvent", he);
     let mut ce = Value::object();
-    if click_to_report {
+    if let Some(line) = report {
         ce.set("action", Value::str("run_command"));
-        ce.set("value", Value::str(cat(&[b"/wdr ", &alert.name])));
+        ce.set("value", Value::str(line));
     } else {
         ce.set("action", Value::str("suggest_command"));
         ce.set("value", Value::str(cat(&[b"/vigil ", &alert.name, CLICKED])));
@@ -165,7 +165,7 @@ mod tests {
             confirmed: false,
             watched: false,
         };
-        let text = build_alert_json(&alert, report, &alert_marks(&alert));
+        let text = build_alert_json(&alert, report.then_some(&b"/wdr Some_Player"[..]), &alert_marks(&alert));
         let root = json::parse(&text).expect("an alert is JSON");
         let click = root.find("clickEvent").expect("a click");
         let part = |k| click.find(k).expect("text").as_bytes().to_vec();

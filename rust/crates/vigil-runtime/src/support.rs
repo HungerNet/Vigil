@@ -98,7 +98,10 @@ impl TraceWriter {
         let Some(out) = self.out.as_mut() else { return };
         let mut line = frame_line_more(f, bodies, more);
         line.push(b'\n');
-        let _ = out.write_all(&line);
+        if out.write_all(&line).is_err() {
+            self.stop("the file could not be written: is the disk full?");
+            return;
+        }
         file_appended(self.path.as_bytes(), &line);
         self.bytes += line.len() as u64;
         self.frames += 1;

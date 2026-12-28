@@ -7,11 +7,14 @@ pub const SETTING: &str = "data.recordMatches";
 
 /// A match is over when it has not been going on for so long (ms): changing the world within one takes a moment.
 const OVER_AFTER: f64 = 10_000.0;
-/// One recording ends here at the latest: 45 minutes of client ticks, and bytes.
-pub const MOST_FRAMES: i32 = 20 * 60 * 45;
-pub const MOST_BYTES: u64 = 128 << 20;
-/// All of them together may take so much (bytes).
-const ROOM: u64 = 512 << 20;
+/// How long and how large one recording may become, whoever began it (minutes, MB), and how much all recorded matches together (MB).
+/// Without any limit a forgotten one would fill the disk.
+pub const MINUTES: &str = "data.recordMinutes";
+pub const SIZE: &str = "data.recordSize";
+pub const ROOM: &str = "data.recordRoom";
+pub const USUAL_MINUTES: f64 = 120.0;
+pub const USUAL_SIZE: f64 = 512.0;
+pub const USUAL_ROOM: f64 = 1024.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
@@ -64,14 +67,14 @@ fn is_one(file: &Path) -> bool {
     })
 }
 
-/// Which of these are to go, so that the rest and another one have room: the oldest first, by the time in their names.
-fn too_many(mut files: Vec<(PathBuf, u64)>) -> Vec<PathBuf> {
+/// Which of these are to go, so that the rest and another one have `room` bytes: the oldest first, by the time in their names.
+fn too_many(mut files: Vec<(PathBuf, u64)>, room: u64) -> Vec<PathBuf> {
     files.retain(|(file, _)| is_one(file));
     files.sort();
     let mut all: u64 = files.iter().map(|(_, bytes)| bytes).sum();
     let mut go = Vec::new();
     for (file, bytes) in files {
-        if all + MOST_BYTES <= ROOM {
+        if all + room / 4 <= room {
             break;
         }
         all -= bytes;
@@ -80,14 +83,14 @@ fn too_many(mut files: Vec<(PathBuf, u64)>) -> Vec<PathBuf> {
     go
 }
 
-/// Deletes the oldest recordings of matches in `folder` when they take too much.
-pub fn make_room(folder: &Path) {
+/// Deletes the oldest recordings of matches in `folder` when they take more than `room` bytes, or nearly.
+pub fn make_room(folder: &Path, room: u64) {
     let Ok(all) = std::fs::read_dir(folder) else { return };
     let files = all.flatten().filter_map(|f| {
         let about = f.metadata().ok().filter(std::fs::Metadata::is_file)?;
         Some((f.path(), about.len()))
     });
-    for file in too_many(files.collect()) {
+    for file in too_many(files.collect(), room) {
         let _ = std::fs::remove_file(file);
     }
 }
@@ -140,6 +143,7 @@ mod tests {
             all.push(mb("t/match-20261222-0855xx.vtrace", 400));
             all
         };
+        let too_many = |files| too_many(files, 512 << 20);
         assert_eq!(too_many(some(1..=6, 64)), Vec::<PathBuf>::new());
         assert_eq!(too_many(some(1..=8, 64)), [own(1), own(2)].map(PathBuf::from));
         assert_eq!(too_many(some(1..=1, 600)), [PathBuf::from(own(1))]);

@@ -12,7 +12,7 @@ use vigil_jni::sys::vm_detach_current_thread;
 use vigil_runtime::java::{clipboard, copy, get, play, silence};
 use vigil_runtime::sys::http::Response;
 use vigil_runtime::sys::java::in_the_java_of;
-use vigil_ui::sound::{Sound, synthesize_sound};
+use vigil_ui::sound::{Pack, Sound, synthesize_sound};
 
 const MAX_BODY: usize = 1024 * 1024;
 
@@ -199,7 +199,7 @@ fn java_takes_the_sounds() {
     with_a_java(|env| {
         let why = play(env, &[b'x'; 4096]).unwrap_err(); // (With less, Java 8 only says that the file ends.)
         assert!(why.contains("UnsupportedAudioFile"), "{why}");
-        let wav = synthesize_sound(Sound::Saved, 0.0);
+        let wav = synthesize_sound(Sound::Saved, Pack::Soft, 0.0);
         match play(env, &wav) {
             Ok(clip) => silence(env, clip),
             Err(why) => assert!(why.contains("java.lang.") || why.contains("LineUnavailable"), "{why}"),

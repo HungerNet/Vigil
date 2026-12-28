@@ -20,6 +20,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{contains, epoch_ago_label, page_header, page_purpose, presence_label, sorted_players};
 use crate::host;
+use crate::pages::players::popovers::{Why, why_row};
 use crate::records::{ActionResult, Snapshot};
 use crate::state::{Ctx, MarkEdit, Overlay, Page, ProfileTab, lh, play, s, tw, txt, txta};
 use crate::suspicion::{
@@ -643,27 +644,31 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
     // Your decision.
     {
         let (x, iw) = (area.x + 22.0, w - 44.0);
-        // What the reasons can be: a chip of each, in as many rows as they need.
-        let mut options = Vec::new();
+        // The reasons that were given, each a chip that takes itself away, and one that shows all there are.
+        let choosing = cur.confirmed && ctx.state.reasons_key == m.key;
+        let more = if choosing { "Done" } else { "Add a reason" };
+        let mut chips: Vec<(String, f32, f32, i32)> = Vec::new();
+        let mut rows = 1;
         if cur.confirmed {
-            options.extend(e.checks().iter().map(|c| c.base.name.to_string()));
-            options.push("Other".to_string());
-        }
-        let (mut rx, mut rows) = (0.0, 1);
-        let chips: Vec<(String, f32, f32, i32)> = options
-            .into_iter()
-            .map(|name| {
-                let cw = chip_width(ctx.ui, &name) + 4.0;
-                if rx + cw > iw {
+            let mut rx = 0.0;
+            for name in cur.reasons.iter().map(|r| s(r).into_owned()).chain([more.to_string()]) {
+                let cw = chip_width(ctx.ui, &name) + 22.0;
+                if rx + cw > iw && rx > 0.0 {
                     rx = 0.0;
                     rows += 1;
                 }
-                let at = rx;
+                chips.push((name, rx, cw, rows - 1));
                 rx += cw + 6.0;
-                (name, at, cw, rows - 1)
-            })
-            .collect();
-        let hh = if cur.confirmed { 226.0 + 30.0 * (rows - 2).max(0) as f32 } else { 150.0 };
+            }
+        }
+        let mut options: Vec<String> = Vec::new();
+        if choosing {
+            options.extend(e.checks().iter().map(|c| c.base.name.to_string()));
+            options.push("Other".to_string());
+        }
+        let columns = ((iw / 150.0) as usize).max(1);
+        let list_h = if choosing { 8.0 + options.len().div_ceil(columns) as f32 * 30.0 } else { 0.0 };
+        let hh = if cur.confirmed { 196.0 + 30.0 * (rows - 1) as f32 + list_h } else { 150.0 };
         let c = Rect::new(area.x, y, w, hh);
         card(ctx.ui, c, false, -1.0);
         let mut cy = c.y + 18.0;
@@ -690,47 +695,59 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             cy += 30.0;
             txt(ui, ty::OVERLINE, x, cy, "REASONS", t.text_faint);
             cy += 18.0;
-            for (opt, at, cw, row) in &chips {
+            let last = chips.len().saturating_sub(1);
+            for (i, (word, at, cw, row)) in chips.iter().enumerate() {
                 let ui = &mut *ctx.ui;
                 let cr = Rect::new(x + at, cy + 30.0 * *row as f32, *cw, 24.0);
-                let on = cur.reasons.iter().any(|r| r == opt.as_bytes());
-                let mut kb = m.key.clone();
-                kb.extend_from_slice(opt.as_bytes());
-                let (clicked, ch, _) = ui.pressable(hash_id_seed("rec-reason", hash_bytes(&kb)), &cr);
-                if clicked {
-                    let mut next = cur.reasons.clone();
-                    if on {
-                        next.retain(|r| r != opt.as_bytes());
-                    } else {
-                        next.push(opt.as_bytes().to_vec());
-                    }
-                    ctx.edits.push(MarkEdit::Reasons { key: m.key.clone(), reasons: next });
-                }
-                let ui = &mut *ctx.ui;
-                ui.r.round_rect(
-                    cr,
-                    12.0,
-                    if on {
-                        t.verdict.with_alpha(0.22)
-                    } else if ch {
-                        t.surface_hover
-                    } else {
-                        t.inset
-                    },
-                );
-                ui.r.round_rect_stroke(cr, 12.0, 1.0, if on { t.verdict.with_alpha(0.7) } else { t.border });
+                let given = i < last;
+                let part = if given { word.as_str() } else { "add" };
+                let id = hash_id_seed(part, hash_bytes_seed(&m.key, 911));
+                let (clicked, ch, _) = ui.pressable(id, &cr);
+                let (fill, edge) = if given {
+                    (t.verdict.with_alpha(if ch { 0.32 } else { 0.22 }), t.verdict.with_alpha(0.7))
+                } else {
+                    (if ch { t.surface_hover } else { t.inset }, t.border_strong)
+                };
+                ui.r.round_rect(cr, 12.0, fill);
+                ui.r.round_rect_stroke(cr, 12.0, 1.0, edge);
                 let l = lh(ui, ty::CAPTION);
-                txta(
-                    ui,
-                    ty::CAPTION,
-                    cr.cx(),
-                    cr.cy() - l * 0.5,
-                    opt,
-                    if on { t.text } else { t.text_muted },
-                    Align::Center,
-                    0.0,
-                );
+                let tone = if given || ch { t.text } else { t.text_muted };
+                let (icon, icon_x, word_x) = match (given, choosing) {
+                    (true, _) => (Icon::Close, cr.r() - 21.0, cr.x + 11.0),
+                    (false, true) => (Icon::Check, cr.x + 8.0, cr.x + 24.0),
+                    (false, false) => (Icon::Plus, cr.x + 8.0, cr.x + 24.0),
+                };
+                txt(ui, ty::CAPTION, word_x, cr.cy() - l * 0.5, word, tone);
+                draw_icon(&mut ui.r, icon, icon_x, cr.cy() - 6.0, 12.0, tone, 1.8);
+                if given {
+                    ui.tooltip(mix_id(id, 1), &cr, "Take this reason away".to_string());
+                }
+                if clicked && given {
+                    let reasons = cur.reasons.iter().filter(|r| s(r) != *word).cloned().collect();
+                    ctx.edits.push(MarkEdit::Reasons { key: m.key.clone(), reasons });
+                } else if clicked {
+                    ctx.state.reasons_key = if choosing { Text::new() } else { m.key.clone() };
+                }
             }
+            let (top, cell) = (cy + 30.0 * rows as f32 + 4.0, iw / columns as f32);
+            for (i, word) in options.iter().enumerate() {
+                let at =
+                    Rect::new(x - 10.0 + (i % columns) as f32 * cell, top + (i / columns) as f32 * 30.0, cell, 30.0);
+                let label = if word == "Other" { "Something else" } else { word };
+                let w = Why { word: word.clone(), label: label.to_string(), value: None };
+                let on = cur.reasons.iter().any(|r| r == word.as_bytes());
+                let id = hash_id_seed(word, hash_bytes_seed(&m.key, 912));
+                if why_row(ctx.ui, id, at, &w, on, false, t.verdict) {
+                    let mut reasons = cur.reasons.clone();
+                    if on {
+                        reasons.retain(|r| r != word.as_bytes());
+                    } else {
+                        reasons.push(word.as_bytes().to_vec());
+                    }
+                    ctx.edits.push(MarkEdit::Reasons { key: m.key.clone(), reasons });
+                }
+            }
+            cy += list_h;
             cy += 30.0 * (rows - 1) as f32 + 36.0;
         } else if cur.exempt {
             section_header(ctx.ui, x, cy, "EXEMPTION", "your decision");
