@@ -460,7 +460,8 @@ mod tests {
     #[test]
     fn it_finds_the_socket() {
         use std::os::unix::net::UnixListener;
-        let dir = std::env::temp_dir().join(format!("vigil-discord-{}", std::process::id()));
+        // (Not temp_dir(): on macOS it is so long that the socket's path would be over the limit of 104 bytes.)
+        let dir = std::path::Path::new("/tmp").join(format!("vigil-discord-{}", std::process::id()));
         let package = dir.join("app/com.discordapp.Discord");
         std::fs::create_dir_all(&package).unwrap();
         assert!(find_in([dir.clone()].into_iter()).is_err());
