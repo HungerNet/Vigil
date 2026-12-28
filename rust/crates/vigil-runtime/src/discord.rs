@@ -15,7 +15,7 @@ use vigil_formats::json::{self, Value};
 
 /// Vigil's application in Discord's developer portal (docs/RELEASE_PROCESS.md, §8): its name and its icon are what Discord shows. The number is
 /// public. Without one nothing is shown, and `validate_repo.py discord` keeps such a build from being released.
-const APPLICATION_ID: &str = "";
+const APPLICATION_ID: &str = "1587236330184638626";
 /// With a data folder of its own Vigil is being tested, and tests do not talk to a Discord; but for the one of this, whose value is the
 /// application's number.
 const ANYWAY: &str = "VIGIL_DISCORD_APPLICATION";
