@@ -18,6 +18,18 @@ internet address; what it does with it is written in its own policy
 ([Mojang, which is Microsoft](https://privacy.microsoft.com/privacystatement),
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
 
+**Discord** is the one program on your computer that Vigil tells something, and only if you switch on **Show Vigil on Discord** (the introduction, or
+Settings → Data). Vigil itself sends nothing over the internet for it: it tells the Discord app beside it, which shows it on your profile to whoever can see your
+activity there, under [Discord's own policy](https://discord.com/privacy).
+
+| Switch | What Discord is told |
+|---|---|
+| Show Vigil on Discord. Off until you turn it on | That you play with Vigil, the version of Minecraft, and since when |
+| Server and game. On, but without the first it does nothing | "Hypixel" and which of its games, or the name of another server that Vigil knows by itself; whether you are in a lobby, a match, a world of your own or the menus. Any other server is only "a server": never its address, nor the name you gave it |
+| Numbers of the match. Off until you turn it on | How many players Vigil watches in your match, and how many of them it has flagged |
+
+It never has a player's name, yours included. Switched off, or with the game closed, it is gone from your profile.
+
 Vigil finds Minecraft by the title of its window. Where a mod has changed the title, `Vigil.exe` asks Windows how that Java program was started, to
 learn the version of the game. That line also holds the sign-in that the game's launcher passes on: Vigil keeps nothing but the version,
 erases the rest at once, and never writes it down or sends it. Vigil Inject on Linux and macOS finds the game by how its Java program was started, with the same care.

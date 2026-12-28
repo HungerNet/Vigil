@@ -54,6 +54,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |
 | A binary not built from the released commit | build ID must start with the commit SHA |
 | Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash and version |
+| A switch for Discord that does nothing | `validate_repo.py discord` in the gate: `APPLICATION_ID` is set (§8) |
 | Overwriting a published version with different bytes | gate refuses an existing tag |
 | A release missing its files | `fail_on_unmatched_files` + post-publish asset check |
 | A changed release page or a stolen login putting another program on players' computers | installed copies take only what `Vigil.update` names, and it is signed with a key that only the environment `release` holds (§7) |
@@ -134,3 +135,14 @@ With a required reviewer each release waits for that click before it is signed a
   people to download the next version by hand.
 * **The key was stolen:** the same, at once, and delete the old secret. Until people have the new version, whoever has the key and can also publish on
   the release page could offer them a program.
+
+## 8. The application on Discord
+
+"Show Vigil on Discord" needs an application of Vigil's own there. Its name and icon are what people see; its number is public, and no secret is involved.
+
+1. On <https://discord.com/developers/applications>: *New Application*, named `Vigil`.
+2. *General Information*: `assets/brand/vigil-app-icon.png` as the icon, and save.
+3. Copy the *Application ID* into `APPLICATION_ID` in `rust/crates/vigil-runtime/src/discord.rs`.
+
+Until then the switch is there and does nothing (`vigil.log` says so), and the gate refuses to publish.
+To try another application, start the game with its number in the environment variable `VIGIL_DISCORD_APPLICATION`.

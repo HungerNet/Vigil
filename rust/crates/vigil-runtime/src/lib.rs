@@ -13,6 +13,7 @@ pub mod compatibility;
 pub mod copy_to_send;
 pub mod cost;
 pub mod declarations;
+pub mod discord;
 pub mod env;
 pub mod fixtures;
 pub mod game;

@@ -34,6 +34,7 @@ use super::modern::highlight::Highlight;
 use super::modern::input::{self, Keyboard};
 use super::modern::picture::Picture;
 use super::players::Players;
+use super::presence::Presence;
 use super::servers::Servers;
 use super::throws::Throws;
 use super::utilities_runtime::UtilitiesRuntime;
@@ -131,6 +132,7 @@ pub struct Core {
     briefing_clock: BriefingClock,
     after_match: AfterMatch,
     greeting: Greeting,
+    presence: Presence,
     last_pump_ms: f64,
     last_hook_try_ms: f64,
     last_chat_ms: f64,
@@ -280,6 +282,7 @@ impl Core {
             briefing_clock: BriefingClock::default(),
             after_match: AfterMatch::default(),
             greeting: Greeting::default(),
+            presence: Presence::default(),
             last_pump_ms: 0.0,
             last_hook_try_ms: 0.0,
             last_chat_ms: 0.0,
@@ -670,6 +673,7 @@ impl Runtime {
             c.greet(env, mc, frame.context, now);
             c.after_the_match(env, mc, now);
             c.record_matches(now);
+            c.presence.in_world(now);
             // (Only the mod looks for one. A tape would not know why this is said.)
             if !vigil_jni::record::active()
                 && let Some((newer, words)) = crate::new_version::to_tell()
@@ -719,6 +723,7 @@ impl Runtime {
             print_chat(env, mc, &line);
         }
         c.dispatch_alerts(env, mc);
+        c.tell_discord(now);
         if now - c.last_offer_ms >= 1000.0 {
             c.last_offer_ms = now;
             offer_command(env, mc);

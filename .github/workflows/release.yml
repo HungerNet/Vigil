@@ -40,6 +40,7 @@ jobs:
     outputs:
       publish: ${{ steps.decide.outputs.publish }}
     steps:
+      - uses: actions/checkout@v7
       - name: Decide
         id: decide
         env:
@@ -60,6 +61,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          python3 tools/ci/validate_repo.py discord
           echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "### Publishing ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
 

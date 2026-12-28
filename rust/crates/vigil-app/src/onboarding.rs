@@ -70,6 +70,8 @@ pub fn start(state: &mut AppState, now: f64) {
 fn finish(ctx: &mut Ctx<'_>) {
     ctx.state.onboarding_open = false;
     ctx.settings.set_key(ctx.host, "ui.onboarded", 1.0);
+    // Its last step has the switch; whoever skips the tour is not asked again right after it.
+    ctx.settings.set_key(ctx.host, "ui.discordSeen", 1.0);
 }
 
 fn go_to(ctx: &mut Ctx<'_>, view: i32) {
@@ -710,7 +712,7 @@ struct Extra {
     text: &'static str,
 }
 
-const EXTRA: [Extra; 4] = [
+const EXTRA: [Extra; 5] = [
     Extra {
         icon: Icon::Chat,
         keys: &["utilities.autoWho"],
@@ -728,6 +730,12 @@ const EXTRA: [Extra; 4] = [
         keys: &["utilities.partyChat", "utilities.partyQueue"],
         name: "Party detectors",
         text: "Show who joined a Bed Wars lobby together.",
+    },
+    Extra {
+        icon: Icon::Players,
+        keys: &["discord.presence"],
+        name: "Show Vigil on Discord",
+        text: "Your friends see which server and game you play. No player names.",
     },
     Extra {
         icon: Icon::Database,
