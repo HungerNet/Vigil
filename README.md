@@ -29,7 +29,8 @@ once in a game.
 ## Vigil Inject on Windows
 
 1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.6-windows.exe`) from the latest
-   release. `SHA256SUMS` next to it lets you verify the download.
+   release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows or your antivirus warn you or stop it?
+   [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
    1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
    beside the clock). Or choose **Only this time**: Vigil waits in its
@@ -165,7 +166,7 @@ Everything in full, also what is stored where and how to delete it: [privacy pol
 ## Antivirus
 
 Vigil loads itself into the game process — the same technique every in-game mod loader uses — so
-some antivirus products may warn about it. Vigil does not hide or obfuscate anything: it writes
+some antivirus products may warn about it: [the guide](docs/ANTIVIRUS.md) goes through every such screen. Vigil does not hide or obfuscate anything: it writes
 one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it (the mod: `Vigil\mod\<hash>\Vigil-mod.dll`), never asks for
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-Inject-<version>-windows.exe`). `Vigil-Inject-<version>-windows.exe --self-check report.json` checks that
