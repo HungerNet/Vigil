@@ -1,13 +1,22 @@
 //! The game's chat: lines read, alerts and briefings written, and `/vigil`.
 
-use super::super::alerts::{alert_marks, build_alert_json, build_alert_legacy, chat_prefix};
+use super::super::after_match::{gg_line, typed_report};
+use super::super::alerts::{
+    ReportClick, alert_marks, build_alert_json, build_alert_legacy, build_reminder_json, chat_prefix,
+};
 use super::super::chat_language::{NickInfo, briefing_line, build_briefing, resolve_player};
-use super::super::mc::{play_sound, print_chat, print_json_chat};
+use super::super::mc::{play_sound, print_chat, print_json_chat, send_chat_message};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::{Core, cat};
+use crate::log;
 use crate::services::ServicesCaller;
-use vigil_formats::servers::{reason_of, report_line};
+use crate::utilities::{self, ActivityKind};
+use vigil_detection::matchtracker::matches_game_end;
+use vigil_formats::servers::{Kind, reason_of, report_line};
 use vigil_jni::jni::{Jni, Obj};
+
+/// So many players the reminder names.
+const REMIND_AT_MOST: usize = 5;
 
 impl Core {
     pub(super) fn read_chat(&mut self, env: &dyn Jni, mc: Obj, now: f64) {
@@ -20,10 +29,87 @@ impl Core {
             let pregame = self.context.bedwars_pregame();
             self.utilities.on_chat(c, &self.settings, &line, pregame, self.hypixel, now);
             self.services.on_chat_line(&line);
+            self.hear_the_end(&line, now);
             if self.pending_chat.len() < 64 {
                 self.pending_chat.push(line);
             }
         }
+    }
+
+    /// The server's word that the match is over.
+    fn hear_the_end(&mut self, line: &[u8], now: f64) {
+        if !matches_game_end(line) || !self.host.query_state().in_match || self.servers.kind() == Kind::Smp {
+            return;
+        }
+        let gg = self.on("utilities.autoGg").then(|| self.settings.get_number("utilities.autoGg.delay", 1000.0));
+        let (count, remind) = (self.host.query_state().match_count, self.on("utilities.reportReminder"));
+        self.after_match.ended(count, &self.server_host, gg, remind, now);
+    }
+
+    /// The world is about to change: what is to be known of the match has to be kept now.
+    pub(super) fn leave_the_match(&mut self, now: f64) {
+        let state = self.host.query_state();
+        let playing =
+            (state.in_match && self.servers.kind() != Kind::Smp).then_some((state.match_count, state.match_started_ms));
+        let remind = self.on("utilities.reportReminder");
+        // (Asked for only if somebody is to be reminded: it is a question to the engine.)
+        let players = if remind { self.host.query_players() } else { &[] };
+        self.after_match.left(playing, &self.server_host, players, remind, now);
+    }
+
+    /// "gg", and whom the user confirmed and did not report.
+    pub(super) fn after_the_match(&mut self, env: &dyn Jni, mc: Obj, now: f64) {
+        if self.after_match.gg_due(now) && self.on("utilities.autoGg") {
+            let message = self.settings.find("utilities.autoGg.message").map_or(&b""[..], |s| s.text.as_slice());
+            let line = gg_line(message, self.hypixel);
+            if send_chat_message(env, mc, &line) {
+                let said = format!("Sent \u{201c}{}\u{201d} as the match ended", String::from_utf8_lossy(&line));
+                utilities::add(ActivityKind::AutoGg, said, false);
+            }
+        }
+        let host = &mut self.host;
+        let who = self.after_match.to_remind(&self.server_host, || host.query_players().to_vec(), now);
+        if who.is_empty() || !self.on("utilities.reportReminder") {
+            return;
+        }
+        let what = if who.len() == 1 {
+            "1 player you confirmed is".into()
+        } else {
+            format!("{} players you confirmed are", who.len())
+        };
+        let names = who.iter().map(|o| String::from_utf8_lossy(&o.name)).collect::<Vec<_>>().join(", ");
+        utilities::add(ActivityKind::ReportReminder, format!("Not reported yet: {names}"), true);
+        print_chat(env, mc, &cat(&[&chat_prefix(), format!("\u{a7}7{what} not reported yet:").as_bytes()]));
+        for o in who.iter().take(REMIND_AT_MOST) {
+            let line = report_line(self.servers.report(), &o.name, o.reason.as_bytes());
+            let text = self.after_match.offer(&line, &o.name);
+            if !print_json_chat(env, mc, &build_reminder_json(o, ReportClick { line: &line, text: &text })) {
+                print_chat(env, mc, &cat(&[&chat_prefix(), "\u{a7}7Report with \u{a7}f".as_bytes(), &line]));
+            }
+        }
+        if who.len() > REMIND_AT_MOST {
+            let more = format!("\u{a7}7and {} more, in \u{a7}f/vigil records", who.len() - REMIND_AT_MOST);
+            print_chat(env, mc, &cat(&[&chat_prefix(), more.as_bytes()]));
+        }
+    }
+
+    /// A command was entered in the chat that may be a report.
+    pub(super) fn note_typed_report(&mut self, typed: &[u8]) {
+        if !typed.starts_with(b"/") {
+            return;
+        }
+        if let Some(name) = typed_report(typed, self.servers.report(), self.host.query_players()) {
+            self.after_match.note_report(&name, self.last_pump_ms);
+        }
+    }
+
+    /// A click in the chat that reports: its line, to send.
+    pub(super) fn clicked_report(&mut self) -> bool {
+        let Some((line, name)) = self.after_match.clicked(&self.chat_input) else { return false };
+        log::write(b"runtime", b"a report was clicked");
+        self.after_match.note_report(&name, self.last_pump_ms);
+        self.pending_reports.push_back(line);
+        true
     }
 
     pub(super) fn dispatch_alerts(&mut self, env: &dyn Jni, mc: Obj) {
@@ -39,7 +125,8 @@ impl Core {
                 let cm = alert_marks(&a);
                 let check = String::from_utf8_lossy(&a.check_name).into_owned();
                 let line = report_line(self.servers.report(), &a.name, reason_of(&check).as_bytes());
-                let report = self.on("alerts.clickReport").then_some(line.as_slice());
+                let text = self.on("alerts.clickReport").then(|| self.after_match.offer(&line, &a.name));
+                let report = text.as_deref().map(|text| ReportClick { line: &line, text });
                 if !print_json_chat(env, mc, &build_alert_json(&a, report, &cm)) {
                     print_chat(env, mc, &build_alert_legacy(&a, &cm));
                 }

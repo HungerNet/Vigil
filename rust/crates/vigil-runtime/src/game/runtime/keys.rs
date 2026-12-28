@@ -121,12 +121,13 @@ impl Core {
 impl Runtime {
     /// Without a hook of the window: the keys that work outside the menu, asked for with every pump.
     pub(super) fn keys_of_the_game(&mut self, env: &dyn Jni, mc: Obj) {
-        const KEYS: [&str; 5] = [
+        const KEYS: [&str; 6] = [
             "ui.menuKey",
             "utilities.autoWho.key",
             "utilities.fastBuy.key",
             "utilities.partyChat.key",
             "utilities.partyQueue.key",
+            "utilities.autoGg.key",
         ];
         let c = &mut self.core;
         c.keyboard.take_text(env, mc, c.menu_on_screen);
@@ -324,6 +325,7 @@ impl Runtime {
                     "utilities.autoWho" => ActivityKind::AutoWho,
                     "utilities.fastBuy" => ActivityKind::FastBuy,
                     "utilities.partyChat" => ActivityKind::PartyChat,
+                    "utilities.autoGg" => ActivityKind::AutoGg,
                     _ => ActivityKind::PartyQueue,
                 };
                 let label = c.settings.get(i).label.clone();
@@ -372,6 +374,8 @@ impl Runtime {
         if ours {
             self.core.pending_command = trim(typed).to_vec();
             log::write(b"runtime", b"received /vigil command from chat");
+        } else {
+            self.core.note_typed_report(trim(typed));
         }
         ours
     }

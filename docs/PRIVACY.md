@@ -22,7 +22,7 @@ Vigil finds Minecraft by the title of its window. Where a mod has changed the ti
 learn the version of the game. That line also holds the sign-in that the game's launcher passes on: Vigil keeps nothing but the version,
 erases the rest at once, and never writes it down or sends it. Vigil Inject on Linux and macOS finds the game by how its Java program was started, with the same care.
 
-In the game, Auto /who and Fast Buy send the server the same command or click that you would. Both are off until you turn them on.
+In the game, Auto GG, Auto /who and Fast Buy send the server the same message, command or click that you would. All are off until you turn them on.
 
 Vigil does not read your password, your login or your launcher's account files.
 

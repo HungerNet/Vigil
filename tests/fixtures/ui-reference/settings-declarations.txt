@@ -1201,6 +1201,24 @@ utilities.partyQueue.key	type=4	label=Toggle Party Queue Detector	group=Utilitie
 utilities.announce	type=0	label=Announce in chat	group=Utilities	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the Utilities page.
 	warning=
+utilities.autoGg	type=0	label=Auto GG	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Says “gg” once when the server announces the end of a match.
+	warning=
+utilities.autoGg.message	type=5	label=Message	group=Utilities	advanced=1	deferred=0	def=0	textDef=gg	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=What is said. On Hypixel it goes to everybody (/achat), not only to your team.
+	warning=
+utilities.autoGg.delay	type=1	label=Wait	group=Utilities	advanced=1	deferred=0	def=1000	textDef=	range=0,5000,100,0,ms	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How long after the announcement it is said. If you are back in the lobby by then, it is not.
+	warning=
+utilities.autoGg.key	type=4	label=Toggle Auto GG	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns Auto GG on or off.
+	warning=
+utilities.matchSummary	type=0	label=Match summary	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Shows a card after each match: how long it was, who was flagged, and which of them you reported.
+	warning=
+utilities.reportReminder	type=0	label=Report reminder	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=After a match, lists in chat the players you confirmed but have not reported yet. Click a name to report them.
+	warning=
 identity.skinDenick	type=0	label=Skin denicker	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts Mojang's public profile service.
 	warning=

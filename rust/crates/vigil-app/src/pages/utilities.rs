@@ -1,4 +1,4 @@
-//! The optional Bed Wars helpers (Auto Who, Fast Buy, Party Detector,
+//! The helpers after a match (Auto GG, the summary, the report reminder), those for Bed Wars (Auto Who, Fast Buy, Party Detector,
 //! Party Queue Detector) and the identity tools. Each card says what the tool does, whether it is doing
 //! anything right now, how to toggle it from the game, and what it did recently. What works on Hypixel only
 //! has a tab of its own.
@@ -28,9 +28,19 @@ struct UtilityInfo {
     options: Vec<Option<usize>>,
 }
 
+/// What works on every server, when a match is over.
+fn of_a_match(k: ActivityKind) -> bool {
+    matches!(k, ActivityKind::AutoGg | ActivityKind::MatchSummary | ActivityKind::ReportReminder)
+}
+
 fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
     if !on {
         return "Off".into();
+    }
+    if of_a_match(k) {
+        // (The end is a line in the chat. Who leaves before it gets the summary and the reminder too.)
+        let deaf = live.hosted && !live.chat_reader && k == ActivityKind::AutoGg;
+        return (if deaf { "Chat unavailable" } else { "Ready for the end of a match" }).into();
     }
     if live.hosted && !live.hypixel {
         return "Waiting for Hypixel".into();
@@ -61,6 +71,7 @@ fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
                 "Watching \u{b7} mode unknown".into()
             }
         }
+        ActivityKind::AutoGg | ActivityKind::MatchSummary | ActivityKind::ReportReminder => String::new(),
     }
 }
 
@@ -70,7 +81,19 @@ fn kind_icon(k: ActivityKind) -> Icon {
         ActivityKind::FastBuy => Icon::Shop,
         ActivityKind::PartyChat => Icon::Party,
         ActivityKind::PartyQueue => Icon::Queue,
+        ActivityKind::AutoGg => Icon::Chat,
+        ActivityKind::MatchSummary => Icon::Evidence,
+        ActivityKind::ReportReminder => Icon::Report,
     }
+}
+
+/// As high as what is in it, at this width.
+fn card_height(ctx: &mut Ctx<'_>, u: &UtilityInfo, w: f32) -> f32 {
+    let tip = u.enabled.map(|i| ctx.settings.get(i).tooltip.clone()).unwrap_or_default();
+    let options: f32 = u.options.iter().flatten().map(|&i| setting_row_height(ctx.ui, ctx.settings, i, w - 30.0)).sum();
+    let ui = &mut *ctx.ui;
+    let tip_h = ui.fonts.wrap(&ty::SMALL, &tip, w - 40.0).len() as f32 * (lh(ui, ty::SMALL) + 3.0);
+    74.0 + tip_h + 12.0 + if u.key.is_some() { 32.0 } else { 0.0 } + options + 48.0
 }
 
 fn utility_card(ctx: &mut Ctx<'_>, u: &UtilityInfo, rc: Rect, live: &LiveState) -> f32 {
@@ -281,9 +304,17 @@ fn identity_tool(ctx: &mut Ctx<'_>, hypixel: bool, live: &LiveState, x: f32, y: 
     y + 30.0
 }
 
-/// The tab that has this setting: the skin denicker alone works everywhere.
+/// The tab that has this setting.
 pub fn tab_of(key: &str) -> i32 {
-    i32::from(!matches!(key, "identity.skinDenick" | "identity.autoLookup" | "identity.announce"))
+    let everywhere = matches!(
+        key,
+        "identity.skinDenick"
+            | "identity.autoLookup"
+            | "identity.announce"
+            | "utilities.matchSummary"
+            | "utilities.reportReminder"
+    ) || key.starts_with("utilities.autoGg");
+    i32::from(!everywhere)
 }
 
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
@@ -298,15 +329,54 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     } else {
         let sid = hash_id("utilities-everywhere-scroll");
         let y0 = view.y + begin_scroll(ctx.ui, sid, view);
-        let y = identity_tool(ctx, false, &live, view.x, y0 + 6.0, view.w - 8.0);
+        let y = after_a_match(ctx, &live, view.x, y0, view.w - 8.0);
+        let y = identity_tool(ctx, false, &live, view.x, y + 6.0, view.w - 8.0) + 14.0;
+        let y = activity_card(ctx, view.x, y, view.w - 8.0) + 14.0;
         scroll_to_flash(ctx.ui, sid, view, y0);
         end_scroll(ctx.ui, sid, view, y - y0);
     }
 }
 
-/// What only Hypixel has a use for: its Bed Wars helpers, the number denicker, and what they did.
+/// Auto GG over the whole width, and beneath it the summary and the reminder beside each other.
+fn after_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -> f32 {
+    let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
+    let gg = UtilityInfo {
+        kind: ActivityKind::AutoGg,
+        icon: Icon::Chat,
+        name: "Auto GG",
+        enabled: k(ctx, "utilities.autoGg"),
+        key: k(ctx, "utilities.autoGg.key"),
+        options: vec![k(ctx, "utilities.autoGg.message"), k(ctx, "utilities.autoGg.delay")],
+    };
+    let summary = UtilityInfo {
+        kind: ActivityKind::MatchSummary,
+        icon: Icon::Evidence,
+        name: "Match summary",
+        enabled: k(ctx, "utilities.matchSummary"),
+        key: None,
+        options: vec![],
+    };
+    let reminder = UtilityInfo {
+        kind: ActivityKind::ReportReminder,
+        icon: Icon::Report,
+        name: "Report reminder",
+        enabled: k(ctx, "utilities.reportReminder"),
+        key: None,
+        options: vec![],
+    };
+    let (gap, mut y) = (14.0, y);
+    let h = card_height(ctx, &gg, w);
+    utility_card(ctx, &gg, Rect::new(x, y, w, h), live);
+    y += h + gap;
+    let half = (w - gap) * 0.5;
+    let h = maxf(card_height(ctx, &summary, half), card_height(ctx, &reminder, half));
+    utility_card(ctx, &summary, Rect::new(x, y, half, h), live);
+    utility_card(ctx, &reminder, Rect::new(x + half + gap, y, half, h), live);
+    y + h + gap
+}
+
+/// What only Hypixel has a use for: its Bed Wars helpers and the number denicker.
 fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
-    let t = ctx.ui.th();
     let (area, top) = (view, view.y);
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
     let list = [
@@ -369,10 +439,18 @@ fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
         setting_row(ctx.ui, ctx.settings, ctx.host, a, c.x + 12.0, c.y + 44.0, c.w - 34.0);
         y += c.h + gap;
     }
+    y = activity_card(ctx, area.x, y, area.w - 8.0) + gap;
+    scroll_to_flash(ctx.ui, sid, view, top + off);
+    end_scroll(ctx.ui, sid, view, y - (top + off));
+}
+
+/// What the utilities did, on either tab. Returns where the card ends.
+fn activity_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
     // The card shows at most 12, the newest first, so no more are carried across the host bridge every frame.
     let log = host::activity(ctx.host, None, 12);
     let log_h = 52.0 + log.len().clamp(1, 12) as f32 * 34.0 + 8.0;
-    let lc = Rect::new(area.x, y, area.w - 8.0, log_h);
+    let lc = Rect::new(x, y, w, log_h);
     let ui = &mut *ctx.ui;
     card(ui, lc, false, -1.0);
     section_header(ui, lc.x + 22.0, lc.y + 18.0, "ACTIVITY", "this session");
@@ -383,7 +461,7 @@ fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
             ty::SMALL,
             lc.x + 22.0,
             ly + 4.0,
-            "Utilities record what they do here: parties found, /who sent, purchases made.",
+            "Utilities record what they do here: matches summed up, parties found, /who sent, purchases made.",
             t.text_faint,
         );
     }
@@ -404,7 +482,5 @@ fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
         txta(ui, ty::CAPTION, lc.r() - 22.0, ly + 1.0, &epoch_ago_label(e.time_ms), t.text_faint, Align::Right, 0.0);
         ly += 34.0;
     }
-    y += log_h + gap;
-    scroll_to_flash(ui, sid, view, top + off);
-    end_scroll(ui, sid, view, y - (top + off));
+    lc.b()
 }

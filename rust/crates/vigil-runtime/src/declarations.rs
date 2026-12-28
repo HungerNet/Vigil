@@ -192,6 +192,44 @@ fn register_utility_settings(s: &mut Settings) {
          Utilities page.",
     );
     grp(s, i, u, false);
+    let i = s.add_bool(
+        "utilities.autoGg",
+        "Auto GG",
+        false,
+        "Says \u{201c}gg\u{201d} once when the server announces the end of a match.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_text(
+        "utilities.autoGg.message",
+        "Message",
+        b"gg",
+        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_int(
+        "utilities.autoGg.delay",
+        "Wait",
+        1000,
+        range(0.0, 5000.0, 100.0, 0, "ms"),
+        "How long after the announcement it is said. If you are back in the lobby by then, it is not.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_key("utilities.autoGg.key", "Toggle Auto GG", 0, "Keyboard shortcut that turns Auto GG on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
+        "utilities.matchSummary",
+        "Match summary",
+        false,
+        "Shows a card after each match: how long it was, who was flagged, and which of them you reported.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_bool(
+        "utilities.reportReminder",
+        "Report reminder",
+        false,
+        "After a match, lists in chat the players you confirmed but have not reported yet. Click a name to report them.",
+    );
+    grp(s, i, u, false);
 }
 
 /// `identity::registerSettings`.

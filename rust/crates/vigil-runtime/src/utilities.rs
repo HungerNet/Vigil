@@ -9,10 +9,10 @@ pub use vigil_app::host::{ActivityEntry, ActivityKind, LiveState, kind_name};
 #[derive(Debug)]
 struct Log {
     entries: VecDeque<ActivityEntry>,
-    counts: [i32; 4],
+    counts: [i32; ActivityKind::ALL.len()],
 }
 
-static ACTIVITY: Mutex<Log> = Mutex::new(Log { entries: VecDeque::new(), counts: [0; 4] });
+static ACTIVITY: Mutex<Log> = Mutex::new(Log { entries: VecDeque::new(), counts: [0; ActivityKind::ALL.len()] });
 static LIVE: Mutex<Option<LiveState>> = Mutex::new(None);
 
 fn activity() -> MutexGuard<'static, Log> {
@@ -42,7 +42,7 @@ pub fn count(kind: ActivityKind) -> i32 {
 pub fn clear() {
     let mut a = activity();
     a.entries.clear();
-    a.counts = [0; 4];
+    a.counts = [0; ActivityKind::ALL.len()];
 }
 
 /// `setLiveState`.

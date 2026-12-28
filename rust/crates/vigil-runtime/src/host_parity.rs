@@ -7,7 +7,7 @@
 //! `runtime-outputs.txt`. Both references are frozen: the lines must be byte-identical.
 
 use crate::clock::epoch_ms;
-use crate::game::alerts::{alert_marks, build_alert_json, build_alert_legacy};
+use crate::game::alerts::{ReportClick, alert_marks, build_alert_json, build_alert_legacy};
 use crate::game::chat_language::{
     BriefingClock, HighlightSettings, HighlightStyle, NickInfo, briefing_line, build_briefing, highlight_style,
     highlight_trigger, resolve_player,
@@ -560,6 +560,15 @@ fn style_text(s: Option<&HighlightStyle>) -> Vec<u8> {
     .into_bytes()
 }
 
+/// An alert that reports, as it was written when the reference was recorded: the game sent the command by itself.
+fn report_as_recorded(json: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(json);
+    assert_eq!((text.matches(r#""action":"suggest_command""#).count(), text.matches(r#"   "}}"#).count()), (1, 1));
+    text.replace(r#""action":"suggest_command""#, r#""action":"run_command""#)
+        .replace(r#"   "}}"#, r#""}}"#)
+        .into_bytes()
+}
+
 /// An alert that opens Vigil, as it was written when the reference was recorded: its click went to the server instead (fixed in
 /// 1.0-dev.37), and its last line named the command. Nothing else may differ.
 fn as_recorded(json: &[u8]) -> Vec<u8> {
@@ -631,9 +640,11 @@ impl Observer for RuntimeCheck {
                 }
                 self.seq = a.seq;
                 let cm = alert_marks(&a);
+                let line = report_line("/wdr <player>", &a.name, b"");
+                let click = ReportClick { line: &line, text: &[&line[..], b"   "].concat() };
                 now.push(
                     [
-                        build_alert_json(&a, Some(&report_line("/wdr <player>", &a.name, b"")), &cm),
+                        report_as_recorded(&build_alert_json(&a, Some(click), &cm)),
                         b"\n".to_vec(),
                         as_recorded(&build_alert_json(&a, None, &cm)),
                         b"\n".to_vec(),

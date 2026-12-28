@@ -313,7 +313,11 @@ pub fn setting_row(
                 Rect::new(cx, cy - 15.0, control_w, 30.0),
                 &mut text,
                 "Not set",
-                if secret { Icon::Keyboard } else { Icon::Search },
+                match s.key.as_str() {
+                    "utilities.autoGg.message" => Icon::Chat,
+                    _ if secret => Icon::Keyboard,
+                    _ => Icon::Search,
+                },
                 masked,
                 96,
             ) {

@@ -103,6 +103,8 @@ VIEWS = [
     ("confirmed-half-screen", ["--page", "records", "--option", "records=0", "--size", "960x1080"], []),
     ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
+    ("utilities-on", ["--page", "utilities"],
+     ["0 set utilities.autoGg 1", "0 set utilities.matchSummary 1", "0 set utilities.reportReminder 1"]),
     ("utilities-below", [*"--page utilities --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("utilities-hypixel", ["--page", "utilities", "--option", "utility-tab=1"], []),
     ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),
@@ -131,6 +133,8 @@ VIEWS = [
     ("hud-late", ["--hud", "--frames", "600"], []),
     ("hud-detailed", ["--hud"], ["0 set ui.toastSize 1"]),
     ("hud-below", ["--hud"], ["0 set ui.toastPosition 3"]),
+    ("hud-summary", ["--hud", "--frames", "60"],
+     ["0 set utilities.matchSummary 1", "3 said Winner:"]),
     ("activation", ["--activation", "--frames", "40"], []),
     ("theme-transition", ["--page", "overview", "--transition-to", "2", "--transition-frames", "6"], []),
 ] + [

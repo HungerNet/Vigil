@@ -1108,6 +1108,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             ("Fast Buy", on("utilities.fastBuy")),
             ("Party Detector", on("utilities.partyChat")),
             ("Party Queue Detector", on("utilities.partyQueue")),
+            ("Auto GG", on("utilities.autoGg")),
+            ("Match summary", on("utilities.matchSummary")),
+            ("Report reminder", on("utilities.reportReminder")),
         ];
         let ui = &mut *ctx.ui;
         let inr = system_card(ui, place(3), Icon::Utilities, "UTILITIES");

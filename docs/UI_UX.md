@@ -32,7 +32,7 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each), Behavior, Identity |
 | **Records** | Marked players, saved profiles, exports and imports |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
-| **Utilities** | Two tabs. Every server: the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
+| **Utilities** | Two tabs. Every server: Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
 | **Settings** | General, Alerts, Keybinds, Suspect Highlight, Exemptions, Appearance, Accessibility, Data, Advanced (everything a player need not know, with one button that resets it), About |
 | **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
 
@@ -112,6 +112,8 @@ automatically on light surfaces to keep contrast.
 - **Chat alert**: `[Vigil] Name · Check 82%`; hover shows the evidence; click reports the player (or
   opens them in Vigil when *Click to report* is off). A report is the server's command: `/wdr <player>` on Hypixel, `/report <player>` elsewhere, or what
   the server's profile says; one with `<reason>` in it asks for the reason first.
+- **After a match** (Utilities, off until turned on): a card with its length, who was flagged and whom you reported; and in chat, a line to
+  click for each player you confirmed but have not reported.
 - **Suspect Highlight**: outlines players above the threshold in world space, colored from
   amber to red by suspicion, with an optional faint tinted volume.
 

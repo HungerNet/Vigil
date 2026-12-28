@@ -19,6 +19,7 @@ mod pictures;
 mod record;
 mod talk;
 
+use super::after_match::AfterMatch;
 use super::alerts::chat_prefix;
 use super::chat::ChatReader;
 use super::chat_language::{BriefingClock, HighlightSettings, highlight_trigger};
@@ -127,6 +128,7 @@ pub struct Core {
     alert_seq: u64,
     pending_chat: Vec<Vec<u8>>,
     briefing_clock: BriefingClock,
+    after_match: AfterMatch,
     last_pump_ms: f64,
     last_hook_try_ms: f64,
     last_chat_ms: f64,
@@ -274,6 +276,7 @@ impl Core {
             alert_seq: 0,
             pending_chat: Vec::new(),
             briefing_clock: BriefingClock::default(),
+            after_match: AfterMatch::default(),
             last_pump_ms: 0.0,
             last_hook_try_ms: 0.0,
             last_chat_ms: 0.0,
@@ -607,6 +610,7 @@ impl Runtime {
             failure::plant_inside(failure::entry::PUMP);
         }
         if world_changed {
+            c.leave_the_match(now);
             c.host.world_changed();
             c.follow_engine();
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
@@ -659,6 +663,7 @@ impl Runtime {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
+            c.after_the_match(env, mc, now);
             c.record_matches(now);
             // (Only the mod looks for one. A tape would not know why this is said.)
             if !vigil_jni::record::active()

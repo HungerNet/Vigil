@@ -1,5 +1,6 @@
 //! An alert as a chat line (JSON with hover and click, or legacy formatting).
 
+use super::after_match::Offender;
 use super::chat_language::{tier_glyph, tier_of};
 use crate::host::RuntimeAlert;
 use vigil_formats::json::{self, Value};
@@ -64,8 +65,58 @@ pub fn clicked_player(chat_input: &[u8]) -> Option<&[u8]> {
     (!name.is_empty() && !name.contains(&b' ')).then_some(name)
 }
 
-/// `buildAlertJson`. `report`: the line that a click sends; without one it opens the player in Vigil.
-pub fn build_alert_json(alert: &RuntimeAlert, report: Option<&[u8]>, marks: &ChatMarks) -> Vec<u8> {
+/// A report that a click makes.
+#[derive(Clone, Copy, Debug)]
+pub struct ReportClick<'a> {
+    /// What is sent.
+    pub line: &'a [u8],
+    /// What the click writes into the chat field for it (`AfterMatch::offer`).
+    pub text: &'a [u8],
+}
+
+/// A line of the chat with what is shown over it and what a click writes into the chat field.
+fn clickable(parts: Value, hover: Value, text: &[u8]) -> Vec<u8> {
+    let mut over = Value::object();
+    over.set("text", Value::str(""));
+    over.set("extra", hover);
+    let mut root = Value::object();
+    root.set("text", Value::str(""));
+    root.set("extra", parts);
+    let mut he = Value::object();
+    he.set("action", Value::str("show_text"));
+    he.set("value", over);
+    root.set("hoverEvent", he);
+    let mut ce = Value::object();
+    ce.set("action", Value::str("suggest_command"));
+    ce.set("value", Value::str(text));
+    root.set("clickEvent", ce);
+    json::write(&root, -1)
+}
+
+fn prefix() -> Value {
+    let mut ex = Value::array();
+    add(&mut ex, b"[", "dark_gray", false);
+    add(&mut ex, b"Vigil", "blue", false);
+    add(&mut ex, b"] ", "dark_gray", false);
+    ex
+}
+
+/// One player of the reminder after a match. A click reports them.
+pub fn build_reminder_json(who: &Offender, report: ReportClick<'_>) -> Vec<u8> {
+    let mut hx = Value::array();
+    add(&mut hx, "\u{2716} Confirmed by you\n".as_bytes(), "light_purple", false);
+    add(&mut hx, &cat(&[b"Click to report with ", report.line]), "dark_gray", false);
+    let mut ex = prefix();
+    add(&mut ex, "\u{2716} ".as_bytes(), "light_purple", false);
+    add(&mut ex, &who.name, "white", false);
+    add(&mut ex, " \u{B7} ".as_bytes(), "dark_gray", false);
+    add(&mut ex, &cat(&[who.reason.as_bytes(), b" "]), "gray", false);
+    add(&mut ex, b"[Report]", "red", false);
+    clickable(ex, hx, report.text)
+}
+
+/// `buildAlertJson`. Without `report` a click opens the player in Vigil.
+pub fn build_alert_json(alert: &RuntimeAlert, report: Option<ReportClick<'_>>, marks: &ChatMarks) -> Vec<u8> {
     let check_name = &alert.check_name;
     let pct = pct(alert.confidence);
     let sev = severity_color(alert.confidence);
@@ -81,20 +132,14 @@ pub fn build_alert_json(alert: &RuntimeAlert, report: Option<&[u8]>, marks: &Cha
         let lead: &[u8] = if i == 0 { b"\n" } else { b"" };
         add(&mut hx, &cat(&[lead, "\u{2022} ".as_bytes(), r, b"\n"]), if i == 0 { "white" } else { "gray" }, false);
     }
-    let tail = if let Some(line) = report {
-        cat(&[b"\nClick to report with ", line])
+    let tail = if let Some(r) = report {
+        cat(&[b"\nClick to report with ", r.line])
     } else {
         b"\nClick to see the full evidence in Vigil".to_vec()
     };
     add(&mut hx, &tail, "dark_gray", false);
-    let mut hover = Value::object();
-    hover.set("text", Value::str(""));
-    hover.set("extra", hx);
 
-    let mut ex = Value::array();
-    add(&mut ex, b"[", "dark_gray", false);
-    add(&mut ex, b"Vigil", "blue", false);
-    add(&mut ex, b"] ", "dark_gray", false);
+    let mut ex = prefix();
     if marks.confirmed {
         add(&mut ex, "\u{2716} ".as_bytes(), "light_purple", false);
     } else if marks.watched {
@@ -107,23 +152,10 @@ pub fn build_alert_json(alert: &RuntimeAlert, report: Option<&[u8]>, marks: &Cha
     add(&mut ex, " \u{B7} ".as_bytes(), "dark_gray", false);
     add(&mut ex, &cat(&[check_name, b" "]), "gray", false);
     add(&mut ex, pct.as_bytes(), sev, false);
-    let mut root = Value::object();
-    root.set("text", Value::str(""));
-    root.set("extra", ex);
-    let mut he = Value::object();
-    he.set("action", Value::str("show_text"));
-    he.set("value", hover);
-    root.set("hoverEvent", he);
-    let mut ce = Value::object();
-    if let Some(line) = report {
-        ce.set("action", Value::str("run_command"));
-        ce.set("value", Value::str(line));
-    } else {
-        ce.set("action", Value::str("suggest_command"));
-        ce.set("value", Value::str(cat(&[b"/vigil ", &alert.name, CLICKED])));
+    match report {
+        Some(r) => clickable(ex, hx, r.text),
+        None => clickable(ex, hx, &cat(&[b"/vigil ", &alert.name, CLICKED])),
     }
-    root.set("clickEvent", ce);
-    json::write(&root, -1)
 }
 
 /// `buildAlertLegacy`.
@@ -165,17 +197,24 @@ mod tests {
             confirmed: false,
             watched: false,
         };
-        let text = build_alert_json(&alert, report.then_some(&b"/wdr Some_Player"[..]), &alert_marks(&alert));
+        let text = build_alert_json(
+            &alert,
+            report.then_some(ReportClick { line: b"/wdr Some_Player", text: b"/wdr Some_Player   " }),
+            &alert_marks(&alert),
+        );
         let root = json::parse(&text).expect("an alert is JSON");
         let click = root.find("clickEvent").expect("a click");
         let part = |k| click.find(k).expect("text").as_bytes().to_vec();
         (part("action"), part("value"))
     }
 
-    /// A click reports, which is the server's command, or opens Vigil, which the server must never see.
+    /// A click reports or opens Vigil. Either way it only writes, and Vigil does the rest: it is to know of the report, and the server
+    /// must never see the other.
     #[test]
-    fn only_a_report_is_sent_to_the_server() {
-        assert_eq!(click(true), (b"run_command".to_vec(), b"/wdr Some_Player".to_vec()));
+    fn a_click_only_writes() {
+        let (action, value) = click(true);
+        assert_eq!((action, value.as_slice()), (b"suggest_command".to_vec(), &b"/wdr Some_Player   "[..]));
+        assert_eq!(clicked_player(&value), None);
         let (action, value) = click(false);
         assert_eq!(action, b"suggest_command");
         assert_eq!(clicked_player(&value), Some(&b"Some_Player"[..]));

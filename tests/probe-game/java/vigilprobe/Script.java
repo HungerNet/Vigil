@@ -337,7 +337,7 @@ abstract class Script {
     /** A game with a cheater (sprinting while blocking): alerts, the briefing, the highlight's levels, a
      *  report from the menu, the game's end, and a server change while the menu is open. */
     static Script match() {
-        return new Script(540) {
+        return new Script(600) {
             Worlds w;
             AbstractClientPlayer blue, cheat, nick, far;
             long since;      // the cheating began, or the first alert about it came
@@ -355,8 +355,18 @@ abstract class Script {
                 return alerts > 1 || System.nanoTime() - since > 15_000_000_000L && (alerted || held > 210);
             }
 
+            /** The reminder of ProbeBlue, who is confirmed and not reported, came (2 s after the match's end). A fault can lose it. */
+            boolean reminded() {
+                return Probe.seen("chat [Vigil] ", "[Report]") > 0 || System.nanoTime() - since > 6_000_000_000L;
+            }
+
             void tick(Minecraft mc, int frame) {
                 int tick = frame - held;
+                if (tick == 430) since = System.nanoTime();
+                if (tick == 540 && !reminded()) {
+                    ++held;
+                    --tick;
+                }
                 if (tick == 200) since = System.nanoTime();
                 boolean caught = tick > 200 && tick <= 290 && caught();
                 if (tick == 290 && !caught) {
@@ -414,6 +424,7 @@ abstract class Script {
                     w.sidebar("HYPIXEL", "Lobby: 5").enter(Worlds.HOST);
                     break;
                 case 480: case 500: case 520: escape(mc); break;
+                case 545: type(mc, "/wdr ProbeBlue   "); break; // what a click on the reminder writes: Vigil sends it
                 default:
                 }
             }

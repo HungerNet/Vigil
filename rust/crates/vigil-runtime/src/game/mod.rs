@@ -1,5 +1,6 @@
 //! The game layer: Minecraft through JNI, over `vigil_jni::jni::Jni`, so its calls can be recorded and replayed.
 
+pub mod after_match;
 pub mod alerts;
 pub mod bootstrap;
 pub mod bytecode;

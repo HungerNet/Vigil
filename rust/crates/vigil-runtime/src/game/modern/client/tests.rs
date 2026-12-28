@@ -1,7 +1,7 @@
 //! The client against a small modern game (`super::super::fake`).
 
 use super::*;
-use crate::game::alerts::{ChatMarks, build_alert_json, chat_prefix, clicked_player};
+use crate::game::alerts::{ChatMarks, ReportClick, build_alert_json, chat_prefix, clicked_player};
 use crate::game::modern::fake::{Fake, GAMES, V, VERSIONS};
 use crate::host::RuntimeAlert;
 use crate::names::{self, Named, Naming};
@@ -119,7 +119,7 @@ fn alert(click_to_report: bool) -> Vec<u8> {
     };
     build_alert_json(
         &alert,
-        click_to_report.then_some(&b"/wdr Quill"[..]),
+        click_to_report.then_some(ReportClick { line: b"/wdr Quill", text: b"/wdr Quill   " }),
         &ChatMarks { glyph: "!", confirmed: false, watched: true },
     )
 }
@@ -199,7 +199,7 @@ fn what_vigil_tells_is_the_same_under_all_names() {
             assert_eq!(words(line[0].1), "\u{a7}8[\u{a7}9Vigil\u{a7}8] \u{a7}rActive.");
 
             for (report, class, value) in [
-                (true, "net/minecraft/network/chat/ClickEvent$RunCommand", "/wdr Quill"),
+                (true, "net/minecraft/network/chat/ClickEvent$SuggestCommand", "/wdr Quill   "),
                 (false, "net/minecraft/network/chat/ClickEvent$SuggestCommand", "/vigil Quill  "),
             ] {
                 assert!(client.print_alert(java, mc, &alert(report)));

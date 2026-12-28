@@ -214,6 +214,13 @@ WORKFLOWS = {
         + click(90, 1303, 420) + click(110, 1000, 464) + ["116 char ticket {player}"],
         [("settings.txt", '"report":"/ticket <player>"')],
     ),
+    "match-summary": (                   # a player is reported, the menu closes, and the server says that the match is over
+        ["--page", "players", "--player", "Lowhop_"],
+        ["1 set utilities.matchSummary 1"]
+        + click(10, 1348, 234) + click(30, 1348, 234)   # Report, and again to send it
+        + ["50 close", "80 said Winner:", "150 move 10 10"],
+        [("actions.txt", "report Lowhop_"), ("state", "open 0 ")],
+    ),
     "status": (
         ["--page", "status"],
         ["2 move 900 700", "3 wheel -2"]

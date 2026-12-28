@@ -51,7 +51,7 @@ pub const REASON: &str = "<reason>";
 /// The server asks for the reason itself, or knows it.
 pub const REPORT: &str = "/report <player>";
 pub const REPORT_WITH_REASON: &str = "/report <player> <reason>";
-const REPORT_HYPIXEL: &str = "/wdr <player>";
+pub const REPORT_HYPIXEL: &str = "/wdr <player>";
 /// So long a line may be that Minecraft 1.8.9 sends to a server.
 const LONGEST_LINE: usize = 100;
 

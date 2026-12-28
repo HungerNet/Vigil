@@ -21,9 +21,10 @@ use vigil_ui::widgets::{
 use crate::common::{
     HealthLevel, beta, beta_checks, compute_health, health_color, page_icon, page_section, page_title, set_beta,
 };
-use crate::host::{self, Host};
+use crate::host::{self, ActivityKind, Host};
 use crate::hud::{Hud, HudCtx};
 use crate::marked::Marked;
+use crate::match_summary::Follower;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
@@ -122,6 +123,7 @@ pub struct App {
     briefed_match: u64,
     briefing_due_ms: f64,
     briefing_scene: i32,
+    matches: Follower,
     last_scene: i32,
     pending_tabs: i32,
     pending_edit: bool,
@@ -180,6 +182,7 @@ impl App {
             briefed_match: 0,
             briefing_due_ms: -1.0,
             briefing_scene: -1,
+            matches: Follower::default(),
             last_scene: -1,
             pending_tabs: 0,
             pending_edit: false,
@@ -307,6 +310,14 @@ impl App {
                 }
             }
         }
+        if let Some(sum) = self.matches.follow(e, h).filter(|_| self.i("utilities.matchSummary") != 0) {
+            let line = format!("{} \u{b7} {}", sum.headline(), sum.outcome());
+            host::activity_add(h, ActivityKind::MatchSummary, &line);
+            if !self.shell.open {
+                self.hud.show_summary(sum, self.ui.time);
+                play(&self.settings, Sound::Briefing);
+            }
+        }
     }
 
     // ── One frame ─────────────────────────────────────────────────────────────────────────────
@@ -352,6 +363,7 @@ impl App {
             self.briefed_match = m.match_count();
             self.briefing_due_ms = -1.0;
             self.last_scene = e.scene();
+            self.matches.skip(e);
         }
         self.frame(h, e, width, height, now_ms, in_game_hud);
         let edits = std::mem::take(&mut self.edits);

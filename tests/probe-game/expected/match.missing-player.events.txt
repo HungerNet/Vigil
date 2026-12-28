@@ -6,7 +6,9 @@ screen null
 sent-history /vigil ProbeCheat
 screen VigilMenuScreen
 screen null
+send /achat gg
 input 257 16
 screen VigilMenuScreen
 screen null
+screen net.minecraft.client.gui.GuiChat
 done

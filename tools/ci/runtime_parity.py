@@ -198,6 +198,8 @@ def variant_classes(work, classes, variant):
 # match briefing in chat; without the first-run introduction, which covers the menu in bedwars.
 MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "utilities.fastBuy.key": 0x76,
                  "utilities.partyChat.key": 0x77, "utilities.partyQueue.key": 0x78, "alerts.briefing": 2,
+                 "utilities.autoGg": True, "utilities.autoGg.delay": 0, "utilities.reportReminder": True,
+                 "utilities.matchSummary": True,
                  "ui.onboarded": True}
 
 
@@ -327,7 +329,8 @@ def longest_frame(run_dir):
     return int(m.group(1)) if m else 0
 
 
-BRIEFING = "chat [Vigil] Match briefing"  # the one line on a wall-clock timer
+BRIEFING = "chat [Vigil] Match briefing"  # on a wall-clock timer, as the reminder after a match: its heading, and a line with a click
+REMINDER = re.compile(r"chat \[Vigil\] (\d+ players? you confirmed|.*\[Report\]$)")
 ALERT = re.compile(r"chat \[Vigil\] [\u25c6\u26a0] ")  # an alert's line; its click and its sound follow it
 
 
@@ -335,11 +338,18 @@ def comparable(events):
     """The events without what the machine's speed decides (runs must agree at any --frame-ms); the strict
     replay compares each number and place exactly. An alert's confidence decays with the time between its
     ticks; the briefing comes 3 s of real time into a game, wherever the script is by then, and counts the
-    players seen until then (it goes last here); alerts of two checks one right after the other are sorted."""
+    players seen until then (it goes last here, and after it the reminder, 2 s after the end); alerts of two checks one right after the other are sorted."""
     events = [re.sub(r"\b\d+%", "N%", re.sub(r"\b\d+ players:", "N players:", e)) for e in events]
-    briefings = [e for e in events if e.startswith(BRIEFING)]
+    briefings, reminder, others = [], [], []
+    for e in events:
+        if e.startswith(BRIEFING):
+            briefings.append(e)
+        elif REMINDER.match(e) or (e.startswith("chat-click ") and reminder and reminder[-1].endswith("[Report]")):
+            reminder.append(e)
+        else:
+            others.append(e)
     out, alerts = [], []
-    for e in [e for e in events if not e.startswith(BRIEFING)] + [None]:
+    for e in others + [None]:
         if e is not None and ALERT.match(e):
             alerts.append([e])
         elif e is not None and alerts and e.startswith(("chat-click ", "sound ")):
@@ -349,7 +359,7 @@ def comparable(events):
             alerts = []
             if e is not None:
                 out.append(e)
-    return out + briefings
+    return out + briefings + reminder
 DLL_INIT_FAILED = 0xC0000142  # the process could not start (desktop resources): retried
 
 

@@ -322,6 +322,9 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         ("Fast Buy", Icon::Shop, "quick buy shop hypixel utility instant", "utilities.fastBuy"),
         ("Party Detector", Icon::Party, "party lobby joined quit hypixel utility", "utilities.partyChat"),
         ("Party Queue Detector", Icon::Queue, "party queue entity id hypixel utility", "utilities.partyQueue"),
+        ("Auto GG", Icon::Chat, "gg good game chat match end utility", "utilities.autoGg"),
+        ("Match summary", Icon::Evidence, "match end card flagged reported utility", "utilities.matchSummary"),
+        ("Report reminder", Icon::Report, "report confirmed match end chat utility", "utilities.reportReminder"),
         ("Skin denicker", Icon::Mask, "denick nick skin identity investigation tool", "identity.skinDenick"),
         (
             "Number denicker",

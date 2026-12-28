@@ -463,6 +463,9 @@ mod tests {
             PathBuf::new()
         }
         fn report_player(&mut self, _: &[u8], _: &[u8]) {}
+        fn reported(&self) -> Vec<(Vec<u8>, f64)> {
+            Vec::new()
+        }
         fn open_folder(&mut self, _: &[u8]) {}
         fn data_directory(&self) -> PathBuf {
             PathBuf::new()

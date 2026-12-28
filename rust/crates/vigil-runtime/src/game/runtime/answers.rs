@@ -50,7 +50,11 @@ impl Host for Core {
         if is_valid_ign(name) {
             let line = vigil_formats::servers::report_line(self.servers.report(), name, reason);
             self.pending_reports.push_back(line);
+            self.after_match.note_report(name, self.last_pump_ms);
         }
+    }
+    fn reported(&self) -> Vec<(Vec<u8>, f64)> {
+        self.after_match.reported().to_vec()
     }
     fn open_folder(&mut self, path: &[u8]) {
         self.env.shell_open(path);

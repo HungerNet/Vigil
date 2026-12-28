@@ -134,8 +134,8 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Utilities:** Auto Who, Fast Buy, Party Detector, Party Queue Detector and two denickers — all
-  off until you turn them on.
+- **Utilities:** Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
+  Fast Buy, Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
   bug reports.
 - **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation,

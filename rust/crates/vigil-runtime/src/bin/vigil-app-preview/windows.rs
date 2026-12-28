@@ -447,6 +447,8 @@ struct Preview {
     stage: Option<Stage>,
     /// The host actions the workflows compare (report, folders, new session, trace).
     actions: Vec<Vec<u8>>,
+    /// Whom the interface reported (in every match: the preview has one).
+    reported: Vec<(Vec<u8>, f64)>,
     /// The server's address, as the script says it.
     server: String,
     /// The game the pages are to believe they are in; empty: none, and they say that this is a preview.
@@ -469,6 +471,10 @@ impl Host for Preview {
         println!("[preview] report {}", String::from_utf8_lossy(name));
         let because: &[u8] = if reason.is_empty() { b"" } else { b": " };
         self.actions.push([b"report ", name, because, reason].concat());
+        self.reported.push((name.to_ascii_lowercase(), f64::MAX));
+    }
+    fn reported(&self) -> Vec<(Vec<u8>, f64)> {
+        self.reported.clone()
     }
     fn open_folder(&mut self, path: &[u8]) {
         let path = String::from_utf8_lossy(path).into_owned();
@@ -1084,6 +1090,7 @@ pub fn main() -> ExitCode {
         faces: HashMap::new(),
         stage: None,
         actions: Vec::new(),
+        reported: Vec::new(),
         server: "mc.hypixel.net".into(),
         game: o.game.clone(),
     };
@@ -1180,18 +1187,21 @@ pub fn main() -> ExitCode {
         println!("[preview] {}", p.engine.status().reason);
     }
     let mut tick = 0i64;
-    let mut step = |p: &mut Preview, arena: &mut Arena| {
+    let mut step = |p: &mut Preview, arena: &mut Arena, said: &[u8]| {
         if tick == 20 * 60 {
             arena.end_previous_game();
         }
         arena.step(tick);
-        let f = arena.frame(tick, start + tick as f64 * 50.0);
+        let mut f = arena.frame(tick, start + tick as f64 * 50.0);
+        if !said.is_empty() {
+            f.chat.push(said.to_vec());
+        }
         sync(p);
         p.engine.frame(&f);
         tick += 1;
     };
     for _ in 0..WARM_TICKS {
-        step(&mut p, &mut arena);
+        step(&mut p, &mut arena, b"");
     }
     // A saved profile for Records → Saved, as an earlier game start would have written it. Its name holds a local
     // time, and the frozen references hold the name: the one where they were recorded (UTC−6), in every time zone.
@@ -1252,7 +1262,7 @@ pub fn main() -> ExitCode {
             });
             let now = qpc_ms();
             while now >= next_tick {
-                step(&mut p, &mut arena);
+                step(&mut p, &mut arena, b"");
                 next_tick += 50.0;
             }
             let size = window.size();
@@ -1286,7 +1296,7 @@ pub fn main() -> ExitCode {
     }
     for f in 0..o.frames {
         // The simulation keeps running during the capture.
-        step(&mut p, &mut arena);
+        step(&mut p, &mut arena, b"");
         now += 1000.0 / 60.0;
         set_epoch(&mut ui, &mut p, epoch_start + (now - now_start));
         if f == 1 && menu {
@@ -1302,6 +1312,9 @@ pub fn main() -> ExitCode {
         for s in script.iter().filter(|s| s.frame == f) {
             if s.action == "trace" {
                 emit_trace(&mut ui, &mut p, if s.args.is_empty() { b"state" } else { s.arg(0).as_bytes() });
+            } else if s.action == "said" {
+                // A line of the server's in the chat, with the next tick.
+                step(&mut p, &mut arena, s.arg(0).as_bytes());
             } else {
                 run_script_line(&mut ui, &mut p, s, &records);
             }

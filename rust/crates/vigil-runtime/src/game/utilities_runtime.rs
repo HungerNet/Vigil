@@ -157,6 +157,7 @@ impl UtilitiesRuntime {
             ("utilities.fastBuy.key", "utilities.fastBuy"),
             ("utilities.partyChat.key", "utilities.partyChat"),
             ("utilities.partyQueue.key", "utilities.partyQueue"),
+            ("utilities.autoGg.key", "utilities.autoGg"),
         ] {
             let (Some(k), Some(e)) = (s.index(key), s.index(enabled)) else { continue };
             if s.get(k).i() == vk {
