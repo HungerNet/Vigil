@@ -158,6 +158,7 @@ impl UtilitiesRuntime {
             ("utilities.partyChat.key", "utilities.partyChat"),
             ("utilities.partyQueue.key", "utilities.partyQueue"),
             ("utilities.autoGg.key", "utilities.autoGg"),
+            ("utilities.autoGlhf.key", "utilities.autoGlhf"),
         ] {
             let (Some(k), Some(e)) = (s.index(key), s.index(enabled)) else { continue };
             if s.get(k).i() == vk {

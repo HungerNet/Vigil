@@ -198,7 +198,7 @@ def variant_classes(work, classes, variant):
 # match briefing in chat; without the first-run introduction, which covers the menu in bedwars.
 MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "utilities.fastBuy.key": 0x76,
                  "utilities.partyChat.key": 0x77, "utilities.partyQueue.key": 0x78, "alerts.briefing": 2,
-                 "utilities.autoGg": True, "utilities.autoGg.delay": 0, "utilities.reportReminder": True,
+                 "utilities.autoGlhf": True, "utilities.autoGlhf.delay": 0, "utilities.autoGg": True, "utilities.autoGg.delay": 0, "utilities.reportReminder": True,
                  "utilities.matchSummary": True,
                  "ui.onboarded": True}
 

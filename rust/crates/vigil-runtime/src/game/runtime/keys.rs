@@ -121,13 +121,14 @@ impl Core {
 impl Runtime {
     /// Without a hook of the window: the keys that work outside the menu, asked for with every pump.
     pub(super) fn keys_of_the_game(&mut self, env: &dyn Jni, mc: Obj) {
-        const KEYS: [&str; 6] = [
+        const KEYS: [&str; 7] = [
             "ui.menuKey",
             "utilities.autoWho.key",
             "utilities.fastBuy.key",
             "utilities.partyChat.key",
             "utilities.partyQueue.key",
             "utilities.autoGg.key",
+            "utilities.autoGlhf.key",
         ];
         let c = &mut self.core;
         c.keyboard.take_text(env, mc, c.menu_on_screen);
@@ -326,6 +327,7 @@ impl Runtime {
                     "utilities.fastBuy" => ActivityKind::FastBuy,
                     "utilities.partyChat" => ActivityKind::PartyChat,
                     "utilities.autoGg" => ActivityKind::AutoGg,
+                    "utilities.autoGlhf" => ActivityKind::AutoGlhf,
                     _ => ActivityKind::PartyQueue,
                 };
                 let label = c.settings.get(i).label.clone();

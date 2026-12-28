@@ -156,11 +156,11 @@ pub fn typed_report(typed: &[u8], command: &str, players: &[RuntimePlayer]) -> O
     words.find_map(|w| players.iter().find(|p| p.name.eq_ignore_ascii_case(w))).map(|p| p.name.clone())
 }
 
-/// What is sent for "gg". On Hypixel to everybody, not only to the own team.
-pub fn gg_line(message: &[u8], hypixel: bool) -> Vec<u8> {
+/// What is sent for "gg" and "glhf" (`usual`, where the user's own message is empty). On Hypixel to everybody, not only to the own team.
+pub fn say_line(message: &[u8], usual: &str, hypixel: bool) -> Vec<u8> {
     let text = String::from_utf8_lossy(message);
     let clean: String = text.chars().filter(|c| !c.is_control() && *c != '\u{a7}').collect();
-    let clean = if clean.trim().is_empty() { "gg" } else { clean.trim() };
+    let clean = if clean.trim().is_empty() { usual } else { clean.trim() };
     let line = if hypixel && !clean.starts_with('/') { format!("/achat {clean}") } else { clean.to_owned() };
     line.chars().take(100).collect::<String>().into_bytes()
 }
@@ -280,11 +280,11 @@ mod tests {
 
     #[test]
     fn what_is_said() {
-        assert_eq!(gg_line(b"gg", true), b"/achat gg");
-        assert_eq!(gg_line(b" good game ", false), b"good game");
-        assert_eq!(gg_line(b"", false), b"gg");
-        assert_eq!(gg_line("\u{a7}cgg\n".as_bytes(), false), b"cgg");
-        assert_eq!(gg_line(b"/shout gg", true), b"/shout gg");
-        assert_eq!(gg_line(&[b'g'; 300], true).len(), 100);
+        assert_eq!(say_line(b"gg", "gg", true), b"/achat gg");
+        assert_eq!(say_line(b" good game ", "gg", false), b"good game");
+        assert_eq!(say_line(b"", "glhf", false), b"glhf");
+        assert_eq!(say_line("\u{a7}cgg\n".as_bytes(), "gg", false), b"cgg");
+        assert_eq!(say_line(b"/shout gg", "gg", true), b"/shout gg");
+        assert_eq!(say_line(&[b'g'; 300], "gg", true).len(), 100);
     }
 }

@@ -193,6 +193,31 @@ fn register_utility_settings(s: &mut Settings) {
     );
     grp(s, i, u, false);
     let i = s.add_bool(
+        "utilities.autoGlhf",
+        "Auto GLHF",
+        false,
+        "Says \u{201c}glhf\u{201d} once when a match begins, not when you join one late.",
+    );
+    grp(s, i, u, false);
+    let i = s.add_text(
+        "utilities.autoGlhf.message",
+        "Message",
+        b"glhf",
+        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
+    );
+    grp(s, i, u, true);
+    let i = s.add_int(
+        "utilities.autoGlhf.delay",
+        "Wait",
+        1000,
+        range(0.0, 5000.0, 100.0, 0, "ms"),
+        "How long after the match begins it is said. If you have left the match by then, it is not.",
+    );
+    grp(s, i, u, true);
+    let i =
+        s.add_key("utilities.autoGlhf.key", "Toggle Auto GLHF", 0, "Keyboard shortcut that turns Auto GLHF on or off.");
+    grp(s, i, u, true);
+    let i = s.add_bool(
         "utilities.autoGg",
         "Auto GG",
         false,

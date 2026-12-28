@@ -314,7 +314,7 @@ pub fn setting_row(
                 &mut text,
                 "Not set",
                 match s.key.as_str() {
-                    "utilities.autoGg.message" => Icon::Chat,
+                    "utilities.autoGlhf.message" | "utilities.autoGg.message" => Icon::Chat,
                     _ if secret => Icon::Keyboard,
                     _ => Icon::Search,
                 },

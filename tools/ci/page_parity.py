@@ -104,7 +104,7 @@ VIEWS = [
     ("saved-half-screen", ["--page", "records", "--option", "records=3", "--size", "960x1080"], []),
     ("utilities", ["--page", "utilities"], []),
     ("utilities-on", ["--page", "utilities"],
-     ["0 set utilities.autoGg 1", "0 set utilities.matchSummary 1", "0 set utilities.reportReminder 1"]),
+     ["0 set utilities.autoGlhf 1", "0 set utilities.autoGg 1", "0 set utilities.matchSummary 1", "0 set utilities.reportReminder 1"]),
     ("utilities-below", [*"--page utilities --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("utilities-hypixel", ["--page", "utilities", "--option", "utility-tab=1"], []),
     ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),

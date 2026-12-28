@@ -1,4 +1,4 @@
-//! The helpers after a match (Auto GG, the summary, the report reminder), those for Bed Wars (Auto Who, Fast Buy, Party Detector,
+//! The helpers around a match (Auto GLHF, Auto GG, the summary, the report reminder), those for Bed Wars (Auto Who, Fast Buy, Party Detector,
 //! Party Queue Detector) and the identity tools. Each card says what the tool does, whether it is doing
 //! anything right now, how to toggle it from the game, and what it did recently. What works on Hypixel only
 //! has a tab of its own.
@@ -28,9 +28,10 @@ struct UtilityInfo {
     options: Vec<Option<usize>>,
 }
 
-/// What works on every server, when a match is over.
+/// What works on every server, when a match begins or is over.
 fn of_a_match(k: ActivityKind) -> bool {
-    matches!(k, ActivityKind::AutoGg | ActivityKind::MatchSummary | ActivityKind::ReportReminder)
+    use ActivityKind::{AutoGg, AutoGlhf, MatchSummary, ReportReminder};
+    matches!(k, AutoGlhf | AutoGg | MatchSummary | ReportReminder)
 }
 
 fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
@@ -40,7 +41,12 @@ fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
     if of_a_match(k) {
         // (The end is a line in the chat. Who leaves before it gets the summary and the reminder too.)
         let deaf = live.hosted && !live.chat_reader && k == ActivityKind::AutoGg;
-        return (if deaf { "Chat unavailable" } else { "Ready for the end of a match" }).into();
+        return match k {
+            _ if deaf => "Chat unavailable",
+            ActivityKind::AutoGlhf => "Ready for the next match",
+            _ => "Ready for the end of a match",
+        }
+        .into();
     }
     if live.hosted && !live.hypixel {
         return "Waiting for Hypixel".into();
@@ -71,7 +77,9 @@ fn context_status(k: ActivityKind, on: bool, live: &LiveState) -> String {
                 "Watching \u{b7} mode unknown".into()
             }
         }
-        ActivityKind::AutoGg | ActivityKind::MatchSummary | ActivityKind::ReportReminder => String::new(),
+        ActivityKind::AutoGlhf | ActivityKind::AutoGg | ActivityKind::MatchSummary | ActivityKind::ReportReminder => {
+            String::new()
+        }
     }
 }
 
@@ -81,7 +89,7 @@ fn kind_icon(k: ActivityKind) -> Icon {
         ActivityKind::FastBuy => Icon::Shop,
         ActivityKind::PartyChat => Icon::Party,
         ActivityKind::PartyQueue => Icon::Queue,
-        ActivityKind::AutoGg => Icon::Chat,
+        ActivityKind::AutoGlhf | ActivityKind::AutoGg => Icon::Chat,
         ActivityKind::MatchSummary => Icon::Evidence,
         ActivityKind::ReportReminder => Icon::Report,
     }
@@ -313,7 +321,8 @@ pub fn tab_of(key: &str) -> i32 {
             | "identity.announce"
             | "utilities.matchSummary"
             | "utilities.reportReminder"
-    ) || key.starts_with("utilities.autoGg");
+    ) || key.starts_with("utilities.autoGg")
+        || key.starts_with("utilities.autoGlhf");
     i32::from(!everywhere)
 }
 
@@ -329,7 +338,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     } else {
         let sid = hash_id("utilities-everywhere-scroll");
         let y0 = view.y + begin_scroll(ctx.ui, sid, view);
-        let y = after_a_match(ctx, &live, view.x, y0, view.w - 8.0);
+        let y = around_a_match(ctx, &live, view.x, y0, view.w - 8.0);
         let y = identity_tool(ctx, false, &live, view.x, y + 6.0, view.w - 8.0) + 14.0;
         let y = activity_card(ctx, view.x, y, view.w - 8.0) + 14.0;
         scroll_to_flash(ctx.ui, sid, view, y0);
@@ -337,9 +346,17 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
 }
 
-/// Auto GG over the whole width, and beneath it the summary and the reminder beside each other.
-fn after_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -> f32 {
+/// Auto GLHF and Auto GG beside each other, and beneath them the summary and the reminder.
+fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -> f32 {
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
+    let glhf = UtilityInfo {
+        kind: ActivityKind::AutoGlhf,
+        icon: Icon::Chat,
+        name: "Auto GLHF",
+        enabled: k(ctx, "utilities.autoGlhf"),
+        key: k(ctx, "utilities.autoGlhf.key"),
+        options: vec![k(ctx, "utilities.autoGlhf.message"), k(ctx, "utilities.autoGlhf.delay")],
+    };
     let gg = UtilityInfo {
         kind: ActivityKind::AutoGg,
         icon: Icon::Chat,
@@ -365,14 +382,14 @@ fn after_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) ->
         options: vec![],
     };
     let (gap, mut y) = (14.0, y);
-    let h = card_height(ctx, &gg, w);
-    utility_card(ctx, &gg, Rect::new(x, y, w, h), live);
-    y += h + gap;
     let half = (w - gap) * 0.5;
-    let h = maxf(card_height(ctx, &summary, half), card_height(ctx, &reminder, half));
-    utility_card(ctx, &summary, Rect::new(x, y, half, h), live);
-    utility_card(ctx, &reminder, Rect::new(x + half + gap, y, half, h), live);
-    y + h + gap
+    for (left, right) in [(&glhf, &gg), (&summary, &reminder)] {
+        let h = maxf(card_height(ctx, left, half), card_height(ctx, right, half));
+        utility_card(ctx, left, Rect::new(x, y, half, h), live);
+        utility_card(ctx, right, Rect::new(x + half + gap, y, half, h), live);
+        y += h + gap;
+    }
+    y
 }
 
 /// What only Hypixel has a use for: its Bed Wars helpers and the number denicker.

@@ -223,8 +223,8 @@ WORKFLOWS = {
     ),
     "status": (
         ["--page", "status"],
-        ["2 move 900 700", "3 wheel -2"]
-        + click(40, 1183, 837)           # Open folder
+        ["2 move 900 700", "3 wheel -3"]
+        + click(40, 1183, 828)           # Open folder
         + ["46 move 900 700", "47 wheel -12"]
         + click(84, 1145, 283)           # Save report
         + click(92, 1020, 283),          # Copy report

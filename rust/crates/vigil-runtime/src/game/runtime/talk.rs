@@ -1,10 +1,11 @@
 //! The game's chat: lines read, alerts and briefings written, and `/vigil`.
 
-use super::super::after_match::{gg_line, typed_report};
+use super::super::after_match::{say_line, typed_report};
 use super::super::alerts::{
     ReportClick, alert_marks, build_alert_json, build_alert_legacy, build_reminder_json, chat_prefix,
 };
 use super::super::chat_language::{NickInfo, briefing_line, build_briefing, resolve_player};
+use super::super::greeting::announces_start;
 use super::super::mc::{play_sound, print_chat, print_json_chat, send_chat_message};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::{Core, cat};
@@ -13,6 +14,7 @@ use crate::services::ServicesCaller;
 use crate::utilities::{self, ActivityKind};
 use vigil_detection::matchtracker::matches_game_end;
 use vigil_formats::servers::{Kind, reason_of, report_line};
+use vigil_formats::trace::GameContext;
 use vigil_jni::jni::{Jni, Obj};
 
 /// So many players the reminder names.
@@ -29,10 +31,44 @@ impl Core {
             let pregame = self.context.bedwars_pregame();
             self.utilities.on_chat(c, &self.settings, &line, pregame, self.hypixel, now);
             self.services.on_chat_line(&line);
+            self.hear_the_start(&line, now);
             self.hear_the_end(&line, now);
             if self.pending_chat.len() < 64 {
                 self.pending_chat.push(line);
             }
+        }
+    }
+
+    /// So long to wait before "glhf"; `None`: it is not to be said here.
+    fn glhf_wait(&self) -> Option<f64> {
+        let wanted = self.on("utilities.autoGlhf") && self.servers.kind() != Kind::Smp;
+        wanted.then(|| self.settings.get_number("utilities.autoGlhf.delay", 1000.0))
+    }
+
+    /// The server's word that the match begins. On Hypixel the sidebar says it better.
+    fn hear_the_start(&mut self, line: &[u8], now: f64) {
+        if !self.hypixel && announces_start(line) {
+            let wait = self.glhf_wait();
+            self.greeting.announced(wait, now);
+        }
+    }
+
+    /// "glhf", if the match has just begun.
+    pub(super) fn greet(&mut self, env: &dyn Jni, mc: Obj, context: GameContext, now: f64) {
+        let (wait, pvp) = (self.glhf_wait(), !self.hypixel && self.servers.kind() == Kind::Pvp);
+        self.greeting.place(context, pvp, wait, now);
+        if self.greeting.due(now) && wait.is_some() {
+            self.say(env, mc, ActivityKind::AutoGlhf, "utilities.autoGlhf.message", "glhf", "began");
+        }
+    }
+
+    /// Says a message of the user's as the match began or ended.
+    fn say(&self, env: &dyn Jni, mc: Obj, kind: ActivityKind, setting: &str, usual: &str, when: &str) {
+        let message = self.settings.find(setting).map_or(&b""[..], |s| s.text.as_slice());
+        let line = say_line(message, usual, self.hypixel);
+        if send_chat_message(env, mc, &line) {
+            let said = format!("Sent \u{201c}{}\u{201d} as the match {when}", String::from_utf8_lossy(&line));
+            utilities::add(kind, said, false);
         }
     }
 
@@ -43,11 +79,13 @@ impl Core {
         }
         let gg = self.on("utilities.autoGg").then(|| self.settings.get_number("utilities.autoGg.delay", 1000.0));
         let (count, remind) = (self.host.query_state().match_count, self.on("utilities.reportReminder"));
+        self.greeting.ended();
         self.after_match.ended(count, &self.server_host, gg, remind, now);
     }
 
     /// The world is about to change: what is to be known of the match has to be kept now.
     pub(super) fn leave_the_match(&mut self, now: f64) {
+        self.greeting.world_changed();
         let state = self.host.query_state();
         let playing =
             (state.in_match && self.servers.kind() != Kind::Smp).then_some((state.match_count, state.match_started_ms));
@@ -60,12 +98,7 @@ impl Core {
     /// "gg", and whom the user confirmed and did not report.
     pub(super) fn after_the_match(&mut self, env: &dyn Jni, mc: Obj, now: f64) {
         if self.after_match.gg_due(now) && self.on("utilities.autoGg") {
-            let message = self.settings.find("utilities.autoGg.message").map_or(&b""[..], |s| s.text.as_slice());
-            let line = gg_line(message, self.hypixel);
-            if send_chat_message(env, mc, &line) {
-                let said = format!("Sent \u{201c}{}\u{201d} as the match ended", String::from_utf8_lossy(&line));
-                utilities::add(ActivityKind::AutoGg, said, false);
-            }
+            self.say(env, mc, ActivityKind::AutoGg, "utilities.autoGg.message", "gg", "ended");
         }
         let host = &mut self.host;
         let who = self.after_match.to_remind(&self.server_host, || host.query_players().to_vec(), now);

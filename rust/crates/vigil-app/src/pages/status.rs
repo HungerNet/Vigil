@@ -833,11 +833,14 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let gap = 14.0f32;
     let columns = if (w - gap * 2.0) / 3.0 < 276.0 { 2 } else { 3 };
     let cw = (w - gap * (columns - 1) as f32) / columns as f32;
-    let ch = 246.0f32;
+    // The second row has the utilities: the chat reader, eight of them, and the lobby.
+    let (ch, tall) = (246.0f32, 314.0f32);
     let cards_y = y;
     let place = |i: i32| {
         let (col, row) = ((i % columns) as f32, (i / columns) as f32);
-        Rect::new(area.x + (cw + gap) * col, cards_y + (ch + gap) * row, cw, ch)
+        let below = if row > 1.0 { tall - ch } else { 0.0 };
+        let h = if row == 1.0 { tall } else { ch };
+        Rect::new(area.x + (cw + gap) * col, cards_y + (ch + gap) * row + below, cw, h)
     };
     {
         let ui = &mut *ctx.ui;
@@ -1108,6 +1111,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             ("Fast Buy", on("utilities.fastBuy")),
             ("Party Detector", on("utilities.partyChat")),
             ("Party Queue Detector", on("utilities.partyQueue")),
+            ("Auto GLHF", on("utilities.autoGlhf")),
             ("Auto GG", on("utilities.autoGg")),
             ("Match summary", on("utilities.matchSummary")),
             ("Report reminder", on("utilities.reportReminder")),
@@ -1278,7 +1282,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             host::open_folder(ctx.host, &dir);
         }
     }
-    y += (ch + gap) * (6 / columns) as f32;
+    y += (ch + gap) * (6 / columns) as f32 + tall - ch;
 
     y += diagnostics_card(ctx, area.x, y, w) + gap;
 

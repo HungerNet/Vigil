@@ -1201,6 +1201,18 @@ utilities.partyQueue.key	type=4	label=Toggle Party Queue Detector	group=Utilitie
 utilities.announce	type=0	label=Announce in chat	group=Utilities	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the Utilities page.
 	warning=
+utilities.autoGlhf	type=0	label=Auto GLHF	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Says “glhf” once when a match begins, not when you join one late.
+	warning=
+utilities.autoGlhf.message	type=5	label=Message	group=Utilities	advanced=1	deferred=0	def=0	textDef=glhf	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=What is said. On Hypixel it goes to everybody (/achat), not only to your team.
+	warning=
+utilities.autoGlhf.delay	type=1	label=Wait	group=Utilities	advanced=1	deferred=0	def=1000	textDef=	range=0,5000,100,0,ms	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How long after the match begins it is said. If you have left the match by then, it is not.
+	warning=
+utilities.autoGlhf.key	type=4	label=Toggle Auto GLHF	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Keyboard shortcut that turns Auto GLHF on or off.
+	warning=
 utilities.autoGg	type=0	label=Auto GG	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Says “gg” once when the server announces the end of a match.
 	warning=

@@ -369,11 +369,12 @@ pub enum ActivityKind {
     AutoGg = 4,
     MatchSummary = 5,
     ReportReminder = 6,
+    AutoGlhf = 7,
 }
 
 impl ActivityKind {
     /// Each at the place of its number.
-    pub const ALL: [ActivityKind; 7] = [
+    pub const ALL: [ActivityKind; 8] = [
         ActivityKind::AutoWho,
         ActivityKind::FastBuy,
         ActivityKind::PartyChat,
@@ -381,6 +382,7 @@ impl ActivityKind {
         ActivityKind::AutoGg,
         ActivityKind::MatchSummary,
         ActivityKind::ReportReminder,
+        ActivityKind::AutoGlhf,
     ];
 }
 
@@ -394,6 +396,7 @@ pub fn kind_name(k: ActivityKind) -> &'static str {
         ActivityKind::AutoGg => "Auto GG",
         ActivityKind::MatchSummary => "Match summary",
         ActivityKind::ReportReminder => "Report reminder",
+        ActivityKind::AutoGlhf => "Auto GLHF",
     }
 }
 

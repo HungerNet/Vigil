@@ -25,6 +25,7 @@ use super::chat::ChatReader;
 use super::chat_language::{BriefingClock, HighlightSettings, highlight_trigger};
 use super::class_finder::find_class;
 use super::context::ContextDetector;
+use super::greeting::Greeting;
 use super::jvm::globals;
 use super::mc::{offer_command, print_chat, somebody_is_there};
 use super::minecraft_util::{is_hypixel_server_active, read_minecraft_server_host, update_hypixel_server_whitelist};
@@ -129,6 +130,7 @@ pub struct Core {
     pending_chat: Vec<Vec<u8>>,
     briefing_clock: BriefingClock,
     after_match: AfterMatch,
+    greeting: Greeting,
     last_pump_ms: f64,
     last_hook_try_ms: f64,
     last_chat_ms: f64,
@@ -277,6 +279,7 @@ impl Core {
             pending_chat: Vec::new(),
             briefing_clock: BriefingClock::default(),
             after_match: AfterMatch::default(),
+            greeting: Greeting::default(),
             last_pump_ms: 0.0,
             last_hook_try_ms: 0.0,
             last_chat_ms: 0.0,
@@ -663,6 +666,7 @@ impl Runtime {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
+            c.greet(env, mc, frame.context, now);
             c.after_the_match(env, mc, now);
             c.record_matches(now);
             // (Only the mod looks for one. A tape would not know why this is said.)

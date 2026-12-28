@@ -1,0 +1,167 @@
+//! "glhf" as a match begins. Vigil has to have seen it begin: who joins a game that is under way, or comes back to one, says nothing.
+
+use vigil_formats::trace::GameContext;
+
+/// The same beginning is often announced more than once.
+const ONE_BEGINNING_MS: f64 = 60_000.0;
+
+#[derive(Debug, Default)]
+pub struct Greeting {
+    /// This world was the waiting room of a game.
+    waited: bool,
+    /// A match was seen in this world.
+    played: bool,
+    greeted_ms: Option<f64>,
+    due_ms: Option<f64>,
+}
+
+impl Greeting {
+    /// Where the player is, with every tick. The waiting room that becomes the game is a beginning. On a server for matches (`pvp`), which
+    /// may have no waiting room, the first that is seen of a match is one too. `wait`: so long until it is said; `None`: it is off.
+    pub fn place(&mut self, context: GameContext, pvp: bool, wait: Option<f64>, now: f64) {
+        match context {
+            GameContext::Pregame => self.waited = true,
+            GameContext::InGame => {
+                let first = !std::mem::replace(&mut self.played, true);
+                if std::mem::take(&mut self.waited) || pvp && first {
+                    self.begins(wait, now);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The server's word that the match begins.
+    pub fn announced(&mut self, wait: Option<f64>, now: f64) {
+        self.played = true;
+        self.waited = false;
+        self.begins(wait, now);
+    }
+
+    fn begins(&mut self, wait: Option<f64>, now: f64) {
+        if self.greeted_ms.is_some_and(|then| now - then < ONE_BEGINNING_MS) {
+            return;
+        }
+        self.greeted_ms = Some(now);
+        self.due_ms = wait.map(|wait| now + wait);
+    }
+
+    /// The match is over. The next one may begin in the same world.
+    pub fn ended(&mut self) {
+        (self.greeted_ms, self.due_ms) = (None, None);
+    }
+
+    pub fn world_changed(&mut self) {
+        *self = Greeting::default();
+    }
+
+    /// Whether it is to be said now. Once.
+    pub fn due(&mut self, now: f64) -> bool {
+        self.due_ms.take_if(|due| now >= *due).is_some()
+    }
+}
+
+/// "Match started!", "[Duels] The game has begun". Only a line that says nothing else: players write these words too.
+pub fn announces_start(clean_line: &[u8]) -> bool {
+    const WORDS: [&str; 6] =
+        ["match started", "match has started", "match has begun", "game started", "game has started", "game has begun"];
+    let line = String::from_utf8_lossy(clean_line).to_lowercase();
+    let mut line = line.trim();
+    if let Some((_, rest)) = line.strip_prefix('[').and_then(|l| l.split_once(']')) {
+        line = rest;
+    }
+    let line = line.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let line = ["the ", "your "].iter().find_map(|w| line.strip_prefix(w)).unwrap_or(line);
+    WORDS.iter().filter_map(|w| line.strip_prefix(w)).any(|rest| rest.is_empty() || rest.starts_with(['!', '.']))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use GameContext::{InGame, Lobby, Pregame, Unknown};
+
+    #[test]
+    fn a_waiting_room_that_becomes_the_game() {
+        let mut g = Greeting::default();
+        g.place(Pregame, false, Some(1000.0), 0.0);
+        g.place(Unknown, false, Some(1000.0), 50.0);
+        g.place(InGame, false, Some(1000.0), 100.0);
+        assert!(!g.due(1000.0));
+        assert!(g.due(1100.0) && !g.due(1150.0));
+        g.place(InGame, false, Some(1000.0), 200_000.0);
+        assert!(!g.due(300_000.0), "once a match");
+    }
+
+    #[test]
+    fn a_game_under_way_is_not_greeted() {
+        let mut g = Greeting::default();
+        g.place(InGame, false, Some(0.0), 0.0);
+        assert!(!g.due(100.0), "joined, or come back");
+        g.place(Pregame, false, Some(0.0), 200.0);
+        g.world_changed();
+        g.place(Lobby, false, Some(0.0), 300.0);
+        g.place(InGame, false, Some(0.0), 400.0);
+        assert!(!g.due(500.0), "the waiting room was another world");
+    }
+
+    #[test]
+    fn not_after_the_match_or_in_another_world_or_when_off() {
+        let begun = |wait| {
+            let mut g = Greeting::default();
+            g.place(Pregame, false, wait, 0.0);
+            g.place(InGame, false, wait, 0.0);
+            g
+        };
+        let mut g = begun(Some(1000.0));
+        g.world_changed();
+        assert!(!g.due(2000.0));
+        let mut g = begun(Some(1000.0));
+        g.ended();
+        assert!(!g.due(2000.0));
+        assert!(!begun(None).due(2000.0));
+    }
+
+    #[test]
+    fn servers_for_matches() {
+        let mut g = Greeting::default();
+        g.place(InGame, true, Some(0.0), 0.0);
+        assert!(g.due(0.0), "the first hit");
+        g.ended();
+        g.place(InGame, true, Some(0.0), 50.0);
+        assert!(!g.due(50.0), "the same match, over");
+        g.announced(Some(0.0), 9000.0);
+        assert!(g.due(9000.0), "the next one in the same world");
+        g.announced(Some(0.0), 9100.0);
+        assert!(!g.due(9100.0), "said twice by the server");
+
+        g.world_changed();
+        g.announced(Some(0.0), 10_000.0);
+        assert!(g.due(10_000.0));
+        g.place(InGame, true, Some(0.0), 99_000.0);
+        assert!(!g.due(99_000.0), "the first hit, long after the server's word");
+    }
+
+    #[test]
+    fn the_servers_word() {
+        for line in [
+            "Match started!",
+            "The match has started.",
+            "[Duels] The game has begun",
+            "\u{bb} Your game started! Fight!",
+        ] {
+            assert!(announces_start(line.as_bytes()), "{line}");
+        }
+        for line in [
+            "",
+            "Quill: match started!",
+            "<Quill> the game has started",
+            "[VIP] Quill \u{bb} match started",
+            "The match starts in 5 seconds!",
+            "Match started 3 minutes ago",
+            "Game started by Quill",
+            "A new game has started!",
+        ] {
+            assert!(!announces_start(line.as_bytes()), "{line}");
+        }
+    }
+}

@@ -32,7 +32,7 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each), Behavior, Identity |
 | **Records** | Marked players, saved profiles, exports and imports |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
-| **Utilities** | Two tabs. Every server: Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
+| **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
 | **Settings** | General, Alerts, Keybinds, Suspect Highlight, Exemptions, Appearance, Accessibility, Data, Advanced (everything a player need not know, with one button that resets it), About |
 | **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
 

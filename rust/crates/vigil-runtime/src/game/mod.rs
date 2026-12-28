@@ -10,6 +10,7 @@ pub mod class_finder;
 pub mod context;
 pub mod extras;
 pub mod failure;
+pub mod greeting;
 pub mod hookless;
 pub mod jvm;
 pub mod mc;
