@@ -66,7 +66,7 @@ pub struct HudCtx<'a> {
     pub cache: &'a mut ConfigCache,
     pub now: f64,
     pub life_sec: f32,
-    pub position: i32,
+    pub places: Places,
     pub detailed: bool,
     pub menu_key: String,
     pub show_toasts: bool,
@@ -99,15 +99,84 @@ impl Default for Hud {
     }
 }
 
-/// Where the notification in `slot` stands on the screen (`ui.toastPosition`: top right, top left, bottom right, bottom
-/// left).
-pub fn toast_rect(ui: &Ui, position: i32, detailed: bool, slot: i32) -> Rect {
+/// The width of the cards about a match, and the height that is kept for one: a card hangs from the upper or stands on the lower edge of it.
+pub const CARD_W: f32 = 420.0;
+pub const CARD_ROOM: f32 = 150.0;
+const CARD_MARGIN: f32 = 26.0;
+
+/// Where the user has the overlay: shares of the free room, from the left and from the top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Places {
+    /// `ui.toastPosition`: top right, top left, bottom right, bottom left, or `toast`.
+    pub position: i32,
+    pub toast: [f32; 2],
+    pub card: [f32; 2],
+}
+
+impl Places {
+    pub const CUSTOM: i32 = 4;
+    const CORNERS: [[f32; 2]; 4] = [[1.0, 0.0], [0.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+
+    pub fn of(s: &Settings) -> Places {
+        let share = |key: &str, usual: f64| (s.number(key, usual) as f32).clamp(0.0, 1.0);
+        Places {
+            position: s.number("ui.toastPosition", 0.0) as i32,
+            toast: [share("ui.toastX", 1.0), share("ui.toastY", 0.0)],
+            card: [share("ui.cardX", 0.5), share("ui.cardY", 0.0)],
+        }
+    }
+
+    pub fn toast_share(&self) -> [f32; 2] {
+        usize::try_from(self.position).ok().and_then(|p| Places::CORNERS.get(p)).copied().unwrap_or(self.toast)
+    }
+
+    /// A place in a corner has that corner's name.
+    pub fn named(mut self) -> Places {
+        self.toast = self.toast_share();
+        self.position = Places::CORNERS.iter().position(|c| *c == self.toast).map_or(Places::CUSTOM, |i| i as i32);
+        self
+    }
+
+    /// Whether notifications come from the right side, and whether the next one stands above.
+    pub fn right(&self) -> bool {
+        self.toast_share()[0] > 0.5
+    }
+    pub fn bottom(&self) -> bool {
+        self.toast_share()[1] > 0.5
+    }
+
+    pub fn toast_room(&self, ui: &Ui) -> Rect {
+        Rect::new(0.0, 0.0, ui.r.width(), ui.r.height()).inset(TOAST_MARGIN)
+    }
+
+    pub fn card_room(&self, ui: &Ui) -> Rect {
+        Rect::new(0.0, 0.0, ui.r.width(), ui.r.height()).inset2(TOAST_MARGIN, CARD_MARGIN)
+    }
+
+    /// Whether the cards stand in the lower half.
+    pub fn cards_low(&self) -> bool {
+        self.card[1] > 0.5
+    }
+
+    /// Where a card of this size stands, `beyond` so much of what is nearer to the edge.
+    pub fn card_rect(&self, ui: &Ui, beyond: f32, w: f32, h: f32) -> Rect {
+        let room = self.card_room(ui);
+        let x = room.x + self.card[0] * (room.w - w);
+        let top = room.y + self.card[1] * (room.h - CARD_ROOM);
+        let y = if self.cards_low() { top + CARD_ROOM - beyond - h } else { top + beyond };
+        // None leaves the screen, unless the screen has no room at all.
+        Rect::new(x, y.min(room.b() - h).max(minf(room.y, 8.0)), w, h)
+    }
+}
+
+/// Where the notification in `slot` stands on the screen.
+pub fn toast_rect(ui: &Ui, places: &Places, detailed: bool, slot: i32) -> Rect {
     let (w, h) = TOAST_SIZE[usize::from(detailed)];
-    let stack = TOAST_MARGIN + slot as f32 * (h + TOAST_GAP);
-    let right = position == 0 || position == 2;
+    let (room, share) = (places.toast_room(ui), places.toast_share());
+    let stack = slot as f32 * (h + TOAST_GAP);
     Rect::new(
-        if right { ui.r.width() - w - TOAST_MARGIN } else { TOAST_MARGIN },
-        if position >= 2 { ui.r.height() - stack - h } else { stack },
+        room.x + share[0] * (room.w - w),
+        room.y + share[1] * (room.h - h) + if places.bottom() { -stack } else { stack },
         w,
         h,
     )
@@ -381,8 +450,7 @@ impl Hud {
     fn draw_toasts(&mut self, c: &mut HudCtx<'_>) {
         let t = c.ui.th();
         let checks = c.e.checks();
-        let right = c.position == 0 || c.position == 2;
-        let bottom = c.position >= 2;
+        let (right, bottom) = (c.places.right(), c.places.bottom());
 
         for tt in &mut self.toasts {
             if tt.leaving < 0.0 && c.now - tt.updated > f64::from(Hud::life_of(tt, c.life_sec)) {
@@ -400,7 +468,7 @@ impl Hud {
                 }
                 continue;
             }
-            let place = toast_rect(c.ui, c.position, c.detailed, slot);
+            let place = toast_rect(c.ui, &c.places, c.detailed, slot);
             let dt = c.ui.dt;
             let tt = &mut self.toasts[i];
             if !tt.y.initialized {
@@ -453,10 +521,9 @@ impl Hud {
         }
         // Below them: how many more there are, and with compact ones the key that opens the newest.
         let ui = &mut *c.ui;
-        let next = toast_rect(ui, c.position, c.detailed, slot);
+        let next = toast_rect(ui, &c.places, c.detailed, slot);
         let (y, shown) = (if bottom { next.b() - 24.0 } else { next.y }, self.toasts.iter().any(|tt| tt.leaving < 0.0));
-        let screen = ui.r.width();
-        let at = |w: f32| Rect::new(if right { screen - TOAST_MARGIN - w } else { TOAST_MARGIN }, y, w, 24.0);
+        let at = |w: f32| Rect::new(if right { next.r() - w } else { next.x }, y, w, 24.0);
         if !c.detailed {
             let id = hash_id("toast-key");
             ui.value(id, 0.0);
@@ -499,9 +566,9 @@ impl Hud {
             0.0
         };
         let alpha = inn * (1.0 - out);
-        let y = 26.0 - (1.0 - inn) * motion::travel(26.0) - out * motion::travel(18.0);
+        let away = (1.0 - inn) * motion::travel(26.0) + out * motion::travel(18.0);
         let ui = &mut *c.ui;
-        let bx = Rect::new((ui.r.width() - w) * 0.5, y, w, h);
+        let bx = c.places.card_rect(ui, 0.0, w, h).offset(0.0, if c.places.cards_low() { away } else { -away });
         ui.r.push_alpha(alpha);
         ui.r.shadow(bx, 20.0, 42.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.2 } else { 0.6 }), 14.0, 0.0);
         ui.r.round_rect_gradient(bx, 20.0, t.window_top, t.window_bottom);
@@ -551,9 +618,9 @@ impl Hud {
         let items = [
             if rs.hosted { rs.place.game_in_short() } else { "Attached to the game".to_string() },
             match in_beta(enabled, trial).as_str() {
-                "" => format!("Detection engine \u{b7} {enabled} checks"),
-                all if trial == enabled => format!("Detection engine \u{b7} {enabled} checks {all}"),
-                some => format!("Detection engine \u{b7} {enabled} checks, {some}"),
+                "" => format!("{enabled} checks running"),
+                all if trial == enabled => format!("{enabled} checks {all}"),
+                some => format!("{enabled} checks, {some}"),
             },
             where_,
             "Interface ready".to_string(),
@@ -567,7 +634,16 @@ impl Hud {
             ui.r.push_alpha(k);
             ui.r.circle(rx + 8.0, ry + 8.0, 8.0, t.sev_clear.with_alpha(0.16));
             draw_icon(&mut ui.r, Icon::Check, rx + 2.0, ry + 2.0, 12.0, t.sev_clear, 2.0);
-            txta(ui, ty::SMALL, rx + 24.0, ry + 1.0, item, t.text_muted, Align::Left, w * 0.5 - 40.0);
+            txta(
+                ui,
+                ty::SMALL,
+                rx + 24.0,
+                ry + 1.0,
+                item,
+                t.text_muted,
+                Align::Left,
+                w * 0.5 - if i % 2 == 0 { 40.0 } else { 66.0 },
+            );
             ui.r.pop_alpha();
         }
         divider(ui, bx.x + 22.0, bx.r() - 22.0, bx.b() - 46.0);
@@ -653,19 +729,20 @@ impl Hud {
         end_match_card(ui, bx, age, BRIEFING_LIFE);
     }
 
-    /// The card about a match in the middle of the top, with its heading: the briefing's and the summary's.
+    /// How much of the cards' place the card of the start takes.
+    fn activation_room(&self, now: f64) -> f32 {
+        if now - self.activation_at < f64::from(ACTIVATION_LIFE) { 210.0 } else { 0.0 }
+    }
+
+    /// The card about a match (in the middle of the top, unless the user has moved it), with its heading: the briefing's and the summary's.
     fn begin_match_card(&self, c: &mut HudCtx<'_>, at: f64, life: f32, h: f32, title: &str, line: &str) -> Rect {
-        let (ui, w, age) = (&mut *c.ui, 420.0f32, c.now - at);
+        let (ui, w, age) = (&mut *c.ui, CARD_W, c.now - at);
         let t = ui.th();
         let inn = ease::emphasized(motion::progress(c.now, at, 0.36));
         let out = if age > f64::from(life) { ease::in_out_cubic(((age - f64::from(life)) / 0.35) as f32) } else { 0.0 };
-        let top = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
-        let bx = Rect::new(
-            (ui.r.width() - w) * 0.5,
-            top - (1.0 - inn) * motion::travel(16.0) - out * motion::travel(10.0),
-            w,
-            h,
-        );
+        let away = (1.0 - inn) * motion::travel(16.0) + out * motion::travel(10.0);
+        let place = c.places.card_rect(ui, self.activation_room(c.now), w, h);
+        let bx = place.offset(0.0, if c.places.cards_low() { away } else { -away });
         ui.r.push_alpha(inn * (1.0 - out));
         ui.r.shadow(bx, 18.0, 36.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.18 } else { 0.55 }), 12.0, 0.0);
         ui.r.round_rect_gradient(bx, 18.0, t.window_top, t.window_bottom);
@@ -744,13 +821,13 @@ impl Hud {
         while self.notices.front().is_some_and(|n| c.now - n.born > f64::from(NOTICE_LIFE) + 0.3) {
             self.notices.pop_front();
         }
-        let mut y = if c.now - self.activation_at < f64::from(ACTIVATION_LIFE) { 236.0 } else { 26.0 };
+        let mut beyond = self.activation_room(c.now);
         if c.now - self.briefing_at < f64::from(BRIEFING_LIFE) && !self.briefing.entries.is_empty() {
-            y += 60.0 + BRIEFING_ROWS.min(self.briefing.entries.len() as i32) as f32 * 38.0 + 34.0;
+            beyond += 60.0 + BRIEFING_ROWS.min(self.briefing.entries.len() as i32) as f32 * 38.0 + 34.0;
         }
         let summary = self.summary_height(c.now);
         if summary > 0.0 {
-            y += summary + 14.0;
+            beyond += summary + 14.0;
         }
         let ui = &mut *c.ui;
         for n in &self.notices {
@@ -761,7 +838,9 @@ impl Hud {
             let title_w = tw(ui, ty::BODY_STRONG, &n.title);
             let bw = if n.body.is_empty() { 0.0 } else { tw(ui, ty::SMALL, &n.body) + 12.0 };
             let w = title_w + bw + 58.0;
-            let pill = Rect::new((ui.r.width() - w) * 0.5, y - (1.0 - inn) * motion::travel(8.0), w, 38.0);
+            let away = (1.0 - inn) * motion::travel(8.0);
+            let place = c.places.card_rect(ui, beyond, w, 38.0);
+            let pill = place.offset(0.0, if c.places.cards_low() { away } else { -away });
             ui.r.push_alpha(alpha);
             ui.r.shadow(pill, 19.0, 20.0, Color::new(0.0, 0.0, 0.0, if t.light { 0.14 } else { 0.45 }), 6.0, 0.0);
             ui.r.round_rect(pill, 19.0, t.surface_raised);
@@ -774,8 +853,45 @@ impl Hud {
                 txt(ui, ty::SMALL, pill.x + 52.0 + title_w, pill.cy() - l * 0.5, &n.body, t.text_muted);
             }
             ui.r.pop_alpha();
-            y += 46.0;
+            beyond += 46.0;
         }
-        let _ = minf;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_place_in_a_corner_has_its_name() {
+        let at = |position, toast| Places { position, toast, card: [0.5, 0.0] };
+        assert_eq!(at(3, [0.3, 0.3]).toast_share(), [0.0, 1.0], "a corner does not look at the custom place");
+        assert_eq!(at(Places::CUSTOM, [1.0, 1.0]).named().position, 2);
+        assert_eq!(at(Places::CUSTOM, [0.3, 1.0]).named().position, Places::CUSTOM);
+        assert_eq!(at(-7, [0.3, 1.0]).toast_share(), [0.3, 1.0], "a number that means nothing");
+    }
+
+    #[test]
+    fn the_overlay_stays_on_the_screen() {
+        let mut ui = Ui::new();
+        for (w, h) in [(1600.0, 900.0), (480.0, 270.0)] {
+            ui.r.begin(w as i32, h as i32, 1.0, false);
+            for x in [0.0, 0.3, 0.5, 1.0] {
+                for y in [0.0, 0.49, 0.51, 1.0] {
+                    let p = Places { position: Places::CUSTOM, toast: [x, y], card: [x, y] };
+                    let t = toast_rect(&ui, &p, false, 0);
+                    let c = p.card_rect(&ui, 0.0, CARD_W, CARD_ROOM);
+                    for (what, r) in [("notification", t), ("card", c)] {
+                        assert!(
+                            r.x >= 0.0 && r.y >= 0.0 && r.r() <= w && r.b() <= h,
+                            "{what} at {x}, {y}: {r:?} in {w}x{h}"
+                        );
+                    }
+                    // The second notification stands beside the first, towards the middle.
+                    let next = toast_rect(&ui, &p, false, 1);
+                    assert_eq!(next.y > t.y, !p.bottom());
+                }
+            }
+        }
     }
 }

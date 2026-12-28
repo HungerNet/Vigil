@@ -408,6 +408,7 @@ impl Engine {
         if !self.recording {
             // Tracks keep updating (cheap, keeps history warm) but nothing is judged or recorded.
             self.recent_combat.clear();
+            self.camera.cut();
             return;
         }
 
@@ -506,6 +507,7 @@ impl Engine {
             if self.recent_combat.len() > 64 {
                 self.recent_combat.remove(0);
             }
+            self.film_hit(&ev);
             let ra = self.record_for(ev.attacker);
             let rv = self.record_for(ev.victim);
             self.session.player_mut(ra).stats.hits_landed += 1;
@@ -570,6 +572,8 @@ impl Engine {
             self.put_states(ev.victim, vic_states);
             self.put_states(ev.attacker, att_states);
         }
+
+        self.film_tick();
 
         // Bound timelines.
         for r in self.session.players_mut() {

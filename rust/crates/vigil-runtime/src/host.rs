@@ -293,6 +293,7 @@ pub struct EngineHost {
     declaration: String,
     config: EngineConfig,
     rules: Rules,
+    replays: bool,
     bodies: Vec<(i32, Body)>,
     revision: u64,
     state_rev: u64,
@@ -341,6 +342,7 @@ impl EngineHost {
             declaration: String::new(),
             config,
             rules: Rules::default(),
+            replays: false,
             bodies: Vec::new(),
             revision: 1,
             state_rev: 0,
@@ -393,6 +395,14 @@ impl EngineHost {
     /// The version that is played, and with it what each check may do; an engine that restarts gets it again.
     pub fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
+    }
+
+    /// Whether the engine keeps the seconds around its evidence, for the evidence replays.
+    pub fn set_replays(&mut self, on: bool) {
+        if self.replays != on {
+            self.replays = on;
+            self.rust.set_replays(on);
+        }
     }
 
     /// The bodies of the next frame's players (none in 1.8.9).
@@ -457,7 +467,10 @@ impl EngineHost {
                 self.rust.destroy();
                 false
             }
-            None => true,
+            None => {
+                self.rust.set_replays(self.replays);
+                true
+            }
         }
     }
 

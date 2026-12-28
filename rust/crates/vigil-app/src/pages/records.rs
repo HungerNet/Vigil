@@ -999,6 +999,19 @@ fn snapshot_view(
         let r = ctx.records.export_saved(id);
         ctx.records.announce(r, ctx.ui.time);
     }
+    ax -= 40.0;
+    if icon_button(
+        ctx.ui,
+        hash_id_seed("snap-card", ih),
+        Rect::new(ax, ay, 34.0, 34.0),
+        Icon::Picture,
+        "Evidence card: a picture with the strongest evidence, to send to others",
+        false,
+    ) {
+        let version = s(&s_.vigil_version).into_owned();
+        let r = ctx.records.save_card(ctx.e, p, &version, s_.saved_at_epoch_ms);
+        ctx.records.announce(r, ctx.ui.time);
+    }
     if let Some(li) = ctx.e.session().find(&p.key) {
         let live_key = ctx.e.session().player(li).key.clone();
         let bw = button_width(ctx.ui, "Live profile", true);
@@ -1035,20 +1048,27 @@ fn snapshot_view(
         txta(ctx.ui, ty::CAPTION, area.x + 6.0, y, &d, t.sev_notice, Align::Left, area.w - 12.0);
         y += 20.0;
     }
+    saved_tabs(ctx, snap, Rect::new(area.x, y, area.w, area.b() - y));
+    (false, saved_note)
+}
+
+/// What a saved profile holds, as a live one shows it: also for the profiles kept with a match.
+pub fn saved_tabs(ctx: &mut Ctx<'_>, snap: &Snapshot, area: Rect) {
+    let (s_, p) = (&snap.profile, &snap.record);
     let tab_labels = vec!["Summary".to_string(), "Evidence".to_string(), "Behavior".to_string()];
     let mut tab = match ctx.state.snapshot_tab {
         ProfileTab::Evidence => 1,
         ProfileTab::Behavior => 2,
         _ => 0,
     };
-    tabs(ctx.ui, hash_id("snap-tabs"), area.x + 6.0, y + 6.0, &tab_labels, &mut tab);
+    tabs(ctx.ui, hash_id("snap-tabs"), area.x + 6.0, area.y + 6.0, &tab_labels, &mut tab);
     ctx.state.snapshot_tab = match tab {
         1 => ProfileTab::Evidence,
         2 => ProfileTab::Behavior,
         _ => ProfileTab::Summary,
     };
-    divider(ctx.ui, area.x, area.r(), y + 34.0);
-    let content = Rect::new(area.x, y + 46.0, area.w, area.b() - y - 46.0);
+    divider(ctx.ui, area.x, area.r(), area.y + 34.0);
+    let content = Rect::new(area.x, area.y + 46.0, area.w, area.h - 46.0);
     let (now, start, snapshot) = (ctx.now_ms, ctx.session_start_override, ctx.snapshot);
     ctx.now_ms = if s_.captured_at_ms > 0.0 { s_.captured_at_ms } else { p.last_seen_ms };
     ctx.session_start_override = s_.session_start_ms;
@@ -1061,7 +1081,6 @@ fn snapshot_view(
     ctx.now_ms = now;
     ctx.session_start_override = start;
     ctx.snapshot = snapshot;
-    (false, saved_note)
 }
 
 // ── Player picker (shared) ────────────────────────────────────────────────────────────────────

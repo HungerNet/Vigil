@@ -21,12 +21,16 @@ pub struct Flagged {
     /// The check that was surest.
     pub check: &'static str,
     pub confidence: f32,
+    /// What that alert said.
+    pub reasons: Vec<Text>,
     pub marks: PlayerMarks,
     pub reported: bool,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct MatchSummary {
+    /// When it began, on the engine's clock.
+    pub from_ms: f64,
     pub mode: String,
     pub length_ms: f64,
     pub players: usize,
@@ -114,6 +118,7 @@ impl Follower {
             });
             if a.confidence > flagged[i].confidence {
                 flagged[i].confidence = a.confidence;
+                flagged[i].reasons = if a.reasons.is_empty() { vec![a.summary.clone()] } else { a.reasons.clone() };
                 flagged[i].check =
                     usize::try_from(a.check).ok().and_then(|c| e.checks().get(c)).map_or("", |c| c.base.name);
             }
@@ -123,6 +128,7 @@ impl Follower {
         names.sort_unstable();
         names.dedup();
         Some(MatchSummary {
+            from_ms: from,
             mode: self.mode.clone(),
             length_ms: to - from,
             players: self.players,

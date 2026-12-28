@@ -1,7 +1,7 @@
 # Code signing policy
 
 **Today, Vigil's releases carry no Windows signature.** Windows therefore says "Unknown publisher" at the first start. Until that changes, compare your download with
-the release's `SHA256SUMS` ([README](../README.md#antivirus)).
+the release's `SHA256SUMS`: [the guide](ANTIVIRUS.md) says how, and what to click when something warns you.
 
 This page is what a signature will stand for once there is one.
 

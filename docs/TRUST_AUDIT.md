@@ -47,8 +47,9 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 
 ## Recommendations (in order of impact)
 
-1. **Sign both binaries with an Authenticode certificate** (an EV certificate gives immediate
-   SmartScreen reputation). Sign `Vigil.dll` *before* it is embedded, then sign `Vigil.exe`.
+1. **Sign both binaries with an Authenticode certificate** (for instance Microsoft's Artifact Signing). Then
+   reputation grows with the signature instead of starting at zero with each release. An expensive EV certificate
+   [no longer skips the warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). Sign `Vigil.dll` *before* it is embedded, then sign `Vigil.exe`.
    The build already produces stable metadata for this.
 2. **Submit each release to Microsoft** at the Defender false-positive portal
    (microsoft.com/wdsi/filesubmission) as "Software developer — incorrectly detected". Include

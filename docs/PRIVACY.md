@@ -34,7 +34,9 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 |---|---|
 | `config.json` | Your settings, and your Bordic key if you entered one |
 | `history` | Players with something against them: names, sessions, detections, the highest suspicion; and whom you marked, with your notes. The first part is on from the start: Settings → Data → Player history |
-| `profiles`, `exports`, `imports` | Player records that you saved, exported or were given |
+| `history/matches.json`, `matches` | Your past matches: when, how long, on which server and in which mode, and what Vigil had on the players it flagged. At most 500 matches, and the players of the latest ones (100 at most). On from the start: Settings → Data → Match history |
+| `cards` | Evidence cards that you saved: pictures with a player's name and Vigil's evidence |
+| `profiles`, `exports`, `imports` | Player records that you saved, exported or were given. With "Evidence replays" on (Settings → Data), a record also holds the seconds around each piece of evidence: where the players near it stood and looked, with their names |
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |

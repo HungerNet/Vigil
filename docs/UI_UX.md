@@ -19,7 +19,7 @@ through the window-procedure hook.
 | No bands | `vigil-ui/src/dither.rs` | The window's background passes through few steps of brightness, each a visible stripe. Its pixels are mixed from two neighbouring steps instead, and a faint grain hides the steps of the blur |
 | Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in five packs; off until the user wants them. What happened out of view is never cut off by a click |
 | Widgets | `vigil-ui/src/widgets` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
-| Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, seven pages |
+| Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, eight pages |
 
 Layout is in density-independent units; the scale follows the window height and the user's
 *Interface scale* setting (from half to twice the size, but never so large that the window does not hold it).
@@ -29,8 +29,9 @@ Layout is in density-independent units; the scale follows the window height and 
 | Page | Purpose |
 |---|---|
 | **Overview** | One question: who is worth a look? One list (most suspicious or latest first), each player with the reason and what is left to do ("Decide", or the mark you set); above it how many are in this game, to decide and decided |
-| **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each), Behavior, Identity |
+| **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each, and a replay of the seconds around it), Behavior, Identity |
 | **Records** | Marked players, saved profiles, exports and imports |
+| **Matches** | Past matches: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
 | **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
 | **Settings** | General, Alerts, Keybinds, Suspect Highlight, Exemptions, Appearance, Accessibility, Data, Advanced (everything a player need not know, with one button that resets it), About |
@@ -61,7 +62,7 @@ The menu key also closes the menu, unless a text field has the keyboard.
 - Category → module → settings drill-down with inline toggles in the list.
 - Search over check names and summaries.
 - Presets before knobs; a check's advanced settings behind a disclosure, all others in one section of Settings.
-- Keyboard: `Ctrl+1…7` switches pages, `Esc` closes popups, then fields, then the menu.
+- Keyboard: `Ctrl+1…8` switches pages, `Esc` closes popups, then fields, then the menu.
 
 ## Education
 
@@ -108,7 +109,8 @@ automatically on light surfaces to keep contrast.
 ## In game
 
 - **Alerts** on the screen, three at most. Compact (the default): who, which check, and why, in two lines; one line below them names
-  the key and the player it opens. Detailed: the confidence of the last minute as well. The corner and the time are settings.
+  the key and the player it opens. Detailed: the confidence of the last minute as well. The corner and the time are settings,
+  and "Move the overlay" (Settings → Alerts, `vigil-app/src/overlay_editor.rs`) puts them, and the cards about a match, anywhere. A place is a share of the free room, so it fits every size of the window.
 - **Chat alert**: `[Vigil] Name · Check 82%`; hover shows the evidence; click reports the player (or
   opens them in Vigil when *Click to report* is off). A report is the server's command: `/wdr <player>` on Hypixel, `/report <player>` elsewhere, or what
   the server's profile says; one with `<reason>` in it asks for the reason first.
@@ -116,6 +118,14 @@ automatically on light surfaces to keep contrast.
   click for each player you confirmed but have not reported.
 - **Suspect Highlight**: outlines players above the threshold in world space, colored from
   amber to red by suspicion, with an optional faint tinted volume.
+
+## Replays and cards
+
+- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, from above or from the side: where the suspect and the target
+  stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read
+  anyway, in 12 MB of memory at most for all players together; no check reads them. A saved or exported profile holds them, too.
+- **Evidence card** (`vigil-app/src/evidence_card.rs`): one click draws a picture of 1280×720 in the user's theme, with the player's name, Vigil's confidence, the strongest evidence, a still of the replay
+  and the date. It is saved to `cards`, and on Windows copied as well, to be pasted.
 
 ## Verification
 

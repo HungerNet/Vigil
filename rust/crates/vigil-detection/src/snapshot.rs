@@ -161,6 +161,7 @@ pub fn profile_record(r: &PlayerRecord) -> profile::PlayerRecord {
             reach_recent: s.reach_recent.iter().copied().collect(),
             speed_recent: s.speed_recent.iter().copied().collect(),
         },
+        clips: r.clips.iter().cloned().collect(),
     }
 }
 

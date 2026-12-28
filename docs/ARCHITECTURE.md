@@ -195,6 +195,9 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `history/players.json` | The Rust engine's session | cross-session player history | — |
 | `history/marks.json` | The Rust engine's marks (the Rust interface edits the engine after its frame); without a running engine, the interface's own store | format 2 (watch, confirmed, exempt, notes) | Format 1 loads; newer formats open read-only |
 | `profiles/*.json` | The Rust interface's records service (`SnapshotStore`) | `vigil-profile` format 1 | Checks referenced by id; newer formats refused with a message |
+| `history/matches.json` | The Rust interface's records service (`matches.rs`) | the past matches, at most 500 | Optional (Settings → Data) |
+| `matches/*.json` | The same | `vigil-profile` format 1: the flagged players as they were when a match ended | At most 5 for each match, and 100 in all; the oldest go |
+| `cards/*.png` | The same | evidence cards (`evidence_card.rs`) | Only what the user saves |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
 | `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Data changes. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |

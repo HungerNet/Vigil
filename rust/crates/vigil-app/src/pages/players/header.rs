@@ -2,7 +2,7 @@
 
 use super::cat;
 use super::popovers::{What, more_menu, why_popover};
-use crate::common::{confidence_trend, player_avatar, presence_label, trend_label};
+use crate::common::{confidence_trend, epoch_now_ms, player_avatar, presence_label, trend_label};
 use crate::host;
 use crate::pages::servers::report_here;
 use crate::state::{Ctx, MarkEdit, lh, s, txt, txta};
@@ -37,7 +37,7 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     let compact = {
         let ui = &mut *ctx.ui;
         let confirm = button_width(ui, confirm_label, true) + 6.0;
-        let buttons = button_width(ui, "Report", true) + 10.0 + 34.0 + confirm + 2.0 * 40.0;
+        let buttons = button_width(ui, "Report", true) + 10.0 + 34.0 + confirm + 3.0 * 40.0;
         nx + ui.fonts.width(&ty::HEADING, &name) + 12.0 > ax - buttons
     };
     if !p.local {
@@ -179,6 +179,13 @@ pub(super) fn profile_header(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     ax -= 34.0;
     if icon_button(ctx.ui, hash_id_seed("copy", kh), Rect::new(ax, ay, 34.0, 34.0), Icon::Copy, "Copy name", false) {
         vigil_ui::sys::copy_to_clipboard(&p.name);
+    }
+    ax -= 40.0;
+    let card_tip = "Evidence card: a picture with the strongest evidence, to send to others";
+    let card_r = Rect::new(ax, ay, 34.0, 34.0);
+    if icon_button(ctx.ui, hash_id_seed("card", kh), card_r, Icon::Picture, card_tip, false) {
+        let res = ctx.records.save_card(ctx.e, p, ctx.version, epoch_now_ms());
+        ctx.records.announce(res, ctx.ui.time);
     }
     if !p.local {
         why_popover(ctx, p, confirm_r, What::Confirm);

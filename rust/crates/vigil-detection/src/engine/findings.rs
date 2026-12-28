@@ -81,6 +81,7 @@ impl Engine {
             &ev.summary,
         ));
         self.session.count_evidence();
+        self.film(subject, ri, &ev.target, contribution);
 
         if c_debug {
             let subject_name = self.tracked.get(&subject).expect("tracked").track.name().to_vec();

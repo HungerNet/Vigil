@@ -20,6 +20,7 @@ use crate::common::{
 };
 use crate::host::{self};
 use crate::onboarding;
+use crate::overlay_editor;
 use crate::pages::settings::{reveal_setting, section_by_name, section_count, section_name};
 use crate::settings::SettingType;
 use crate::state::{Ctx, PAGE_COUNT, Page, ProfileTab, s, txt, txta};
@@ -48,6 +49,7 @@ pub enum Act {
     NewSession,
     OpenDataFolder,
     ReplayIntro,
+    MoveOverlay,
     Monitoring(bool),
     AddByName,
     Evidence(Text, u64),
@@ -406,6 +408,17 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     );
     add(
         &mut out,
+        r(
+            ACTIONS,
+            Icon::Move,
+            "Move the overlay".into(),
+            "Drag notifications and cards to their place".into(),
+            Act::MoveOverlay,
+        ),
+        "position hud notification toast card screen drag place custom",
+    );
+    add(
+        &mut out,
         r(ACTIONS, Icon::Play, "Replay the introduction".into(), "The first-run tour".into(), Act::ReplayIntro),
         "onboarding tour help tutorial",
     );
@@ -544,6 +557,7 @@ pub fn run(ctx: &mut Ctx<'_>, act: Act) {
             let d = host::data_directory(ctx.host);
             host::open_folder(ctx.host, &d);
         }
+        Act::MoveOverlay => overlay_editor::open(ctx),
         Act::ReplayIntro => {
             onboarding::repeat(ctx);
         }

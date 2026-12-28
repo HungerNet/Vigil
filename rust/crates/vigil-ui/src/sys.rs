@@ -668,6 +668,51 @@ pub fn copy_to_clipboard(text: &[u8]) {
     CloseClipboard();
 }
 
+/// A picture for programs that take one with Ctrl+V: `rgba` has its rows from the top. Whether it is there now.
+pub fn copy_picture(w: usize, h: usize, rgba: &[u8]) -> bool {
+    const CF_DIB: u32 = 8;
+    const HEADER: usize = 40;
+    if w == 0 || h == 0 || rgba.len() != w * h * 4 || w > 16384 || h > 16384 {
+        return false;
+    }
+    if own_clipboard().is_some() {
+        use_own_clipboard(ClipboardImport { files: Vec::new(), text: format!("a picture of {w} x {h}").into_bytes() });
+        return true;
+    }
+    // A BITMAPINFOHEADER: 32 bits each pixel, not compressed, rows from the bottom.
+    let mut dib = Vec::with_capacity(HEADER + rgba.len());
+    dib.extend_from_slice(&(HEADER as u32).to_le_bytes());
+    dib.extend_from_slice(&(w as i32).to_le_bytes());
+    dib.extend_from_slice(&(h as i32).to_le_bytes());
+    dib.extend_from_slice(&[1, 0, 32, 0]);
+    dib.resize(HEADER, 0);
+    for row in rgba.chunks_exact(w * 4).rev() {
+        dib.extend(row.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], 255]));
+    }
+    if OpenClipboard(0) == 0 {
+        return false;
+    }
+    EmptyClipboard();
+    let mut there = false;
+    // SAFETY: the locked block has `dib.len()` bytes, and exactly those are written; it is handed to the clipboard or freed.
+    unsafe {
+        let mem = GlobalAlloc(GMEM_MOVEABLE, dib.len());
+        if mem != 0 {
+            let p = GlobalLock(mem) as *mut u8;
+            if !p.is_null() {
+                std::ptr::copy_nonoverlapping(dib.as_ptr(), p, dib.len());
+                GlobalUnlock(mem);
+                there = SetClipboardData(CF_DIB, mem) != 0;
+            }
+            if !there {
+                GlobalFree(mem);
+            }
+        }
+    }
+    CloseClipboard();
+    there
+}
+
 /// What the clipboard holds for an import: up to 32 files copied in Explorer (`CF_HDROP`), or else its text as UTF-8 (under 9
 /// MB). File names stay wide paths, so a file opens whatever its name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

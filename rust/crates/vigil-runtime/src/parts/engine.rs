@@ -192,6 +192,15 @@ impl RustEngine {
         self.tell(ops::ENGINE_SET_PATHS, "the file paths", inputs, |e| e.set_paths(history, marks, journal))
     }
 
+    /// Whether the engine keeps the seconds around what it counts ([`vigil_detection::engine::clips`]). Nothing that it finds depends
+    /// on this, so it is not on the tape.
+    pub fn set_replays(&mut self, on: bool) {
+        let _ = self.part.enter(|e| {
+            e.engine_mut().set_replays(on);
+            Ok(())
+        });
+    }
+
     pub fn edit_marks(&mut self, e: &MarkEdit) -> bool {
         let mut r = Record::default();
         r.u32(e.op);

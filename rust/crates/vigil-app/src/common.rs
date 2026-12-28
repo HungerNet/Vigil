@@ -26,6 +26,7 @@ pub fn page_title(p: Page) -> &'static str {
         Page::Overview => "Overview",
         Page::Players => "Players",
         Page::Records => "Records",
+        Page::Matches => "Matches",
         Page::Checks => "Checks",
         Page::Utilities => "Utilities",
         Page::Settings => "Settings",
@@ -36,7 +37,7 @@ pub fn page_title(p: Page) -> &'static str {
 pub fn page_section(p: Page) -> &'static str {
     match p {
         Page::Overview => "Monitor",
-        Page::Players | Page::Records => "Investigate",
+        Page::Players | Page::Records | Page::Matches => "Investigate",
         Page::Checks | Page::Utilities | Page::Settings => "Configure",
         Page::Status => "System",
     }
@@ -47,6 +48,7 @@ pub fn page_purpose(p: Page) -> &'static str {
         Page::Overview => "What is happening right now.",
         Page::Players => "Everyone Vigil has observed. Open a profile to investigate.",
         Page::Records => "Players you confirmed, watch or exempted, and saved profiles. Kept across sessions.",
+        Page::Matches => "Your past matches, who was flagged in them, and how often that happens on each server.",
         Page::Checks => "What Vigil looks for and how much evidence it needs before it speaks.",
         Page::Utilities => "Optional helpers and identity tools. Turn on what you like.",
         Page::Settings => "Alerts, scope, keybinds, appearance and data. Changes save automatically.",
@@ -59,6 +61,7 @@ pub fn page_icon(p: Page) -> Icon {
         Page::Overview => Icon::Overview,
         Page::Players => Icon::Players,
         Page::Records => Icon::Records,
+        Page::Matches => Icon::History,
         Page::Checks => Icon::Checks,
         Page::Utilities => Icon::Utilities,
         Page::Settings => Icon::Settings,
@@ -163,7 +166,8 @@ pub fn ago_label(now_ms: f64, then_ms: f64) -> String {
     if s < 3600.0 {
         return format!("{}m ago", trunc(s / 60.0) as i32);
     }
-    format!("{}h ago", trunc(s / 3600.0) as i32)
+    let hours = trunc(s / 3600.0) as i32;
+    if hours < 48 { format!("{hours}h ago") } else { format!("{}d ago", hours / 24) }
 }
 
 /// The wall clock the labels read: the tests set one; 0 (the default, and always in the game) reads the system clock.

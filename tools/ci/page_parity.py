@@ -11,7 +11,7 @@ compares both. Nothing differs from run to run, so the tolerance is 0.
 
   views     every page, tab, overlay and state under every theme at 0.8 and 1.4, and at 1.0 under
             theme 0; the state, focus and labels probes after the capture
-  keyboard  scripted key sequences (Tab, Shift+Tab, Ctrl+1..7, Ctrl+K, /, arrows, Enter, Backspace,
+  keyboard  scripted key sequences (Tab, Shift+Tab, Ctrl+1..8, Ctrl+K, /, arrows, Enter, Backspace,
             Escape layering) with a probe after every key
   search    a corpus of queries; the result lists (group, score, title, subtitle)
 
@@ -70,6 +70,10 @@ VIEWS = [
     ("player-summary-watched", ["--page", "players", "--player", "Morrow"], []),
     ("player-evidence", ["--page", "players", "--player", "Kestrel", "--tab", "evidence"], []),
     ("player-evidence-details", ["--page", "players", "--player", "Kestrel", "--tab", "evidence", "--option", "details"], []),
+    ("replay", [*"--page players --player Kestrel --tab evidence --option replay=35".split()], []),
+    ("replay-side", [*"--page players --player Kestrel --tab evidence --option replay=35side".split()], []),
+    ("replay-playing", [*"--page players --player Morrow --tab evidence --option replay=35 --frames 90".split()], ["40 key 32"]),
+    ("replay-half-screen", [*"--page players --player Kestrel --tab evidence --option replay=35 --size 960x1080".split()], []),
     ("player-behavior", ["--page", "players", "--player", "Kestrel", "--tab", "behavior"], []),
     ("player-identity", ["--page", "players", "--player", "Kestrel", "--tab", "identity"], []),
     ("player-confirm", ["--page", "players", "--player", "Morrow", "--option", "confirm"], []),
@@ -86,6 +90,9 @@ VIEWS = [
     ("records-3", ["--page", "records", "--option", "records=3"], []),
     ("records-saved-open", ["--page", "records", "--option", "records=1"], ["3 key 40", "5 key 13"]),
     ("records-add", ["--page", "records", "--option", "add"], ["3 char Ves"]),
+    ("matches", ["--page", "matches"], []),
+    ("matches-servers", ["--page", "matches"], ["8 move 703 276", "9 down 703 276", "10 up 703 276", "11 move 5 5"]),
+    ("matches-half-screen", ["--page", "matches", "--size", "960x1080"], []),
     ("checks", ["--page", "checks"], []),
     ("checks-scrolled", ["--page", "checks", "--mouse", "800,600", "--wheel", "-6", "--frames", "60"], []),
     # A newer version: the checks that only it has, those in beta, and the ones that rest with each kind of combat.
@@ -133,6 +140,13 @@ VIEWS = [
     ("hud-late", ["--hud", "--frames", "600"], []),
     ("hud-detailed", ["--hud"], ["0 set ui.toastSize 1"]),
     ("hud-below", ["--hud"], ["0 set ui.toastPosition 3"]),
+    ("hud-moved", ["--hud", "--frames", "40"],
+     ["0 set ui.toastPosition 4", "0 set ui.toastX 0.3", "0 set ui.toastY 0.8", "0 set ui.cardX 0.9", "0 set ui.cardY 1",
+      "2 notify Profile saved|Kestrel was saved to Records."]),
+    ("activation-moved", ["--activation", "--frames", "40"], ["0 set ui.cardX 0", "0 set ui.cardY 0.8"]),
+    ("move-overlay", ["--page", "settings", "--section", "alerts", "--option", "move-overlay"], []),
+    ("move-overlay-detailed", ["--page", "settings", "--section", "alerts", "--option", "move-overlay"],
+     ["0 set ui.toastSize 1", "0 set ui.toastPosition 3", "0 set ui.cardY 1"]),
     ("hud-summary", ["--hud", "--frames", "60"],
      ["0 set utilities.matchSummary 1", "3 said Winner:"]),
     ("activation", ["--activation", "--frames", "40"], []),
@@ -180,10 +194,15 @@ KEYBOARD = [
     ("kb-overview-tab", ["--page", "overview"], keys(3, *([TAB] * 14), *([STAB] * 4))),
     ("kb-players-tab", ["--page", "players", "--player", "Kestrel"], keys(3, *([TAB] * 16), *([STAB] * 3))),
     ("kb-records-tab", ["--page", "records"], keys(3, *([TAB] * 10), STAB)),
+    ("kb-matches-arrows", ["--page", "matches"], keys(3, VK_DOWN, VK_DOWN, VK_UP, VK_RETURN, VK_BACK)),
+    ("kb-escape-replay", ["--page", "players", "--player", "Kestrel", "--tab", "evidence", "--option", "replay=35"],
+     keys(3, VK_RIGHT, VK_LEFT, VK_ESCAPE, VK_ESCAPE)),
+    ("kb-escape-overlay", ["--page", "settings", "--section", "alerts", "--option", "move-overlay"],
+     keys(3, TAB, VK_DOWN, VK_ESCAPE, VK_ESCAPE)),
     ("kb-checks-tab", ["--page", "checks"], keys(3, *([TAB] * 12), STAB)),
     ("kb-settings-tab", ["--page", "settings", "--section", "appearance"], keys(3, *([TAB] * 14), *([STAB] * 3))),
     ("kb-status-tab", ["--page", "status"], keys(3, *([TAB] * 8))),
-    ("kb-pages", ["--page", "overview"], keys(3, *[(48 + n, "ctrl") for n in (2, 3, 4, 5, 6, 7, 1)], VK_BACK, VK_BACK)),
+    ("kb-pages", ["--page", "overview"], keys(3, *[(48 + n, "ctrl") for n in (2, 3, 4, 5, 6, 7, 8, 1)], VK_BACK, VK_BACK)),
     ("kb-players-arrows", ["--page", "players"], keys(3, VK_DOWN, VK_DOWN, VK_DOWN, VK_UP, VK_RETURN, VK_BACK)),
     ("kb-records-arrows", ["--page", "records", "--option", "records=1"], keys(3, VK_DOWN, VK_RETURN, VK_BACK)),
     ("kb-search", ["--page", "overview"], keys(3, (75, "ctrl")) + ["10 char kes"] + keys(12, VK_DOWN, VK_UP, VK_RETURN)),
@@ -204,13 +223,14 @@ SEARCH_QUERIES = [
     "reach", "aura", "kill", "autoclick", "velocity", "scaffold", "contrast", "theme", "focus ring", "scale",
     "ui.theme", "alerts.", "toast", "sound", "keybind", "menu key", "overview", "players", "records", "checks",
     "utilities", "settings", "status", "monitor", "new session", "data folder", "intro", "add", "watch",
-    "confirm", "evidence", "export", "import", "about", "version", "zzzzqq", " ", "  kes  ", "%", "a" * 300,
+    "confirm", "matches", "move the overlay", "evidence", "export", "import", "about", "version", "zzzzqq", " ", "  kes  ", "%", "a" * 300,
     "é", "—", "..", "\\", "Ke st", "1", "0.5",
 ]
 
 
 def run(cmd):
-    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # A past match's day is shown in local time: always the zone of the reference.
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, TZ="CST6CDT"))
     return r.returncode, r.stdout.decode("utf-8", "replace")
 
 

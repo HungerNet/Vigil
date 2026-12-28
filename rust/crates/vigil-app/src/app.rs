@@ -19,27 +19,29 @@ use vigil_ui::widgets::{
 };
 
 use crate::common::{
-    HealthLevel, beta, beta_checks, compute_health, health_color, page_icon, page_section, page_title, set_beta,
+    HealthLevel, beta, beta_checks, compute_health, epoch_now_ms, health_color, page_icon, page_section, page_title,
+    set_beta,
 };
 use crate::host::{self, ActivityKind, Host};
-use crate::hud::{Hud, HudCtx};
+use crate::hud::{Hud, HudCtx, Places};
 use crate::marked::Marked;
 use crate::match_summary::Follower;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
 use crate::suspicion::build_briefing;
-use crate::{common, onboarding, pages, search, suspicion};
+use crate::{common, onboarding, overlay_editor, pages, search, suspicion};
 
 struct RailItem {
     page: Page,
     group: Option<&'static str>,
 }
 
-const RAIL: [RailItem; 6] = [
+const RAIL: [RailItem; 7] = [
     RailItem { page: Page::Overview, group: Some("MONITOR") },
     RailItem { page: Page::Players, group: Some("INVESTIGATE") },
     RailItem { page: Page::Records, group: None },
+    RailItem { page: Page::Matches, group: None },
     RailItem { page: Page::Checks, group: Some("CONFIGURE") },
     RailItem { page: Page::Utilities, group: None },
     RailItem { page: Page::Settings, group: None },
@@ -124,6 +126,8 @@ pub struct App {
     briefing_due_ms: f64,
     briefing_scene: i32,
     matches: Follower,
+    /// When the history last asked who was reported.
+    reports_asked_at: f64,
     last_scene: i32,
     pending_tabs: i32,
     pending_edit: bool,
@@ -183,6 +187,7 @@ impl App {
             briefing_due_ms: -1.0,
             briefing_scene: -1,
             matches: Follower::default(),
+            reports_asked_at: -100.0,
             last_scene: -1,
             pending_tabs: 0,
             pending_edit: false,
@@ -310,7 +315,19 @@ impl App {
                 }
             }
         }
-        if let Some(sum) = self.matches.follow(e, h).filter(|_| self.i("utilities.matchSummary") != 0) {
+        let ended = self.matches.follow(e, h);
+        if let Some(sum) = ended.as_ref().filter(|_| self.i("data.matches") != 0) {
+            self.records.matches.add(sum, e, h, epoch_now_ms());
+        }
+        if self.records.matches.has_work() {
+            let cat = self.records.catalog(e);
+            self.records.matches.work(e, &cat, &self.version);
+        }
+        if self.ui.time - self.reports_asked_at >= 2.0 && self.records.matches.may_be_reported() {
+            self.reports_asked_at = self.ui.time;
+            self.records.matches.note_reported(&host::reported(h));
+        }
+        if let Some(sum) = ended.filter(|_| self.i("utilities.matchSummary") != 0) {
             let line = format!("{} \u{b7} {}", sum.headline(), sum.outcome());
             host::activity_add(h, ActivityKind::MatchSummary, &line);
             if !self.shell.open {
@@ -450,7 +467,7 @@ impl App {
         } else {
             crate::marked::draw(&mut self.ui.r, &self.marked);
             let life = self.f("ui.toastSeconds", 6.0);
-            let position = self.i("ui.toastPosition");
+            let places = Places::of(&self.settings);
             let detailed = self.i("ui.toastSize") == 1;
             let menu_key = key_name(self.i("ui.menuKey"));
             let mut hc = HudCtx {
@@ -461,7 +478,7 @@ impl App {
                 cache: &mut self.cache,
                 now: now_sec,
                 life_sec: life,
-                position,
+                places,
                 detailed,
                 menu_key,
                 show_toasts: in_game_hud,
@@ -480,6 +497,10 @@ impl App {
             } else if self.state.onboarding_open {
                 self.state.onboarding_open = false;
                 self.settings.set_key(h, "ui.onboarded", 1.0);
+            } else if self.state.overlay.open {
+                self.state.overlay = Default::default();
+            } else if self.state.replay_shown() {
+                self.state.replay.evidence = 0;
             } else {
                 request_close(&mut self.shell, &mut self.ui, &mut self.state);
             }
@@ -544,7 +565,8 @@ impl App {
         let p = clampf(p, 0.0, 1.0);
         let blur = self.f("ui.blur", 1.0);
         // The first start's sample alert appears over the game: the window makes room for it.
-        let away = self.state.onboarding_open && onboarding::window_away(self.state.onboarding_step);
+        let sample = self.state.onboarding_open && onboarding::window_away(self.state.onboarding_step);
+        let away = sample || self.state.overlay.open;
         let here = self.ui.anim(hash_id("onb-window"), if away { 0.0 } else { 1.0 }, motion::REVEAL);
         let here = if away && here < 0.01 { 0.0 } else { here };
         self.ui.r.backdrop(p * (0.3 + 0.7 * here), t.backdrop_blur * blur * here, t.backdrop_tint);
@@ -579,6 +601,9 @@ impl App {
         if ctx.state.onboarding_open && onboarding::window_away(ctx.state.onboarding_step) {
             ctx.ui.draw_behind(false);
             onboarding::draw_alert(&mut ctx, p * (1.0 - here));
+        } else if ctx.state.overlay.open {
+            ctx.ui.draw_behind(false);
+            overlay_editor::draw(&mut ctx, p * (1.0 - here));
         }
         handle_keys(&mut ctx);
     }
@@ -615,7 +640,7 @@ impl App {
         }
         ui.r.round_rect_stroke(win, t.radius_window, 1.0, t.border_strong);
 
-        let overlay = self.state.search_open || self.state.onboarding_open;
+        let overlay = self.state.search_open || self.state.onboarding_open || self.state.overlay.open;
         self.ui.draw_behind(overlay);
 
         let mut body = win;
@@ -690,6 +715,7 @@ impl App {
             Page::Overview => pages::overview::draw(&mut ctx, content),
             Page::Players => pages::players::draw(&mut ctx, content),
             Page::Records => pages::records::draw(&mut ctx, content),
+            Page::Matches => pages::matches::draw(&mut ctx, content),
             Page::Checks => pages::checks::draw(&mut ctx, content),
             Page::Utilities => pages::utilities::draw(&mut ctx, content),
             Page::Settings => pages::settings::draw(&mut ctx, content),
@@ -731,6 +757,7 @@ impl App {
         self.hud.clear();
         self.menu_key_up = false;
         self.menu_key_at = None;
+        self.state.overlay = Default::default();
         if self.settings.find("ui.onboarded").is_some_and(|s| !s.b()) {
             onboarding::start(&mut self.state, self.ui.time);
         }
@@ -837,8 +864,15 @@ impl App {
             st.confirm_key = st.selected_player.clone();
         } else if option == "report" {
             st.report_key = st.selected_player.clone();
+        } else if option == "move-overlay" {
+            st.overlay.open = true;
         } else if option == "details" {
             st.inspector_details = true;
+        } else if let Some(rest) = option.strip_prefix("replay=") {
+            // Which tick; "side" after it: from the side.
+            let (player, evidence) = (st.selected_player.clone(), crate::pages::replay::LATEST);
+            let (at, side) = (num(rest) as f32, i32::from(rest.ends_with("side")));
+            st.replay = crate::pages::replay::Replay { player, evidence, at, side, ..Default::default() };
         }
     }
 
@@ -1148,7 +1182,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     txt(ui, ty::WORDMARK, lx + 42.0, ly + 2.0, "VIGIL", t.text);
     txt(ui, ty::CAPTION, lx + 42.0, ly + 19.0, "Detection & analysis", t.text_faint);
 
-    let item_h = 38.0f32;
+    let item_h = 36.0f32;
     let mut y = rail.y + 84.0;
     let mut positions: Vec<(Page, f32)> = Vec::new();
     for it in &RAIL {
@@ -1178,7 +1212,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
         let pill = Rect::new(rail.x + 12.0, iy, rail.w - 24.0, item_h);
         ui.r.push_alpha(indicator_alpha);
         ui.r.round_rect(pill, 10.0, t.accent_soft());
-        ui.r.round_rect(Rect::new(pill.x, pill.y + 11.0, 3.0, item_h - 22.0), 1.5, t.accent);
+        ui.r.round_rect(Rect::new(pill.x, pill.y + 10.0, 3.0, item_h - 20.0), 1.5, t.accent);
         ui.r.pop_alpha();
     }
     for &(page, py) in &positions {

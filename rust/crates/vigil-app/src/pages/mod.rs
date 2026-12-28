@@ -3,9 +3,11 @@
 pub mod appearance;
 pub mod checks;
 pub mod evidence;
+pub mod matches;
 pub mod overview;
 pub mod players;
 pub mod records;
+pub mod replay;
 pub mod servers;
 pub mod settings;
 pub mod status;

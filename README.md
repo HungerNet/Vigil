@@ -28,8 +28,9 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.6-windows.exe`) from the latest
-   release. `SHA256SUMS` next to it lets you verify the download.
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.7-windows.exe`) from the latest
+   release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows or your antivirus warn you or stop it?
+   [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
    1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
    beside the clock). Or choose **Only this time**: Vigil waits in its
@@ -134,11 +135,14 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
+- **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence from above or from the side: where both players stood and looked, and each hit. And one click makes
+  an evidence card, a picture with the name, Vigil's confidence and the strongest evidence, to send to others.
+- **Your past matches:** how long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
   Fast Buy, Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
   bug reports.
-- **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation,
+- **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation, notifications and cards wherever you drag them,
   an interface from half to twice the size, higher-contrast text, motion settings, and optional quiet sounds and clicks in five packs.
 
 ## Privacy
@@ -162,7 +166,7 @@ Everything in full, also what is stored where and how to delete it: [privacy pol
 ## Antivirus
 
 Vigil loads itself into the game process — the same technique every in-game mod loader uses — so
-some antivirus products may warn about it. Vigil does not hide or obfuscate anything: it writes
+some antivirus products may warn about it: [the guide](docs/ANTIVIRUS.md) goes through every such screen. Vigil does not hide or obfuscate anything: it writes
 one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own program if you install it (the mod: `Vigil\mod\<hash>\Vigil-mod.dll`), never asks for
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-Inject-<version>-windows.exe`). `Vigil-Inject-<version>-windows.exe --self-check report.json` checks that

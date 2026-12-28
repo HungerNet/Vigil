@@ -828,6 +828,11 @@ def inst_update(t: Tools, a) -> None:
     version, _ = t.about()
     exe = t.exe.read_bytes()
     news = ["One thing", "Another \u00fc"]
+    # Whatever shows the news cannot draw Markdown.
+    for written, shown in {"**Auto GG** and [a page](https://example.net/a_b): `Vigil-<v>.exe`": "Auto GG and a page: Vigil-<v>.exe",
+                           "_so_ ~~no~~, snake_case_name, 2 * 3 * 4, `**x**`": "so no, snake_case_name, 2 * 3 * 4, **x**"}.items():
+        if sign_update.plain(written) != shown:
+            fail(f"update: {written!r} is shown as {sign_update.plain(written)!r}")
     text = keys[0].read_text(encoding="ascii")
     lines = text.split("\n")
     for name, as_pasted in {"as it is": text, "in one line": text.replace("\n", " "), "with what a terminal shows": "$ cat private.pem\r\n" + text.replace("\n", "\r\n") + "$ ", "indented": "\n".join("   " + x for x in lines), "without line ends": text.replace("\n", ""), "with written ones": text.replace("\n", "\\n"),

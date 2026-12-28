@@ -1,36 +1,31 @@
 run: true
-version: '1.0-alpha.6'
+version: '1.0-alpha.7'
 description: |
-  **New: around a match** (Utilities → Every server, all off until you turn them on)
-  - **Auto GLHF** and **Auto GG** say "glhf" when a match begins and "gg" when it ends. Message, wait and shortcut are yours to choose
-  - **Match summary**: a card with how long the match was, who was flagged and whom you reported
-  - **Report reminder**: lists in chat the players you confirmed but have not reported. Click a name to report them
+  **New: watch what happened**
+  - **Evidence replay**: watch the seconds around a piece of evidence, from above or the side: where both players stood and looked, and each hit
+  - **Evidence card**: one click makes a picture with the name, Vigil's confidence and the strongest evidence, ready for Discord or a report
+  - **Matches**, a new page: past matches with who was flagged and the evidence as it was, and how often that happens on each server
+  - **Move the overlay**: drag the notifications and cards to where you want them (Settings → Alerts)
 
-  **New: servers and reports**
-  - Your servers are a real list now, and a profile can hold its own report command, with or without the reason
-  - A click on a chat alert to report is sent by Vigil and counted as a report
+  **Also new**
+  - A [guide](https://github.com/HungerNet/Vigil/blob/master/docs/ANTIVIRUS.md) for the warnings of browsers, Windows and antivirus programs: how to check your download, and what to click on each screen
+  - The update window shows its news without stray asterisks, from this version's news on
 
-  **Interface**
-  - Theme editor with a color field, more to adjust, and a code to share your theme
-  - Interface scale from 50% to 200%, a stronger backdrop blur, and no more color bands on dark themes
-  - Interface sounds in five packs, off by default
-  - Confirming a player is clearer, with the reasons sorted by suspicion. Some icons are redrawn
-  - You decide how long and how large a recording may become
-
-  **Checks**
-  - They judge as in 1.0-alpha.5
+  **Good to know**
+  - Replays take at most 12 MB of memory, and matches stay on your computer. Settings → Data switches either off
+  - The checks judge as in 1.0-alpha.6
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - What is new here was tested in Vigil's own test game, not yet on real servers: tell us if "gg", "glhf" or a report goes wrong
+  - What is new here was tested in Vigil's own test game, not yet in real matches, and its effect on the frame rate was not measured this time. If the game feels slower, switch off Settings → Data → Evidence replays, and tell us
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.6-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.6-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.6-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.6.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.7-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.7-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.7-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.7.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.6.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.7.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

@@ -14,13 +14,16 @@
 pub mod app;
 pub mod common;
 pub mod compatibility;
+pub mod evidence_card;
 pub mod host;
 pub mod hud;
 pub mod language;
 pub mod marked;
 pub mod match_summary;
+pub mod matches;
 pub mod new_version;
 pub mod onboarding;
+pub mod overlay_editor;
 pub mod pages;
 pub mod plain;
 pub mod records;

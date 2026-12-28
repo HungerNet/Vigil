@@ -371,10 +371,21 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.toastPosition",
         "Notification position",
         0,
-        names(&["Top right", "Top left", "Bottom right", "Bottom left"]),
-        "Where detection notifications appear on screen.",
+        names(&["Top right", "Top left", "Bottom right", "Bottom left", "Custom"]),
+        "Where detection notifications appear on screen. \u{201c}Custom\u{201d} is the place you dragged them to with \u{201c}Move the overlay\u{201d}.",
     );
     grp(s, i, "Alerts", false);
+    // Shares of the room that is left: 0 is the left or upper edge, 1 the right or lower one.
+    for (key, usual) in [("ui.toastX", 1.0), ("ui.toastY", 0.0), ("ui.cardX", 0.5), ("ui.cardY", 0.0)] {
+        let i = s.add_float(
+            key,
+            "Place on screen",
+            usual,
+            range(0.0, 1.0, 0.0001, 4, ""),
+            "Set by dragging in \u{201c}Move the overlay\u{201d}.",
+        );
+        s.meta(i).group = String::new();
+    }
     let i = s.add_choice(
         "ui.toastSize",
         "Notification size",
@@ -405,7 +416,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.hintsSeen",
         "Hints seen",
         0,
-        range(0.0, 127.0, 1.0, 0, ""),
+        range(0.0, 255.0, 1.0, 0, ""),
         "The pages whose hint was seen, one bit each.",
     );
     s.meta(i).group = String::new();
@@ -505,6 +516,21 @@ pub fn register_interface_settings(s: &mut Settings) {
         "How much the game behind Vigil is darkened, or brightened in a light theme.",
     );
     grp(s, i, "Theme editor", false);
+    let i = s.add_bool(
+        "data.replays",
+        "Evidence replays",
+        true,
+        "Keeps the seconds around each piece of evidence, so that you can watch them again from above. Only while Vigil runs, in at most \
+         12 MB of memory, and in the profiles that you save or that a past match keeps.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_bool(
+        "data.matches",
+        "Match history",
+        true,
+        "Remembers your last 500 matches: server, length, and who was detected. They stay on your computer.",
+    );
+    grp(s, i, "Data", false);
     register_utility_settings(s);
     register_identity_settings(s);
 }

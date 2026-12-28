@@ -7,6 +7,7 @@
 //! depends on the catalog.
 
 use crate::catalog::CheckCatalog;
+use crate::clip::{Clip, MAX_CLIPS};
 use crate::json::{self, Text, Value};
 use crate::{clamp, clip, to_f32, to_i32};
 
@@ -176,6 +177,8 @@ pub struct PlayerRecord {
     pub detections: Vec<Detection>,
     pub timeline: Vec<TimelineEvent>,
     pub stats: Stats,
+    /// The seconds around the evidence.
+    pub clips: Vec<Clip>,
 }
 
 /// `ProfileSnapshot`.
@@ -399,6 +402,9 @@ pub fn to_json(s: &Profile, cat: &CheckCatalog) -> Vec<u8> {
     st.set("reachRecent", Value::Array(b.reach_recent.iter().map(|&x| Value::Number(f64::from(x))).collect()));
     st.set("speedRecent", Value::Array(b.speed_recent.iter().map(|&x| Value::Number(f64::from(x))).collect()));
     root.set("stats", st);
+    if !r.clips.is_empty() {
+        root.set("clips", Value::Array(r.clips.iter().map(Clip::to_value).collect()));
+    }
     json::write(&root, 1)
 }
 
@@ -580,6 +586,7 @@ pub fn from_json(text: &[u8], cat: &CheckCatalog) -> Result<Profile, String> {
             text: cl(j.get("text").as_bytes()),
         });
     }
+    r.clips = root.get("clips").items().iter().filter_map(Clip::from_value).take(MAX_CLIPS).collect();
     let st = root.get("stats");
     let b = &mut r.stats;
     b.ticks_observed = to_i32(st.get("ticksObserved").as_number());

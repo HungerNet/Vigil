@@ -10,6 +10,7 @@
 //! (`set_log`). They never influence a decision. Wall-clock reads go through the injected
 //! [`Clock`].
 
+pub mod clips;
 mod findings;
 mod frame;
 mod people;
@@ -33,6 +34,7 @@ use crate::session::{Alert, DebugLine, PlayerRecord, Session, TimelineEvent, Tim
 use crate::sinks::{LogSink, LogSlot, writef_message};
 use crate::track::PlayerTrack;
 use crate::types::{GameContext, Tick, Vec3};
+use clips::Camera;
 use std::any::Any;
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -189,6 +191,8 @@ pub struct Engine {
     rules: Rules,
     /// Of the next frame's players, where a newer version than 1.8.9 is played.
     bodies: FastMap<i32, Body>,
+    /// What the replays are recorded with.
+    camera: Camera,
 }
 
 impl Default for Engine {
@@ -267,6 +271,7 @@ impl Engine {
             log: LogSlot::default(),
             rules: Rules::default(),
             bodies: FastMap::default(),
+            camera: Camera::default(),
         };
         engine.follow_rules();
         engine
@@ -515,6 +520,7 @@ impl Engine {
         }
         self.tracked.clear();
         self.combat.reset();
+        self.camera.cut();
         self.recent_combat.clear();
         self.crowd.clear();
         self.bursts.clear();
@@ -547,6 +553,7 @@ impl Engine {
         self.tracked.clear();
         self.left.clear();
         self.combat.reset();
+        self.camera.cut();
         self.alerts.clear();
         self.debug_log.clear();
         self.recent_combat.clear();

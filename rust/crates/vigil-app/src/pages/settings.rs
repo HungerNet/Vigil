@@ -18,6 +18,7 @@ use crate::common::{page_header, page_purpose};
 use crate::host;
 use crate::new_version::{self, How};
 use crate::onboarding;
+use crate::overlay_editor;
 use crate::pages::{appearance, servers};
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
@@ -281,6 +282,23 @@ fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     }
 }
 
+/// Where the notifications and cards appear in the game: they are dragged there.
+fn overlay_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
+    let c = Rect::new(x, y, w, 76.0);
+    card(ctx.ui, c, false, -1.0);
+    let ui = &mut *ctx.ui;
+    let bw = button_width(ui, "Move the overlay", true);
+    let b = Rect::new(c.r() - 20.0 - bw, c.cy() - 17.0, bw, 34.0);
+    txt(ui, ty::BODY_STRONG, c.x + 22.0, c.y + 18.0, "Place on the screen", t.text);
+    let sub = "Drag notifications, match cards and short messages to where you want them.";
+    txta(ui, ty::SMALL, c.x + 22.0, c.y + 40.0, sub, t.text_muted, Align::Left, b.x - c.x - 34.0);
+    if button(ui, hash_id("move-overlay"), b, "Move the overlay", ButtonKind::Secondary, Some(Icon::Move)) {
+        overlay_editor::open(ctx);
+    }
+    c.h + 12.0
+}
+
 fn records_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let marks = ctx.e.marks();
@@ -448,7 +466,7 @@ fn keybinds(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let total = c.h + 14.0;
     let shortcuts: [(&str, &str); 12] = [
         ("Ctrl K  or  /", "Search everything"),
-        ("Ctrl 1 \u{2026} 7", "Go to a page"),
+        ("Ctrl 1 \u{2026} 8", "Go to a page"),
         ("Tab  \u{b7}  Shift Tab", "Move between controls"),
         ("Enter  \u{b7}  Space", "Activate the focused control"),
         ("\u{2190} \u{2192}  \u{b7}  Shift", "Adjust a slider or choice (Shift: 10 steps)"),
@@ -622,6 +640,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
+        if *g == "Alerts" {
+            y += overlay_card(ctx, panel.x, y, w);
+        }
         if *g == "Your servers" {
             y += servers::draw(ctx, panel.x, y, w);
         }

@@ -21,7 +21,7 @@ use vigil_ui::widgets::{
 
 use crate::common::{beta, checks_running, key_label, set_beta, sparkline};
 use crate::host::{self, NullHost};
-use crate::hud::{AlertCard, draw_alert_card, toast_rect};
+use crate::hud::{AlertCard, Places, draw_alert_card, toast_rect};
 use crate::pages::checks::{apply_preset, setting_for};
 use crate::pages::settings::reveal_setting;
 use crate::state::{AppState, Ctx, Page, lh, tw, txt, txta};
@@ -117,6 +117,9 @@ fn hint_of(p: Page) -> &'static str {
         }
         Page::Records => {
             "Whom you confirmed, watch or exempted stays here, also after the game is closed. A note says why."
+        }
+        Page::Matches => {
+            "Each match is added here when it ends. Open one to see whom Vigil flagged, and watch the evidence again."
         }
         Page::Checks => {
             "Each check looks for one kind of cheating. Too many alerts? Choose Relaxed. Too few? Choose Strict."
@@ -332,7 +335,7 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
 /// Over the game, without the window: the alert where the user's alerts appear, and what to do with it.
 pub fn draw_alert(ctx: &mut Ctx<'_>, shown: f32) {
     let step_at = ctx.state.onboarding_step_at;
-    let position = ctx.settings.find("ui.toastPosition").map_or(0, |s| s.i());
+    let places = Places::of(ctx.settings);
     let detailed = ctx.settings.find("ui.toastSize").is_some_and(|s| s.i() == 1);
     let menu_code = ctx.settings.find("ui.menuKey").map_or(0, |s| s.i());
     let menu_key = key_label(ctx.settings, "ui.menuKey");
@@ -348,9 +351,9 @@ pub fn draw_alert(ctx: &mut Ctx<'_>, shown: f32) {
         motion::TOAST.stiffness,
         motion::TOAST.damping,
     );
-    let place = toast_rect(ui, position, detailed, 0);
+    let place = toast_rect(ui, &places, detailed, 0);
     let away = (1.0 - slide) * (place.w + 30.0) * if motion_level() > 0.99 { 1.0 } else { 0.0 };
-    let at = place.offset(if position == 0 || position == 2 { away } else { -away }, 0.0);
+    let at = place.offset(if places.right() { away } else { -away }, 0.0);
     let alpha =
         shown * ease::out_cubic(motion::progress(ui.time, born, 0.16)) * if ui.time >= born { 1.0 } else { 0.0 };
     if alpha > 0.0 {
@@ -385,7 +388,7 @@ pub fn draw_alert(ctx: &mut Ctx<'_>, shown: f32) {
         ui.r.round_rect_stroke(at.inset(-4.0), 20.0, 2.0, t.accent.alpha(alpha * (0.25 + 0.35 * beat).max(hv)));
         let label = "Sample \u{b7} nobody was detected";
         let w = chip_width(ui, label);
-        let y = if position >= 2 { at.y - 32.0 } else { at.b() + 12.0 };
+        let y = if places.bottom() { at.y - 32.0 } else { at.b() + 12.0 };
         ui.r.push_alpha(alpha);
         let pill = Rect::new(at.cx() - w * 0.5, y, w, 20.0);
         ui.r.round_rect(pill, 10.0, t.surface_raised);
@@ -397,7 +400,7 @@ pub fn draw_alert(ctx: &mut Ctx<'_>, shown: f32) {
     let k = ease::emphasized(motion::progress(ui.time, step_at, 0.3)) * shown;
     let w = minf(600.0, ui.r.width() - 32.0);
     let h = 176.0;
-    let y = if position >= 2 { 28.0 } else { ui.r.height() - 28.0 - h };
+    let y = if places.bottom() { 28.0 } else { ui.r.height() - 28.0 - h };
     let card = Rect::new((ui.r.width() - w) * 0.5, y + (1.0 - k) * motion::travel(14.0), w, h);
     ui.r.push_alpha(k);
     panel(ui, card);
