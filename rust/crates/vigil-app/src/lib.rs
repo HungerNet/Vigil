@@ -14,6 +14,7 @@
 pub mod app;
 pub mod common;
 pub mod compatibility;
+pub mod discord_offer;
 pub mod evidence_card;
 pub mod host;
 pub mod hud;

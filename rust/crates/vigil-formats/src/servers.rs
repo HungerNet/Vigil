@@ -148,6 +148,11 @@ fn built_in() -> Vec<Profile> {
     vec![of("Hypixel", Kind::Hypixel, "hypixel.net"), of("PvP Club", Kind::Pvp, "mcpvp.club")]
 }
 
+/// The name of a server that Vigil itself knows, whatever the user calls it: one that may be told to others.
+pub fn well_known(address: &[u8]) -> Option<String> {
+    Profiles(built_in()).of(address).map(|p| p.name.clone())
+}
+
 /// Every profile, in the order in which they are asked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Profiles(Vec<Profile>);

@@ -20,6 +20,7 @@ bypassing antivirus software. Nothing in Vigil is obfuscated, packed, encrypted 
 | Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key and passes its own self-check is taken ([DESIGN.md](DESIGN.md), "Updates"). A build without a key has no such function |
 | HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
 | HTTPS request for `compatibility.json` (since 1.0-dev.46), kept in the data folder | What Status says about how far Vigil was tried in this game can change without a release | Yes — on by default, because it sends nothing but the request: once a day, one fixed address of this project on GitHub, not before the introduction, which has the switch. What comes is only shown; nothing in Vigil depends on it |
+| Writes to Discord's local pipe (`\\.\pipe\discord-ipc-0` to `-9`) | Shows on the player's Discord profile that they play with Vigil | Yes — off by default. Discord's documented way for games; no library of Discord's, no sign-in, no request over the internet. What is shared is in [PRIVACY.md](PRIVACY.md) |
 
 ## How it is kept plain
 

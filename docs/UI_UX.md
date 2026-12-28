@@ -46,9 +46,12 @@ Four steps, about a minute, skippable at every step and repeatable from Settings
 2. **Try an alert**: the window fades away, a sample alert appears where real ones do, and the menu key opens it. It is drawn by the
    code that draws real alerts and marked as a sample; the engine knows nothing of it.
 3. **Your choices**: which alerts, where, how sensitive, which theme. They apply at once.
-4. **Extras**: the helpers, and what goes online.
+4. **Extras**: the helpers, whether Discord shows Vigil, and what goes online.
 
 After that each page shows one sentence at its bottom the first time it is opened (`ui.hintsSeen` remembers which were seen).
+Who finished the introduction before it had the switch for Discord is offered it in a strip above every page (`vigil-app/src/discord_offer.rs`): **Turn on**,
+**Choose what** (its settings) or **No thanks**. Any answer ends it for good, as does switching it on elsewhere, or a tour that was finished or skipped
+(`ui.discordSeen`).
 The menu key also closes the menu, unless a text field has the keyboard.
 
 ## Text

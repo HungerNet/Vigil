@@ -260,14 +260,15 @@ WORKFLOWS = {
         + click(100, 1033, 537)          # Strict, for every check
         + click(110, 967, 621)           # the theme Paper
         + ["130 key 39"]
-        + click(150, 1087, 372)          # Auto Who
-        + click(160, 1087, 487)          # the party detectors
+        + click(150, 1087, 344)          # Auto Who
+        + click(160, 1087, 458)          # the party detectors
         + ["180 key 13"],
         [("settings.txt", "ui.onboarded = 1"), ("settings.txt", "alerts.toast = 0"),
          ("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "checks.reach.preset = 2"),
          ("settings.txt", "checks.killaura.preset = 2"), ("settings.txt", "ui.theme = 7"),
          ("settings.txt", "utilities.autoWho = 1"), ("settings.txt", "utilities.partyChat = 1"),
          ("settings.txt", "utilities.partyQueue = 1"), ("settings.txt", "utilities.fastBuy = 0"),
+         ("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"),
          ("state", "open 1 "), ("state", " onboarding 0 ")],
     ),
     # Escape ends it from the sample alert, by a click on the alert it goes on; the menu stays open.
@@ -275,6 +276,26 @@ WORKFLOWS = {
         ["--onboarding", "0"],
         ["4 key 39"] + click(40, 1400, 50) + ["60 key 37", "80 key 27"],
         [("settings.txt", "ui.onboarded = 1"), ("state", "open 1 "), ("state", " onboarding 0 step 1 ")],
+    ),
+    # Its switch for Discord.
+    "onboarding-discord": (
+        ["--onboarding", "4"],
+        click(40, 1087, 515) + ["60 key 13"],
+        [("settings.txt", "ui.onboarded = 1"), ("settings.txt", "discord.presence = 1"), ("settings.txt", "discord.numbers = 0"),
+         ("settings.txt", "ui.discordSeen = 1")],
+    ),
+    # Who has seen the introduction before it had that switch is offered it over the page: once, whatever the answer.
+    "discord-offer-yes": (
+        ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1364, 190),
+        [("settings.txt", "discord.presence = 1"), ("settings.txt", "ui.discordSeen = 1"), ("state", "open 1 page 0 ")],
+    ),
+    "discord-offer-choose": (
+        ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 7 ")],
+    ),
+    "discord-offer-no": (
+        ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", "open 1 page 0 ")],
     ),
     # The menu key closes the menu, but not while the press that opened it lasts.
     "menu-key-held": (["--page", "overview"], ["10 key 161"], [("state", "open 1 ")]),

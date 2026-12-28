@@ -1078,6 +1078,15 @@ servers.own	type=5	label=Your server profiles	group=Your servers	advanced=0	defe
 general.compatibility	type=0	label=Look up what Vigil works with	group=Online	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.
 	warning=
+discord.presence	type=0	label=Show Vigil on Discord	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long. Whoever can see your activity there can read it. It never has a player's name. This needs the Discord app on this computer.
+	warning=
+discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+	tooltip=Adds where you play, such as “Hypixel · Bed Wars”, and whether you are in a match. A server that Vigil does not know by itself is only “a server”: its address and the name you gave it stay here.
+	warning=Vigil is not shown on Discord; this applies when it is.
+discord.numbers	type=0	label=Numbers of the match	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+	tooltip=Adds how many players Vigil watches in your match, and how many of them it has flagged. Only the numbers.
+	warning=Vigil is not shown on Discord; this applies when it is.
 diagnostics.recordTape	type=0	label=Record the runtime tape	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). Read at start.
 	warning=
@@ -1143,6 +1152,9 @@ ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	
 	warning=
 ui.onboarded	type=0	label=Introduction seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Whether the first-run introduction was shown.
+	warning=
+ui.discordSeen	type=0	label=Discord offer seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Whether the introduction or the menu has offered to show Vigil on Discord.
 	warning=
 ui.hintsSeen	type=1	label=Hints seen	group=	advanced=0	deferred=0	def=0	textDef=	range=0,255,1,0,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=The pages whose hint was seen, one bit each.

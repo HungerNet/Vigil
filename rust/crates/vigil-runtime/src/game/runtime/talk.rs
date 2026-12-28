@@ -8,7 +8,9 @@ use super::super::chat_language::{NickInfo, briefing_line, build_briefing, resol
 use super::super::greeting::announces_start;
 use super::super::mc::{play_sound, print_chat, print_json_chat, send_chat_message};
 use super::super::minecraft_util::{lower_ascii, trim};
+use super::super::presence::{self, Scene, Shares};
 use super::{Core, cat};
+use crate::discord::Activity;
 use crate::log;
 use crate::services::ServicesCaller;
 use crate::utilities::{self, ActivityKind};
@@ -149,11 +151,13 @@ impl Core {
         if self.host.query_state().alert_seq <= self.alert_seq {
             return;
         }
+        let of_match = self.host.query_state().match_count;
         for a in self.host.query_alerts(self.alert_seq) {
             if a.seq <= self.alert_seq {
                 continue;
             }
             self.alert_seq = a.seq;
+            self.presence.flag(of_match, &a.player_key);
             if self.on("alerts.chat") {
                 let cm = alert_marks(&a);
                 let check = String::from_utf8_lossy(&a.check_name).into_owned();
@@ -168,6 +172,45 @@ impl Core {
                 play_sound(env, mc, c"note.pling", 1.6);
             }
         }
+    }
+
+    /// What Discord shows now, if the player wants it to.
+    pub(super) fn tell_discord(&mut self, now: f64) {
+        if !self.presence.due(now) {
+            return;
+        }
+        let shown = self.on(presence::ON).then(|| self.scene_for_discord(now));
+        // (A replay is no game that somebody plays.)
+        if !vigil_jni::record::replaying() {
+            crate::discord::show(shown);
+        }
+    }
+
+    fn scene_for_discord(&mut self, now: f64) -> Activity {
+        let shares = Shares { game: self.on(presence::GAME), numbers: self.on(presence::NUMBERS) };
+        let st = self.host.query_state();
+        let (in_match, of_match, began) = (st.in_match, st.match_count, st.match_started_ms);
+        let players = if shares.numbers && in_match {
+            self.host.query_players().iter().filter(|p| p.in_this_game && !p.local).count()
+        } else {
+            0
+        };
+        let flagged = self.presence.flagged(of_match);
+        let (since, ago) = if in_match { (Some(of_match), now - began) } else { (None, now - self.started_ms) };
+        let since = self.presence.since(since, ago, crate::sys::time_now());
+        let (context, title) = self.context.of_this_world();
+        let scene = Scene {
+            minecraft: &crate::names::place().minecraft,
+            in_world: self.presence.is_in_world(now),
+            address: &self.server_host,
+            hypixel: self.hypixel,
+            context,
+            title,
+            in_match,
+            players,
+            flagged,
+        };
+        presence::activity(&scene, shares, since)
     }
 
     pub(super) fn announce_match(&mut self, env: &dyn Jni, mc: Obj) {
