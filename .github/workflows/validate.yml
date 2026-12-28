@@ -39,6 +39,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   lint:
@@ -262,25 +263,40 @@ jobs:
   mac:
     name: macOS library and its tests
     needs: metadata
-    # An Intel Mac: GitHub is often short of the others, and a job that gets no computer within 15 minutes is cancelled. It builds for both
-    # processors; apple-silicon.yml runs the same tests on the other one.
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+    # Only for 1.0-alpha.7: GitHub had no Mac for its release. The files are those that a Mac built and tested from the same source for dev
+    # (commit a0ef906e, run 52358086872).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       began: ${{ steps.began.outputs.began }}
     env:
-      # As for Linux.
-      CRATES: -p vigil-formats -p vigil-detection -p vigil-services -p vigil-testgen -p vigil-jni -p vigil-ui -p vigil-app -p vigil-runtime -p vigil-dll -p vigil-attach -p vigil-handshake -p vigil-launcher
-      # The oldest macOS for both processors.
-      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      TESTED: a0ef906e
     steps:
       - id: began
         run: echo "began=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/mac-library
-        timeout-minutes: 55
         with:
-          version: ${{ needs.metadata.outputs.version }}
+          fetch-depth: 0
+      - name: The source is what the Mac tested
+        run: git diff --exit-code --stat "$TESTED" HEAD -- . ':!.github'
+      - uses: actions/download-artifact@v8
+        with:
+          name: vigil-mac
+          path: library
+          run-id: 52358086872
+          github-token: ${{ github.token }}
+      - name: Both files are there, and this build's
+        run: |
+          test -s "library/Vigil-Inject-${{ needs.metadata.outputs.version }}-macos.dmg"
+          grep -qaF "$TESTED" library/libvigil.dylib
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vigil-mac
+          path: |
+            library/libvigil.dylib
+            library/Vigil-Inject-*-macos.dmg
+          if-no-files-found: error
+          retention-days: 14
 
   mac-other:
     name: macOS library and its tests, on the other kind of Mac
