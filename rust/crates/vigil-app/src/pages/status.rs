@@ -1105,7 +1105,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
 
     {
         let live = host::live_state(ctx.host);
-        let on = |k: &str| ctx.settings.find(k).is_some_and(|s| s.b());
+        let on = |k: &str| ctx.settings.find(k).map(|s| s.b());
         let list = [
             ("Auto Who", on("utilities.autoWho")),
             ("Fast Buy", on("utilities.fastBuy")),
@@ -1140,7 +1140,8 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
                 "unavailable".into()
             },
         );
-        for (name, on) in list {
+        // (What this version of the game does not have is not in the list: Fast Buy.)
+        for (name, on) in list.into_iter().filter_map(|(name, on)| Some((name, on?))) {
             ry = status_row(
                 ui,
                 inr.x,

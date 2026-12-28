@@ -55,7 +55,7 @@ OpenGL. The game's log says which it took ("Using graphics backend").
 On a Mac without a graphics card (GitHub's have a virtual one that knows no OpenGL): build `mac-opengl.m` as its second line says, and start the script with
 `JAVA_TOOL_OPTIONS="-agentpath:…/libsoftgl.dylib -Dorg.lwjgl.vulkan.libname=/no/vulkan"`, `SDL_VULKAN_LIBRARY=/no/vulkan` and `preferredGraphicsBackend:"opengl"`. Without the
 last three GitHub's Intel Macs end the game from 26.2 on, before it has a window: it tries Vulkan first, and the virtual card's Metal calls `abort()`. One processor
-draws everything then, 3 to 10 pictures a second at 960 × 540: `mac.SLOW = 3` holds the keys longer, and smaller windows after the shop make the rest quick enough.
+draws everything then, 3 to 10 pictures a second at 960 × 540: `mac.SLOW = 3` holds the keys longer, and smaller windows after the menu make the rest quick enough.
 
 `--game-input` takes keys, text and the mouse from the game instead of the window ([DESIGN.md](../../docs/DESIGN.md)), as it is where
 Vigil has no hook of the window; 1.21.11 and later. The menu opens with F9 then, for what is typed in the chat goes to the game alone. No recording either.

@@ -12,8 +12,8 @@ use crate::env::Platform;
 use crate::game::failure::{self, entry as e};
 use crate::game::mc::{menu_host_ready, new_blank_screen};
 use crate::game::mod_list::{self, Say};
-use crate::game::modern::{input, picture, shop};
-use crate::game::{bootstrap, runtime, world_render};
+use crate::game::modern::{input, picture};
+use crate::game::{bootstrap, hookless, runtime, world_render};
 use crate::names::{self, Named};
 use crate::ui_host::VERSION;
 use crate::{log, new_version, start, sys};
@@ -106,7 +106,7 @@ fn install(hooks: Hooks) -> bool {
     });
     picture::set_native(native_draw as *const () as usize);
     input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
-    shop::set_native(native_shop as *const () as usize);
+    hookless::set_native_shop(native_shop as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     #[cfg(not(windows))]
     sys::java::serve();
@@ -247,7 +247,7 @@ pub fn screen_for_a_mod_list(env: usize, before: usize) -> usize {
     .unwrap_or(0)
 }
 
-/// `VigilShopScreen.nativeShop`, on the client thread: whether Fast Buy has the page that is open; with a place of the chest, that this one is
+/// `VigilOldShopScreen.nativeShop`, on the client thread: whether Fast Buy has the page that is open; with a place of the chest, that this one is
 /// being bought. No tape runs then.
 extern "system" fn native_shop(env: usize, _cls: usize, slot: i32) -> u8 {
     forget_exception();

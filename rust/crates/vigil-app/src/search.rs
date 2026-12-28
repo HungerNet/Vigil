@@ -337,7 +337,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         ),
     ];
     for (name, icon, kw, setting) in tools {
-        let on = ctx.settings.find(setting).is_some_and(|s| s.b());
+        let Some(on) = ctx.settings.find(setting).map(|s| s.b()) else { continue }; // Fast Buy, but for 1.8.9
         add(
             &mut out,
             r(UTILITIES, icon, name.into(), (if on { "On" } else { "Off" }).into(), Act::RevealSetting(setting.into())),

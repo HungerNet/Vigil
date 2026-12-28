@@ -33,7 +33,7 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Records** | Marked players, saved profiles, exports and imports |
 | **Matches** | Past matches: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
-| **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy, the party detectors, the number denicker |
+| **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker |
 | **Settings** | General, Alerts, Keybinds, Suspect Highlight, Exemptions, Appearance, Accessibility, Data, Advanced (everything a player need not know, with one button that resets it), About |
 | **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
 

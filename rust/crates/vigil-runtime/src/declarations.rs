@@ -144,16 +144,24 @@ fn register_utility_settings(s: &mut Settings) {
     let i =
         s.add_key("utilities.autoWho.key", "Toggle Auto Who", 0, "Keyboard shortcut that turns Auto Who on or off.");
     grp(s, i, u, true);
-    let i = s.add_bool(
-        "utilities.fastBuy",
-        "Fast Buy",
-        false,
-        "In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).",
-    );
-    grp(s, i, u, false);
-    let i =
-        s.add_key("utilities.fastBuy.key", "Toggle Fast Buy", 0, "Keyboard shortcut that turns Fast Buy on or off.");
-    grp(s, i, u, true);
+    // Later versions of the game never send the shop's middle click for a player in survival: there Vigil has no Fast Buy, and what 1.8.9
+    // has set stays in the file.
+    if !crate::names::is_modern() {
+        let i = s.add_bool(
+            "utilities.fastBuy",
+            "Fast Buy",
+            false,
+            "In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).",
+        );
+        grp(s, i, u, false);
+        let i = s.add_key(
+            "utilities.fastBuy.key",
+            "Toggle Fast Buy",
+            0,
+            "Keyboard shortcut that turns Fast Buy on or off.",
+        );
+        grp(s, i, u, true);
+    }
     let i = s.add_bool(
         "utilities.partyChat",
         "Party Detector",
@@ -841,5 +849,20 @@ mod tests {
         assert!(!s.warning_active(any));
         s.set(any, 1.0);
         assert!(s.warning_active(any));
+    }
+
+    #[test]
+    fn fast_buy_is_only_for_1_8_9() {
+        use crate::names::{Naming, set};
+        let _serial = crate::log::TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (naming, there) in [(Naming::Fabric12111, false), (Naming::Mojang2612, false), (Naming::Readable, true)] {
+            set(naming);
+            let mut s = Settings::new(b"test");
+            register_interface_settings(&mut s);
+            for key in ["utilities.fastBuy", "utilities.fastBuy.key"] {
+                assert_eq!(s.index(key).is_some(), there, "{naming:?}: {key}");
+            }
+            assert!(s.index("utilities.autoWho").is_some());
+        }
     }
 }
