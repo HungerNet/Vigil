@@ -72,7 +72,7 @@ def main() -> int:
     data.mkdir()
 
     def wants(replaced: bool) -> None:
-        settings = {"ui.onboarded": True, "mod.replacesFile": replaced, "ui.menuKey": play.MENU_KEY}
+        settings = {"ui.onboarded": True, "ui.discordSeen": True, "mod.replacesFile": replaced, "ui.menuKey": play.MENU_KEY}
         (data / "config.json").write_text(json.dumps({"settings": settings}), encoding="utf-8")
 
     def put(folder: str, content: bytes, of: str) -> None:

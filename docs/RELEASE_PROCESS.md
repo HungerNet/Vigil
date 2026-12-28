@@ -13,7 +13,9 @@ what protects each step.
    counts as not passed: run the workflow again. Two exceptions. When no Intel Mac came, *macOS library and its tests, on the other kind of Mac*
    does the same work; GitHub calls such a run cancelled, but *Validation complete* is green, and that is what decides. *Apple silicon* is a
    workflow of its own that decides nothing when no Mac was free. If one of its tests failed, find out why before the release.
-3. Merge to `master`. `release.yml` runs Validate, the release gate and Publish.
+3. When Validate is green on `dev`, merge to `master`. `release.yml` finds that run and publishes its files: what has passed is not tested again.
+   Without such a run (the source differs, a required check failed or is still running, or the files are older than 14 days) it runs all of Validate first.
+   `.github/tested_run.py` says what counts.
 4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md)).
 
 `run: false` builds and validates without publishing. A version that is already published is
@@ -24,7 +26,8 @@ what protects each step.
 ```
 push to master
    └─ Release
-        ├─ Validate (validate.yml via workflow_call)
+        ├─ Tested already? (tested_run.py: the run on dev that built and tested this source)
+        ├─ Validate (validate.yml via workflow_call), only when there is none
         │    lint ── metadata ── build (/WX, suites, golden replay, determinism, Rust gates,
         │                                frozen references, self-check, hash) ── complete
         │                         └─ artifact "vigil-validated": Vigil.exe + selfcheck.json
@@ -52,8 +55,10 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | A file format drifting from its committed fixtures | `cargo test` |
 | Rust code that is unformatted or has lint warnings | `cargo fmt --check`, `cargo clippy -D warnings` |
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |
-| A binary not built from the released commit | build ID must start with the commit SHA |
-| Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash and version |
+| A binary not built from the released commit | build ID must start with the SHA of the commit that was tested |
+| Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash, version and the commit it was built from |
+| Taking an earlier run for a test of this source | `tested_run.py`: the same source, a push to this repository, every required check passed |
+| A switch for Discord that does nothing | `validate_repo.py discord` in the gate: `APPLICATION_ID` is set (§8) |
 | Overwriting a published version with different bytes | gate refuses an existing tag |
 | A release missing its files | `fail_on_unmatched_files` + post-publish asset check |
 | A changed release page or a stolen login putting another program on players' computers | installed copies take only what `Vigil.update` names, and it is signed with a key that only the environment `release` holds (§7) |
@@ -134,3 +139,14 @@ With a required reviewer each release waits for that click before it is signed a
   people to download the next version by hand.
 * **The key was stolen:** the same, at once, and delete the old secret. Until people have the new version, whoever has the key and can also publish on
   the release page could offer them a program.
+
+## 8. The application on Discord
+
+"Show Vigil on Discord" needs an application of Vigil's own there. Its name and icon are what people see; its number is public, and no secret is involved.
+
+1. On <https://discord.com/developers/applications>: *New Application*, named `Vigil`.
+2. *General Information*: `assets/brand/vigil-app-icon.png` as the icon, and save.
+3. Copy the *Application ID* into `APPLICATION_ID` in `rust/crates/vigil-runtime/src/discord.rs`.
+
+Until then the switch is there and does nothing (`vigil.log` says so), and the gate refuses to publish.
+To try another application, start the game with its number in the environment variable `VIGIL_DISCORD_APPLICATION`.

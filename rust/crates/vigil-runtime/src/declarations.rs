@@ -6,6 +6,7 @@
 //!
 //! They are held to the committed `tests/fixtures/ui-reference/settings-declarations.txt`.
 
+use crate::game::presence;
 use crate::registry::{SettingRange, Settings, Warn};
 use vigil_detection::config::ParamView;
 use vigil_detection::engine::Engine;
@@ -412,6 +413,13 @@ pub fn register_interface_settings(s: &mut Settings) {
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
     s.meta(i).group = String::new();
+    let i = s.add_bool(
+        "ui.discordSeen",
+        "Discord offer seen",
+        false,
+        "Whether the introduction or the menu has offered to show Vigil on Discord.",
+    );
+    s.meta(i).group = String::new();
     let i = s.add_int(
         "ui.hintsSeen",
         "Hints seen",
@@ -625,6 +633,39 @@ pub fn register_recorder_setting(s: &mut Settings) {
     grp(s, i, "Data", false);
 }
 
+/// What Discord may show of the game (`game/presence.rs`). Nothing, until the player wants it.
+fn register_discord_settings(s: &mut Settings) {
+    let on = s.add_bool(
+        presence::ON,
+        "Show Vigil on Discord",
+        false,
+        "Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long. Whoever can see your activity there \
+         can read it. It never has a player's name. This needs the Discord app on this computer.",
+    );
+    grp(s, on, "Discord", false);
+    let below = |s: &mut Settings, i: usize| {
+        let m = s.meta(i);
+        m.group = "Discord".into();
+        m.warning = "Vigil is not shown on Discord; this applies when it is.".into();
+        m.warn_when = Some(Warn::new(move |reg, _| !reg.get(on).b()));
+    };
+    let i = s.add_bool(
+        presence::GAME,
+        "Server and game",
+        true,
+        "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}, and whether you are in a match. A server that Vigil does not know by \
+         itself is only \u{201c}a server\u{201d}: its address and the name you gave it stay here.",
+    );
+    below(s, i);
+    let i = s.add_bool(
+        presence::NUMBERS,
+        "Numbers of the match",
+        false,
+        "Adds how many players Vigil watches in your match, and how many of them it has flagged. Only the numbers.",
+    );
+    below(s, i);
+}
+
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
 /// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {
@@ -756,6 +797,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
          says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
     );
     grp(s, i, "Online", false);
+    register_discord_settings(s);
     s.add_bool(
         "diagnostics.recordTape",
         "Record the runtime tape",
@@ -818,7 +860,7 @@ mod tests {
         register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9));
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 18);
+        assert_eq!(s.all().len(), before + 21);
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");

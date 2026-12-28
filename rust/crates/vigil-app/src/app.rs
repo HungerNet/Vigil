@@ -30,7 +30,7 @@ use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
 use crate::suspicion::build_briefing;
-use crate::{common, onboarding, overlay_editor, pages, search, suspicion};
+use crate::{common, discord_offer, onboarding, overlay_editor, pages, search, suspicion};
 
 struct RailItem {
     page: Page,
@@ -497,6 +497,7 @@ impl App {
             } else if self.state.onboarding_open {
                 self.state.onboarding_open = false;
                 self.settings.set_key(h, "ui.onboarded", 1.0);
+                self.settings.set_key(h, "ui.discordSeen", 1.0);
             } else if self.state.overlay.open {
                 self.state.overlay = Default::default();
             } else if self.state.replay_shown() {
@@ -706,6 +707,11 @@ impl App {
             onboarding::see(&mut ctx, page);
         }
         let mut content = content;
+        let offer = discord_offer::height(&mut ctx, content.w);
+        if offer > 0.0 {
+            let rc = content.take_top(offer);
+            discord_offer::draw(&mut ctx, rc);
+        }
         let hint = onboarding::hint_height(&mut ctx, shown);
         if hint > 0.0 {
             let rc = content.take_bottom(hint);

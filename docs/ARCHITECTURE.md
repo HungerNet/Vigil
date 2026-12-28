@@ -186,6 +186,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | Window procedure | input routing into `UiDriver::on_key`/`on_mouse_…` | Queues; never touches GL or JNI |
 | Identity worker | HTTPS lookups (Mojang, Bordic) | Spawned by the identity service; its requests go through the runtime's transport. Each section it runs, under the service's lock, hands the tap its view, applied to the façade under the façade's lock. Lock order: service → façade; nothing holding the façade's lock calls the service; a restart holds the driver's lock while freeing the old handle (which waits for a section in progress, then calls no tap) but never the façade's |
 | Compatibility list (`compatibility.rs`) | one HTTPS request a day for the project's `compatibility.json` | Not in a replay or with a private data folder. It shares only the list, which the interface reads for Status; off the tape |
+| Discord (`discord.rs`) | the pipe (elsewhere the socket) of the Discord app on this computer | Begins when the player switches it on, and not in a replay or with a private data folder. Once a second the pump hands it what to show (`game/presence.rs` decides that); it never holds the pump up. At most one change in 5 s; every 30 s it says it again, which finds a Discord that was closed. Off the tape |
 
 ## 4. Persistence (`%LOCALAPPDATA%\Vigil`)
 

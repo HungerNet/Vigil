@@ -14,6 +14,8 @@
         static is mutable (static mut, an atomic, a lock or a cell, a thread_local), and the crate
         depends only on the format crate, so it cannot reach the settings registry: every value comes
         in through its EngineConfig.
+    python tools/ci/validate_repo.py discord
+        Vigil has its application on Discord (docs/RELEASE_PROCESS.md, section 8). Only a release needs it.
 
 Standard library only. Exit code 1 with one line per problem when a check fails.
 """
@@ -173,6 +175,16 @@ def check_engine_globals():
     return problems
 
 
+def check_discord():
+    """A release has an application to show on Discord: without one its switch would do nothing."""
+    source = "rust/crates/vigil-runtime/src/discord.rs"
+    m = re.search(r'(?m)^const APPLICATION_ID: &str = "(\d*)";$', (ROOT / source).read_text(encoding="utf-8"))
+    if m and re.fullmatch(r"\d{17,20}", m.group(1)):
+        print(f"discord: application {m.group(1)}")
+        return []
+    return [f"{source}: APPLICATION_ID is not the number of a Discord application (docs/RELEASE_PROCESS.md, section 8)"]
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -199,6 +211,8 @@ def main(argv):
         return fail(check_golden())
     if cmd == "engine-globals":
         return fail(check_engine_globals())
+    if cmd == "discord":
+        return fail(check_discord())
     print(__doc__)
     return 2
 

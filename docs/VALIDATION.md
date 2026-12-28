@@ -169,7 +169,7 @@ After a change to a script, run all of it also with `--frame-ms 150`, as on a bu
 
 ## CI
 
-`.github/workflows/validate.yml` runs for every push and pull request, and before anything is published.
+`.github/workflows/validate.yml` runs for every push and pull request. Nothing is published that it has not passed ([RELEASE_PROCESS.md](RELEASE_PROCESS.md), section 1).
 
 | Job | Required |
 |---|---|

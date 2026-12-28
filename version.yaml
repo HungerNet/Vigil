@@ -1,31 +1,27 @@
 run: true
-version: '1.0-alpha.7'
+version: '1.0-alpha.8'
 description: |
-  **New: watch what happened**
-  - **Evidence replay**: watch the seconds around a piece of evidence, from above or the side: where both players stood and looked, and each hit
-  - **Evidence card**: one click makes a picture with the name, Vigil's confidence and the strongest evidence, ready for Discord or a report
-  - **Matches**, a new page: past matches with who was flagged and the evidence as it was, and how often that happens on each server
-  - **Move the overlay**: drag the notifications and cards to where you want them (Settings → Alerts)
-
-  **Also new**
-  - A [guide](https://github.com/HungerNet/Vigil/blob/master/docs/ANTIVIRUS.md) for the warnings of browsers, Windows and antivirus programs: how to check your download, and what to click on each screen
-  - The update window shows its news without stray asterisks, from this version's news on
+  **New: show Vigil on Discord** (off until you turn it on)
+  - Your Discord profile can say that you play with Vigil, on which server and in which game, such as "Hypixel · Bed Wars", and for how long
+  - Turn it on in the introduction, in the banner that the menu shows once, or under Settings → Data → Discord
+  - **You choose what it says**: server and game can be switched off, and the numbers of your match (players watched and flagged) are only there if you add them
+  - Never a player's name or a server's address. A server that Vigil does not know by itself is only "a server"
+  - It needs the Discord app on the same computer. Vigil itself sends nothing over the internet for this
 
   **Good to know**
-  - Replays take at most 12 MB of memory, and matches stay on your computer. Settings → Data switches either off
-  - The checks judge as in 1.0-alpha.6
+  - The checks judge as in 1.0-alpha.7
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - What is new here was tested in Vigil's own test game, not yet in real matches, and its effect on the frame rate was not measured this time. If the game feels slower, switch off Settings → Data → Evidence replays, and tell us
+  - Showing Vigil on Discord was tested against a stand-in for Discord, not yet with the real app: tell us if your profile stays empty or says something wrong
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.7-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.7-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.7-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.7.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.8-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.8-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.8-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.8.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.7.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.8.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

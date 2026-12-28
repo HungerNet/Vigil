@@ -39,6 +39,20 @@ unsafe extern "system" {
     ) -> *mut c_void;
 }
 
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn PeekNamedPipe(pipe: usize, to: *mut u8, size: u32, read: *mut u32, holds: *mut u32, left: *mut u32) -> i32;
+}
+
+/// How many bytes wait in this end of a named pipe.
+pub fn pipe_holds(pipe: &std::fs::File) -> std::io::Result<u32> {
+    use std::os::windows::io::AsRawHandle;
+    let (mut holds, none) = (0, std::ptr::null_mut());
+    // SAFETY: the file's own open handle; nothing is read, and `holds` outlives the call.
+    let ok = unsafe { PeekNamedPipe(pipe.as_raw_handle() as usize, std::ptr::null_mut(), 0, none, &mut holds, none) };
+    if ok == 0 { Err(std::io::Error::last_os_error()) } else { Ok(holds) }
+}
+
 /// Whether this thread draws with OpenGL.
 pub fn has_gl_context() -> bool {
     wglGetCurrentContext() != 0

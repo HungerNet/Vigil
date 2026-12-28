@@ -18,6 +18,7 @@ pub mod minecraft_util;
 pub mod mod_list;
 pub mod modern;
 pub mod players;
+pub mod presence;
 pub mod runtime;
 pub mod sampler;
 pub mod servers;

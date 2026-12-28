@@ -200,7 +200,7 @@ MORE_SETTINGS = {"utilities.partyQueue": True, "utilities.autoWho.key": 0x75, "u
                  "utilities.partyChat.key": 0x77, "utilities.partyQueue.key": 0x78, "alerts.briefing": 2,
                  "utilities.autoGlhf": True, "utilities.autoGlhf.delay": 0, "utilities.autoGg": True, "utilities.autoGg.delay": 0, "utilities.reportReminder": True,
                  "utilities.matchSummary": True,
-                 "ui.onboarded": True}
+                 "ui.onboarded": True, "ui.discordSeen": True}
 
 
 # Settings of earlier versions that are gone: a config.json that still has them changes nothing, and loses them.
