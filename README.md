@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.5-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.6-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download.
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
    1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
