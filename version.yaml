@@ -2,7 +2,7 @@ run: true
 version: '1.0-alpha.9'
 description: |
   **Sounds of the menu**
-  - They are much louder. A click was so quiet that a game drowned it out
+  - They are much louder; a click was very quiet
   - Choosing a sound pack plays a sample of it, also while interface sounds are off
   - On Windows they are played in another way, and `vigil.log` says what became of each one
 

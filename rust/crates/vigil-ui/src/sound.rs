@@ -44,7 +44,7 @@ impl Sound {
     }
 
     /// How loud it is at the most: what is heard often is quieter. It is heard beside a game, and half of it is the default: up to 1.0-alpha.8
-    /// a click was at 0.15, and nobody heard it.
+    /// a click was at 0.15.
     fn level(self) -> f32 {
         match self {
             Sound::Click | Sound::On | Sound::Off => 0.5,
