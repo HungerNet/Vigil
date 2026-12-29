@@ -191,15 +191,21 @@ impl Host for Core {
         self.delete_a_film(file)
     }
 
-    fn copy_trace(&mut self, names: bool) -> bool {
+    fn copy_trace(&mut self, names: bool, all: bool) -> bool {
+        if self.trace.active() {
+            return false;
+        }
+        let folders = || storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+        if all {
+            let recordings = crate::copy_to_send::all_recordings(&folders());
+            return self.copy.start_all(recordings, names);
+        }
         let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
-        let Some(last) = last.or_else(|| {
-            let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
-            folders.iter().find_map(|f| crate::copy_to_send::newest(f))
-        }) else {
+        let Some(last) = last.or_else(|| folders().iter().find_map(|f| crate::copy_to_send::recordings(f).pop()))
+        else {
             return false;
         };
-        !self.trace.active() && self.copy.start(&last, names)
+        self.copy.start(&last, names)
     }
 
     fn set_trace_recording(&mut self, on: bool) -> bool {

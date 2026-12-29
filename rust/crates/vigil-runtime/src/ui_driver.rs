@@ -489,7 +489,7 @@ mod tests {
         fn set_trace_recording(&mut self, _: bool) -> bool {
             false
         }
-        fn copy_trace(&mut self, _: bool) -> bool {
+        fn copy_trace(&mut self, _: bool, _: bool) -> bool {
             false
         }
     }

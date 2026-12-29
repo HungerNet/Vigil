@@ -698,9 +698,18 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     );
     bx += b1 + 8.0;
     let kind = if ti.active || working { ButtonKind::Ghost } else { ButtonKind::Secondary };
-    if button(ctx.ui, hash_id("record-send"), Rect::new(bx, by, b2, 32.0), send, kind, Some(Icon::Copy)) && !working {
+    let last = button(ctx.ui, hash_id("record-send"), Rect::new(bx, by, b2, 32.0), send, kind, Some(Icon::Copy));
+    let b3 = button_width(ctx.ui, "Copy all", true);
+    let at = Rect::new(c.r() - 20.0 - b3, c.y + above + 2.0, b3, 32.0);
+    let all = button(ctx.ui, hash_id("record-send-all"), at, "Copy all", kind, Some(Icon::Copy));
+    ctx.ui.tooltip(
+        hash_id("record-send-all-tip"),
+        &at,
+        "One file with every recording that is on your computer.".into(),
+    );
+    if (last || all) && !working {
         let names = ctx.state.copy_names;
-        if host::copy_trace(ctx.host, names) {
+        if host::copy_trace(ctx.host, names, all) {
             ctx.state.copied_names = names;
         } else {
             ctx.state.record_note = if ti.active { "Stop the recording first." } else { "There is no recording yet." };
@@ -745,7 +754,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         says,
         if names { t.sev_notice } else { t.text_faint },
         Align::Left,
-        c.r() - 20.0 - sx,
+        c.r() - 32.0 - b3 - sx,
     );
     if toggle(ui, id, Rect::new(c.x + 20.0, ty_ + 6.0, 38.0, 22.0), names) {
         ctx.state.copy_names = !names;

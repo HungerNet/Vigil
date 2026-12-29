@@ -65,7 +65,7 @@ pub trait Host {
     fn trace_info(&self) -> TraceInfo;
     fn set_trace_recording(&mut self, on: bool) -> bool;
     /// Begins a copy of the last recording to give away, with the players' names or without.
-    fn copy_trace(&mut self, names: bool) -> bool;
+    fn copy_trace(&mut self, names: bool, all: bool) -> bool;
     /// The matches that can be watched in the game again.
     fn films(&mut self) -> FilmsInfo {
         FilmsInfo::default()
@@ -384,7 +384,7 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             }
             1
         }
-        15 => i32::from(h.copy_trace(number != 0.0)),
+        15 => i32::from(h.copy_trace(number as i32 & 1 != 0, number as i32 & 2 != 0)),
         16 => i32::from(h.watch_film(&String::from_utf8_lossy(arg))),
         17 => i32::from(h.delete_film(&String::from_utf8_lossy(arg))),
         20 => {

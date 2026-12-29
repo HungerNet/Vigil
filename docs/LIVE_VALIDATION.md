@@ -7,7 +7,7 @@ What only a person in a real game can check, beside what the tests ([VALIDATION.
 | Tool | Where | Use it to |
 |---|---|---|
 | **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, what was found in the game, the engine, services and changed settings. No names, keys or notes. Paste it into the issue |
-| **Recording** | Status → Record this session, then "Make a copy to send" | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
+| **Recording** | Status → Record this session, then "Make a copy to send", or "Copy all" for every recording | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
 | **Runtime tape** | `"diagnostics.recordTape": true` in `config.json`, set with the game closed (Windows) | Record every call between Vigil and the game, for the first 10 minutes or 256 MB after each start; `vigil-runtime-harness replay` replays it. Holds names, chat and server addresses: only for finding a fault in Vigil, never in public. Set it back afterwards |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log`, `vigil.log`, `runtime.log`, `detections.log` |
 | **Self-check** | `Vigil-Inject-<version>-windows.exe --self-check report.json` | Prove that the downloaded file is whole, without starting anything |

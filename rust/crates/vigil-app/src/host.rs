@@ -787,8 +787,9 @@ pub fn new_session(h: &mut dyn Host) {
 
 /// Begins the copy of the last recording that can be given away, with the players' names in it or without. False: there is none, or one is being
 /// made.
-pub fn copy_trace(h: &mut dyn Host, names: bool) -> bool {
-    h.action(Action::CopyTrace, &[], if names { 1.0 } else { 0.0 }) != 0
+/// Of the last recording, or of all.
+pub fn copy_trace(h: &mut dyn Host, names: bool, all: bool) -> bool {
+    h.action(Action::CopyTrace, &[], f64::from(u8::from(names) + 2 * u8::from(all))) != 0
 }
 
 pub fn films(h: &mut dyn Host) -> FilmsInfo {
