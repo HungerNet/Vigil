@@ -199,6 +199,8 @@ pub struct AppState {
     /// Help: what goes into the file, what is done with it when it is there, and its size then.
     pub help_parts: i32,
     pub help_then: Option<Then>,
+    /// Whether there is a tape to send. `None`: not looked yet.
+    pub help_tape: Option<bool>,
     pub help_file: Option<(u64, bool)>,
     // Records: the note being edited (`noteField`'s statics) and the picker's hand-off (`g_pick`).
     pub note_owner: String,
@@ -309,6 +311,7 @@ impl Default for AppState {
             copied_names: false,
             help_parts: crate::host::part::REPORT | crate::host::part::LOGS,
             help_then: None,
+            help_tape: None,
             help_file: None,
             note_owner: String::new(),
             note_buffer: String::new(),

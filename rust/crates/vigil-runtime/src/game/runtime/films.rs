@@ -39,7 +39,7 @@ pub(super) struct Films {
     opening: Option<Receiver<Result<Server, String>>>,
     server: Option<Server>,
     problem: String,
-    list: Vec<FilmInfo>,
+    pub(super) list: Vec<FilmInfo>,
     /// The list that is being read from the disk.
     listing: Option<Receiver<Vec<FilmInfo>>>,
     listed_at: Option<f64>,
@@ -101,7 +101,7 @@ fn list(folders: &[PathBuf], open: &Open) -> Vec<FilmInfo> {
             all.push(film);
         }
     }
-    all.sort_by(|a, b| b.file.cmp(&a.file));
+    all.sort_by_cached_key(|f| std::cmp::Reverse(match_recorder::begun(Path::new(&f.file))));
     all
 }
 

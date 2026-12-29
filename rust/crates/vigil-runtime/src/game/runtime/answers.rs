@@ -8,6 +8,7 @@ use super::super::world_render::is_render_global_hook_installed;
 use super::record::stamp;
 use super::{Core, now_ms};
 use crate::host::EngineState;
+use crate::match_recorder;
 use crate::registry::Settings;
 use crate::services::{DriverState, ServicesDriver};
 use crate::ui_host::{Host, build_id, version};
@@ -38,9 +39,6 @@ fn driver_state_of(d: DriverState) -> HostState {
 pub(super) fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
-
-/// So many of the last sessions' detections go into a file for whoever is to find a fault.
-const MOST_SESSIONS: usize = 20;
 
 impl Host for Core {
     fn settings(&mut self) -> &mut Settings {
@@ -207,15 +205,36 @@ impl Host for Core {
         }
         let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
         let of = |what: i32, list: Vec<PathBuf>| if has(what) { list } else { Vec::new() };
-        let mut sessions = of(part::DETECTIONS, files(&self.data_dir.join("sessions"), &[".jsonl"]));
-        sessions.drain(..sessions.len().saturating_sub(MOST_SESSIONS));
+        let sessions = of(part::DETECTIONS, files(&self.data_dir.join("sessions"), &[".jsonl"]));
+        let kept = |kind: (&str, &str)| storage::places(&self.data_dir, &self.chosen(kind), kind.1);
+        let within = |folder: PathBuf, end: &str| files(&folder, &[end]);
+        // (The list has only those that are whole.)
+        let films = kept(storage::FILMS);
+        let film = |f: &vigil_app::host::FilmInfo| films.iter().map(|at| at.join(&f.file)).find(|f| f.is_file());
+        let mut whole = vec![
+            ("matches", of(part::MATCHES, self.films.list.iter().filter_map(film).collect())),
+            ("tapes", of(part::TAPES, within(self.data_dir.join("tapes"), ".vtape"))),
+        ];
+        if has(part::RECORDS) {
+            for (name, folder) in
+                [("history", "history"), ("past matches", "matches"), ("profiles", "profiles"), ("imports", "imports")]
+            {
+                whole.push((name, within(self.data_dir.join(folder), "")));
+            }
+            for (name, kind) in [("exports", storage::EXPORTS), ("cards", storage::CARDS)] {
+                whole.push((name, kept(kind).into_iter().flat_map(|f| within(f, "")).collect()));
+            }
+            whole.iter_mut().for_each(|(_, files)| files.retain(|f| f.is_file()));
+        }
         let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
         self.copy.start_package(Parts {
-            to: self.data_dir.join("diagnostics").join(format!("vigil-{}.zip", super::record::stamp())),
+            to: self.data_dir.join("diagnostics").join(format!("Vigil help {}.zip", match_recorder::dated(&stamp()))),
             report: if has(part::REPORT) { report.to_vec() } else { Vec::new() },
             logs: of(part::LOGS, files(&self.data_dir.join("logs"), &[".log", ".log.old"])),
             detections: sessions,
             recordings: of(part::RECORDINGS, all_recordings(&folders)),
+            whole,
+            settings: has(part::SETTINGS).then(|| self.data_dir.join("config.json")),
             names: has(part::NAMES),
             home: home.to_string_lossy().into_owned().into_bytes(),
         })
@@ -239,7 +258,7 @@ impl Host for Core {
         if self.trace.active() {
             return true;
         }
-        let name = format!("trace-{}.vtrace", stamp());
+        let name = format!("Vigil recording {}.vtrace", match_recorder::dated(&stamp()));
         self.record_to(&name)
     }
 }

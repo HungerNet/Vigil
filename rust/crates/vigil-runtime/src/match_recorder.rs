@@ -63,28 +63,48 @@ impl MatchRecorder {
     }
 }
 
+/// "20261229-184005" as people read it. (Windows takes no colon in a name.)
+pub fn dated(stamp: &str) -> String {
+    let part = |from: usize, to: usize| stamp.get(from..to).unwrap_or_default();
+    format!("{}-{}-{} {}.{}.{}", part(0, 4), part(4, 6), part(6, 8), part(9, 11), part(11, 13), part(13, 15))
+}
+
 /// The name of a recording that this one made: nothing else is ever deleted.
 pub fn name(stamp: &str) -> String {
-    format!("match-{stamp}.vtrace")
+    format!("{MATCH}{}.vtrace", dated(stamp))
 }
 
 /// The same for a match that can be watched again (`film`).
 pub fn film_name(stamp: &str) -> String {
-    format!("match-{stamp}.vfilm")
+    format!("{MATCH}{}.vfilm", dated(stamp))
+}
+
+const MATCH: &str = "Vigil match ";
+/// Up to 1.0-alpha.12: "match-20261229-184005".
+const MATCH_BEFORE: &str = "match-";
+
+/// When such a recording was begun, as [`dated`] writes it, by its name in the old or in the new form.
+pub fn begun(file: &Path) -> Option<String> {
+    let name = file.file_name()?.to_str()?;
+    let name = name.strip_suffix(".vtrace").or(name.strip_suffix(".vfilm"))?;
+    let digits = |s: &str, form: &str| {
+        s.len() == form.len()
+            && s.bytes().zip(form.bytes()).all(|(b, f)| if f == b'0' { b.is_ascii_digit() } else { b == f })
+    };
+    if let Some(stamp) = name.strip_prefix(MATCH_BEFORE) {
+        return digits(stamp, "00000000-000000").then(|| dated(stamp));
+    }
+    name.strip_prefix(MATCH).filter(|s| digits(s, "0000-00-00 00.00.00")).map(str::to_owned)
 }
 
 pub fn is_one(file: &Path) -> bool {
-    let name = file.file_name().unwrap_or_default().to_string_lossy();
-    let stamp = name.strip_prefix("match-").and_then(|n| n.strip_suffix(".vtrace").or(n.strip_suffix(".vfilm")));
-    stamp.is_some_and(|stamp| {
-        stamp.len() == 15 && stamp.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'-' } else { b.is_ascii_digit() })
-    })
+    begun(file).is_some()
 }
 
 /// Which of these are to go, so that the rest and another one have `room` bytes: the oldest first, by the time in their names.
 fn too_many(mut files: Vec<(PathBuf, u64)>, room: u64) -> Vec<PathBuf> {
     files.retain(|(file, _)| is_one(file));
-    files.sort();
+    files.sort_by_cached_key(|(file, _)| (begun(file), file.clone()));
     let mut all: u64 = files.iter().map(|(_, bytes)| bytes).sum();
     let mut go = Vec::new();
     for (file, bytes) in files {
@@ -161,5 +181,25 @@ mod tests {
         assert_eq!(too_many(some(1..=6, 64)), Vec::<PathBuf>::new());
         assert_eq!(too_many(some(1..=8, 64)), [own(1), own(2)].map(PathBuf::from));
         assert_eq!(too_many(some(1..=1, 600)), [PathBuf::from(own(1))]);
+        // Those with a name of the old form are older ones, not later letters.
+        let before = "t/match-20261130-120000.vfilm";
+        let mut both = some(1..=8, 64);
+        both.push(mb(before, 64));
+        assert_eq!(too_many(both)[0], PathBuf::from(before));
+    }
+
+    #[test]
+    fn names_say_when() {
+        assert_eq!(film_name("20261229-184005"), "Vigil match 2026-12-29 18.40.05.vfilm");
+        for file in ["x/match-20261229-184005.vfilm", "x/Vigil match 2026-12-29 18.40.05.vtrace"] {
+            assert_eq!(begun(Path::new(file)).as_deref(), Some("2026-12-29 18.40.05"));
+        }
+        for file in [
+            "Vigil match 2026-12-29 18.40.vfilm",
+            "Vigil match mine.vtrace",
+            "Vigil recording 2026-12-29 18.40.05.vtrace",
+        ] {
+            assert!(!is_one(Path::new(file)), "{file}");
+        }
     }
 }

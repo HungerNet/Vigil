@@ -542,7 +542,7 @@ impl Host for Preview {
     fn films(&mut self) -> FilmsInfo {
         // (Three matches of an evening, where the version can record them.)
         let of = |n: u64, mode: &str, minutes: f64| FilmInfo {
-            file: format!("match-2026010{n}-200000.vfilm"),
+            file: format!("Vigil match 2026-01-0{n} 20.00.00.vfilm"),
             server: "Hypixel".into(),
             mode: mode.into(),
             when: vigil_app::common::epoch_now_ms() - (n * n * 1_500_000) as f64,

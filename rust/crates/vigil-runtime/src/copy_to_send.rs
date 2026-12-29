@@ -45,6 +45,9 @@ Vigil has left out of this copy:\r
 - the server's address, unless it was Hypixel, and the time of day.\r
 ";
 
+/// A zip file ends at 4 GB: what would go beyond is left out, and the list says so.
+const MOST: u64 = 3900 << 20;
+
 /// What goes into a file for whoever is to find a fault. What is empty is left out.
 #[derive(Clone, Debug, Default)]
 pub struct Parts {
@@ -54,6 +57,10 @@ pub struct Parts {
     pub logs: Vec<PathBuf>,
     pub detections: Vec<PathBuf>,
     pub recordings: Vec<PathBuf>,
+    /// These go in as they are, with everything that they hold: the folder's name in the file, and what is in it.
+    pub whole: Vec<(&'static str, Vec<PathBuf>)>,
+    /// The settings, which go in without the user's key.
+    pub settings: Option<PathBuf>,
     /// Whether the players keep their names in the recordings.
     pub names: bool,
     /// The user's own folder, which says who they are: it goes out of the logs.
@@ -266,7 +273,9 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
     if let Some(folder) = parts.to.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let all = (size(&parts.logs) + size(&parts.detections) + size(&parts.recordings)).max(1);
+    let whole_files = parts.whole.iter().map(|(_, files)| files);
+    let kinds = [&parts.logs, &parts.detections, &parts.recordings].into_iter().chain(whole_files);
+    let all = kinds.map(|files| size(files)).sum::<u64>().max(1);
     let mut before = 0;
     let mut missing = String::new();
     let mut cleaner = if parts.names { Cleaner::that_keeps_names() } else { Cleaner::default() };
@@ -295,8 +304,16 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
                 progress((before * 100 / all).min(100) as i32);
             }
         }
+        if let Some(Ok(settings)) = parts.settings.as_ref().map(std::fs::read) {
+            let mut settings = Some(without_home(&crate::secrets::config(&settings), &parts.home));
+            zip.file("settings.json", || Ok(settings.take()))?;
+        }
         for path in &parts.recordings {
             let name = format!("recordings/{}", name_of(path));
+            if before + size(std::slice::from_ref(path)) > MOST {
+                missing += &format!("{name}: there was no room\r\n");
+                continue;
+            }
             let read_so_far = |read: u64| progress(((before + read) * 100 / all).min(100) as i32);
             match clean(zip, path, &name, &mut cleaner, stop, &read_so_far) {
                 Err(why) if why.kind() == io::ErrorKind::InvalidData => {
@@ -305,6 +322,28 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
                 done => done?,
             }
             before += size(std::slice::from_ref(path));
+        }
+        for (folder, files) in &parts.whole {
+            for path in files {
+                let name = format!("{folder}/{}", name_of(path));
+                if before + size(std::slice::from_ref(path)) > MOST {
+                    missing += &format!("{name}: there was no room\r\n");
+                    continue;
+                }
+                match File::open(path) {
+                    Ok(mut file) => {
+                        zip.file(&name, || {
+                            go_on(stop)?;
+                            let mut some = Vec::new();
+                            let n = io::Read::read_to_end(&mut io::Read::take(&mut file, 1 << 20), &mut some)?;
+                            before += n as u64;
+                            progress((before * 100 / all).min(100) as i32);
+                            Ok((n > 0).then_some(some))
+                        })?;
+                    }
+                    Err(why) => missing += &format!("{name}: {why}\r\n"),
+                }
+            }
         }
         if !missing.is_empty() {
             let mut missing = Some(std::mem::take(&mut missing).into_bytes());
@@ -380,6 +419,10 @@ mod tests {
         recording(&elsewhere, "c.vtrace", b"\nno frame\n");
         std::fs::write(elsewhere.join("d.vtrace"), b"{\"kind\":\"something\"}\n").unwrap();
         std::fs::write(folder.join("vigil.log"), b"loaded from c:\\users\\Annabel\\x.dll\n").unwrap();
+        let film = [0, 255, b'\n'].repeat(1 << 20);
+        std::fs::write(folder.join("Vigil match 2026-12-29 18.40.05.vfilm"), &film).unwrap();
+        let settings = br#"{"settings":{"identity.bordicKey":"the-key"}}"#;
+        std::fs::write(folder.join("config.json"), settings).unwrap();
         let recordings = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
         assert_eq!(recordings.len(), 4);
         let parts = Parts {
@@ -388,6 +431,8 @@ mod tests {
             logs: files(&folder, &[".log", ".log.old"]),
             detections: vec![folder.join("gone.jsonl")],
             recordings,
+            whole: vec![("matches", vec![folder.join("Vigil match 2026-12-29 18.40.05.vfilm")])],
+            settings: Some(folder.join("config.json")),
             names: false,
             home: b"C:\\Users\\Annabel".to_vec(),
         };
@@ -407,6 +452,9 @@ mod tests {
             assert!(holds(name), "{name}");
         }
         assert!(!holds("recordings/d.vtrace") && !holds("Annabel"));
+        assert!(holds("matches/Vigil match 2026-12-29 18.40.05.vfilm"));
+        assert!(holds("settings.json"));
+        assert!(!String::from_utf8(crate::secrets::config(settings)).unwrap().contains("the-key"));
         // The same player in each recording has one number.
         let who = std::fs::read_to_string(folder.join("for support").join("all.who is who.txt")).unwrap();
         assert!(who.ends_with("\r\n\r\nPlayer1 = Annabel\r\n"), "{who}");
