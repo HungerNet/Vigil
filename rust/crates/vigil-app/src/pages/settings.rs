@@ -108,7 +108,7 @@ const SECTIONS: [Section; 17] = [
         name: "Replays",
         icon: Icon::Play,
         groups: &["Replays"],
-        blurb: "How much is kept around each piece of evidence.",
+        blurb: "What is kept to watch again.",
     },
     Section {
         over: None,
