@@ -17,7 +17,7 @@ through the window-procedure hook.
 | Motion | `vigil-ui/src/anim.rs` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
 | Themes | `vigil-ui/src/theme.rs` | Nine themes, accent choices and one theme of the user's own, which a line of text can hold (`vigil-theme …`) |
 | No bands | `vigil-ui/src/dither.rs` | The window's background passes through few steps of brightness, each a visible stripe. Its pixels are mixed from two neighbouring steps instead, and a faint grain hides the steps of the blur |
-| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in five packs; off until the user wants them. What happened out of view is never cut off by a click |
+| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in five packs; off until the user wants them. What happened out of view is never cut off by a click. On Windows `sys/wave.rs` plays them and writes into `vigil.log` how that went |
 | Widgets | `vigil-ui/src/widgets` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
 | Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, eight pages |
 

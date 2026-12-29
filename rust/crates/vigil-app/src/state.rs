@@ -470,6 +470,9 @@ impl AppState {
 /// A sound with the user's settings (Accessibility → Interface sounds and what is below it).
 pub fn play(settings: &Settings, snd: Sound) {
     let on = |key: &str| settings.find(key).is_some_and(|s| s.i() != 0);
+    let words = |key: &str| if on(key) { "on" } else { "off" };
+    let (all, clicks) = (words("ui.sounds"), words("ui.clickSounds"));
+    vigil_ui::sound::report_settings(format!("interface sounds are {all}, click sounds {clicks}"));
     play_if(settings, snd, on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds")));
 }
 

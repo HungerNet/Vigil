@@ -106,6 +106,7 @@ fn install(hooks: Hooks) -> bool {
     });
     picture::set_native(native_draw as *const () as usize);
     input::set_natives(native_input as *const () as usize, native_chat as *const () as usize);
+    vigil_ui::sound::set_report(|line| crate::log::write_line(b"vigil", format!("sound: {line}").as_bytes()));
     hookless::set_native_shop(native_shop as *const () as usize);
     vigil_ui::gfx::set_backend(picture::backend);
     #[cfg(not(windows))]

@@ -2,8 +2,8 @@
 //! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.soundVolume`) are the registry's: playback takes their values.
 
 use crate::cpp::{clampf, maxf, minf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,7 +124,7 @@ struct Timbre {
     noise_decay: f32,
 }
 
-const RATE: i32 = 44100;
+pub(crate) const RATE: i32 = 44100;
 
 struct Note {
     freq: f32,
@@ -229,6 +229,35 @@ pub fn synthesize_sound(s: Sound, pack: Pack, volume: f32) -> Vec<u8> {
     wav
 }
 
+static REPORT: OnceLock<fn(&str)> = OnceLock::new();
+
+/// Who writes down what became of the sounds; called from any thread.
+pub fn set_report(to: fn(&str)) {
+    let _ = REPORT.set(to);
+}
+
+/// One line about a sound. After the first ones no more: a slider ticks twenty times a second.
+pub(crate) fn report(line: &str) {
+    static SAID: AtomicU32 = AtomicU32::new(0);
+    if let Some(to) = REPORT.get()
+        && SAID.fetch_add(1, Ordering::Relaxed) < 60
+    {
+        to(line);
+    }
+}
+
+/// What the settings are, when they are others than the last time. (Whoever hears nothing may have the sounds off.)
+pub fn report_settings(line: String) {
+    static LAST: Mutex<String> = Mutex::new(String::new());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != line {
+        if let Some(to) = REPORT.get() {
+            to(&line);
+        }
+        *last = line;
+    }
+}
+
 static OUTPUT: AtomicBool = AtomicBool::new(true);
 
 /// Disables playback entirely (the preview harness and tests).
@@ -283,6 +312,7 @@ pub fn play_sound(s: Sound, enabled: bool, pack: Pack, volume: f32) {
         cache.get_or_insert_with(Cache::default).next(s, pack, volume, Instant::now())
     };
     if let Some(wav) = next {
+        report(&format!("{s:?} of {pack:?} at volume {volume:.2}, {} bytes", wav.len()));
         crate::sys::play_wav(wav);
     }
 }
