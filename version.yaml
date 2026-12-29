@@ -1,29 +1,39 @@
 run: true
-version: '1.0-alpha.10'
+version: '1.0-alpha.11'
 description: |
-  **Sounds on Windows**
-  - Sounds play again on computers where nothing was heard, neither in the menu nor for an alert. There an entry in Windows was missing that stands for the default output. Vigil now opens the output itself when that entry does not work
+  **Watch whole matches again in Minecraft**
+  - New: Vigil can record your matches, and you watch them in the game itself. Fly around, pause, skip, see through a player's eyes, or jump from one piece of evidence to the next. Nothing is uploaded: they play on your own computer
+  - Off from the start: Settings → Replays → Record whole matches. Then open one from Replays → Matches
+  - SMPs can be recorded too, in parts of half an hour, and the chat, each with a switch of its own
+  - A match plays in the version of Minecraft that it was recorded in. Sounds and the contents of chests are not recorded
 
-  **Players' faces**
-  - They are sharp again in newer versions of Minecraft, where they were blurry
+  **Replays**
+  - They have a page of their own, with those of past matches and saved profiles as well
+  - New: a 3D view. Fly through it, or see through the suspect's or the target's eyes
+  - They are longer, and you choose how many seconds before and after a hit they keep
 
-  **Discord**
-  - New: a button "Get Vigil" under what Discord shows, which opens the downloads. Discord shows it to others, not on your own profile
-  - The setting "Show Vigil on Discord" now says what can hide Vigil: a launcher or another mod that shows itself there too
+  **Sounds**
+  - New, gentler sound packs: Felt, Velvet, Marimba, Dusk, Tap, Hush, Ember, Feather and Pebble. Glass, Retro and Mechanical are gone; whoever used one of them now hears one of the new ones
+  - Touches and alerts can have different packs
+
+  **Settings**
+  - More tabs, and shorter texts. What does nothing until something else is switched on is grey
+  - New: Storage. Matches, recordings, evidence cards and exported profiles can go to other folders, for example on an external drive
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.9
+  - The checks judge as in 1.0-alpha.10
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
+  - Recording whole matches was tried in every version on Linux, in small test worlds. Not yet on big servers, nor in the game on Windows and macOS: tell us how it goes
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.10-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.10-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.10-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.10.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.11-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.11-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.11-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.11.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.10.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.11.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
