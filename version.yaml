@@ -1,27 +1,33 @@
 run: true
-version: '1.0-alpha.8'
+version: '1.0-alpha.9'
 description: |
-  **New: show Vigil on Discord** (off until you turn it on)
-  - Your Discord profile can say that you play with Vigil, on which server and in which game, such as "Hypixel · Bed Wars", and for how long
-  - Turn it on in the introduction, in the banner that the menu shows once, or under Settings → Data → Discord
-  - **You choose what it says**: server and game can be switched off, and the numbers of your match (players watched and flagged) are only there if you add them
-  - Never a player's name or a server's address. A server that Vigil does not know by itself is only "a server"
-  - It needs the Discord app on the same computer. Vigil itself sends nothing over the internet for this
+  **Sounds of the menu**
+  - They are much louder. A click was so quiet that a game drowned it out
+  - Choosing a sound pack plays a sample of it, also while interface sounds are off
+  - On Windows they are played in another way, and `vigil.log` says what became of each one
+
+  **Discord**
+  - `vigil.log` says what Discord answered: whether it accepted what Vigil shows, under which name, and why it could not be reached
+
+  **Changed**
+  - Fast Buy is there in Minecraft 1.8.9 only. Later versions of the game never send the click that it needs, so it did nothing there
+  - The icon beside the clock no longer says "Not connected to this game" for a moment when you close the game
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.7
+  - The checks judge as in 1.0-alpha.8
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - Showing Vigil on Discord was tested against a stand-in for Discord, not yet with the real app: tell us if your profile stays empty or says something wrong
+  - Some players see only "Minecraft" on their Discord profile, and not Vigil. The cause is not known yet
+  - One player heard no sounds at all in 1.0-alpha.8. If you still hear none, send us the lines with `sound:` from `vigil.log`
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.8-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.8-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.8-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.8.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.9-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.9-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.9-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.9.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.8.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.9.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
