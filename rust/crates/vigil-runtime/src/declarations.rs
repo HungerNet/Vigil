@@ -116,10 +116,19 @@ fn register_sound_settings(s: &mut Settings) {
     below(s, i);
     let i = s.add_choice(
         "ui.soundPack",
-        "Sound pack",
+        "Sounds for touches",
         0,
         names(&vigil_ui::sound::Pack::NAMES),
-        "What the sounds are like. You hear the new one as soon as you choose it.",
+        "What clicks, switches and sliders sound like, and opening and closing. You hear the new pack as soon as you choose it.",
+    );
+    below(s, i);
+    let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
+    let i = s.add_choice(
+        "ui.alertSoundPack",
+        "Sounds for alerts",
+        0,
+        names(&packs),
+        "What alerts and messages sound like. You hear the new pack as soon as you choose it.",
     );
     below(s, i);
     let i = s.add_float(

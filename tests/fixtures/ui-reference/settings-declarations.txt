@@ -1114,8 +1114,11 @@ ui.sounds	type=3	label=Interface sounds	group=Accessibility	advanced=0	deferred=
 ui.clickSounds	type=0	label=Click sounds	group=Accessibility	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
 	tooltip=Soft clicks in Vigil's menu too: buttons, switches, sliders, and when it opens and closes.
 	warning=Interface sounds are off; this applies when they are on.
-ui.soundPack	type=3	label=Sound pack	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Glass|Wood|Retro|Mechanical	warnWhen=1	warningAtDefault=1
-	tooltip=What the sounds are like. You hear the new one as soon as you choose it.
+ui.soundPack	type=3	label=Sounds for touches	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap	warnWhen=1	warningAtDefault=1
+	tooltip=What clicks, switches and sliders sound like, and opening and closing. You hear the new pack as soon as you choose it.
+	warning=Interface sounds are off; this applies when they are on.
+ui.alertSoundPack	type=3	label=Sounds for alerts	group=Accessibility	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Same as touches|Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap	warnWhen=1	warningAtDefault=1
+	tooltip=What alerts and messages sound like. You hear the new pack as soon as you choose it.
 	warning=Interface sounds are off; this applies when they are on.
 ui.soundVolume	type=2	label=Sound volume	group=Accessibility	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=1	warningAtDefault=1
 	tooltip=Loudness of interface sounds, relative to your system volume.

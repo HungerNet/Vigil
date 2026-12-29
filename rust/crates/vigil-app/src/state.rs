@@ -486,13 +486,22 @@ pub fn play(settings: &Settings, snd: Sound) {
     play_if(settings, snd, on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds")));
 }
 
-/// What the chosen pack is like: heard with the sounds off, too.
-pub fn play_sample(settings: &Settings) {
-    play_if(settings, Sound::Confirm, true);
+/// What a pack that was just chosen is like, the one for touches or the one for alerts: heard with the sounds off, too.
+pub fn play_sample(settings: &Settings, touch: bool) {
+    play_if(settings, if touch { Sound::On } else { Sound::Notify }, true);
+}
+
+/// The pack of this sound. For alerts the first choice is the one that touches have.
+pub fn pack_for(settings: &Settings, snd: Sound) -> Pack {
+    let chosen = |key: &str| settings.find(key).map_or(0, |s| s.i());
+    match chosen("ui.alertSoundPack") {
+        own if own > 0 && !snd.is_touch() => Pack::of(own - 1),
+        _ => Pack::of(chosen("ui.soundPack")),
+    }
 }
 
 fn play_if(settings: &Settings, snd: Sound, enabled: bool) {
-    let pack = Pack::of(settings.find("ui.soundPack").map_or(0, |s| s.i()));
+    let pack = pack_for(settings, snd);
     let volume = settings.find("ui.soundVolume").map_or(0.5, |s| s.f());
     vigil_ui::sound::play_sound(snd, enabled, pack, volume);
 }
