@@ -90,14 +90,14 @@ pub fn play_wav(wav: Arc<[u8]>) {
 
 fn serve(wishes: &Receiver<Arc<[u8]>>) {
     while let Ok(first) = wishes.recv() {
-        let out = match open() {
-            Ok(out) => out,
+        let (out, device) = match open() {
+            Ok(opened) => opened,
             Err(why) => {
                 report(&format!("Windows opened no sound output: {why}; it has {}", waveOutGetNumDevs()));
                 continue;
             }
         };
-        let on = output(out);
+        let on = output(out, device);
         let mut next = Some(first);
         while let Some(wav) = next.take() {
             let (how, newer) = play(out, &wav, wishes);
@@ -122,30 +122,45 @@ fn words(text: &[u16]) -> String {
     String::from_utf16_lossy(&text[..text.iter().position(|&c| c == 0).unwrap_or(text.len())])
 }
 
-/// The output that Windows uses by default, for what `synthesize_sound` makes.
-fn open() -> Result<Handle, String> {
+/// An output for what `synthesize_sound` makes, and its number.
+fn open() -> Result<(Handle, u32), String> {
     let rate = crate::sound::RATE as u32;
     let format = Format { tag: 1, channels: 1, rate, bytes_a_second: rate * 2, block: 2, bits: 16, extra: 0 };
-    let mut out = 0;
-    // SAFETY: both pointers are to locals that outlive the call; there is no callback.
-    checked("waveOutOpen", unsafe { waveOutOpen(&mut out, MAPPER, &format, 0, 0, 0) })?;
-    Ok(out)
+    first_that_opens(waveOutGetNumDevs(), |device| {
+        let mut out = 0;
+        // SAFETY: both pointers are to locals that outlive the call; there is no callback.
+        checked("waveOutOpen", unsafe { waveOutOpen(&mut out, device, &format, 0, 0, 0) })?;
+        Ok(out)
+    })
+}
+
+/// The mapper stands for the output that Windows uses by default. It is an entry of its own in the registry (`Drivers32`, `wavemapper`), and
+/// where that is missing it opens nothing, though every output works: then the outputs themselves, of which Windows lists the default one first.
+fn first_that_opens<T>(outputs: u32, open: impl Fn(u32) -> Result<T, String>) -> Result<(T, u32), String> {
+    let why = match open(MAPPER) {
+        Ok(out) => return Ok((out, MAPPER)),
+        Err(why) => why,
+    };
+    (0..outputs).find_map(|device| open(device).ok().map(|out| (out, device))).ok_or(why)
 }
 
 /// For the log: which output it is, of how many, and how loud Windows lets this program be.
-fn output(out: Handle) -> String {
-    let (mut device, mut flags, mut volume, mut caps) = (MAPPER, 0, 0, Caps::default());
+fn output(out: Handle, opened: u32) -> String {
+    let (mut device, mut flags, mut volume, mut caps) = (opened, 0, 0, Caps::default());
     // SAFETY: each pointer is to a local of the type that the function writes, and outlives the call.
     unsafe {
-        waveOutMessage(MAPPER as Handle, PREFERRED_GET, &mut device, &mut flags);
+        if opened == MAPPER {
+            waveOutMessage(MAPPER as Handle, PREFERRED_GET, &mut device, &mut flags);
+        }
         let id = if device == MAPPER { usize::MAX } else { device as usize };
         waveOutGetDevCapsW(id, &mut caps, size_of::<Caps>() as u32);
         waveOutGetVolume(out, &mut volume);
     }
     format!(
-        "\"{}\" (of {} outputs), where Windows has this game at {} %",
+        "\"{}\" (of {} outputs{}), where Windows has this game at {} %",
         words(&caps.name),
         waveOutGetNumDevs(),
+        if opened == MAPPER { "" } else { "; Windows' default entry does not work" },
         (volume & 0xFFFF) * 100 / 0xFFFF // the left side; for one channel the other may be 0
     )
 }
@@ -196,8 +211,21 @@ fn play(out: Handle, wav: &[u8], wishes: &Receiver<Arc<[u8]>>) -> (String, Optio
 
 #[cfg(test)]
 mod tests {
+    use super::{MAPPER, first_that_opens};
     use crate::sound::{Pack, Sound, play_sound, set_report};
     use std::time::Duration;
+
+    #[test]
+    fn without_a_mapper_the_first_output_that_opens_plays() {
+        let working = |works: &'static [u32]| {
+            move |device: u32| if works.contains(&device) { Ok(()) } else { Err(format!("no {device}")) }
+        };
+        assert_eq!(first_that_opens(2, working(&[MAPPER, 0, 1])), Ok(((), MAPPER)));
+        assert_eq!(first_that_opens(4, working(&[0, 1, 2, 3])), Ok(((), 0)));
+        assert_eq!(first_that_opens(4, working(&[2, 3])), Ok(((), 2)));
+        assert_eq!(first_that_opens(2, working(&[])), Err(format!("no {MAPPER}")));
+        assert_eq!(first_that_opens(0, working(&[0])), Err(format!("no {MAPPER}")));
+    }
 
     /// To be heard, and read: `cargo test -p vigil-ui -- --ignored --nocapture sounds_of_every_pack`.
     #[test]

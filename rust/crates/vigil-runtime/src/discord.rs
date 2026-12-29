@@ -20,6 +20,9 @@ const APPLICATION_ID: &str = "1587236330184638626";
 /// application's number.
 const ANYWAY: &str = "VIGIL_DISCORD_APPLICATION";
 
+/// The button under what is shown, and what it opens. Discord shows it to everybody but the player.
+const BUTTON: (&str, &str) = ("Get Vigil", "https://github.com/HungerNet/Vigil/releases/latest");
+
 /// Discord takes five changes in 20 seconds.
 const BETWEEN: Duration = Duration::from_secs(5);
 /// It is told again after this time, which shows whether it is still there.
@@ -284,6 +287,12 @@ fn command(activity: Option<&Activity>, nonce: &str) -> Value {
         let mut times = Value::object();
         times.set("start", Value::num(a.since as f64));
         shown.set("timestamps", times);
+        let mut button = Value::object();
+        button.set("label", Value::str(BUTTON.0));
+        button.set("url", Value::str(BUTTON.1));
+        let mut buttons = Value::array();
+        buttons.push(button);
+        shown.set("buttons", buttons);
         args.set("activity", shown);
     }
     let mut v = Value::object();
@@ -442,7 +451,7 @@ mod tests {
             (
                 op::FRAME,
                 format!(
-                    r#"{{"cmd":"SET_ACTIVITY","args":{{"pid":{pid},"activity":{{"details":"Minecraft 1.8.9","timestamps":{{"start":1700000000}}}}}},"nonce":"1"}}"#
+                    r#"{{"cmd":"SET_ACTIVITY","args":{{"pid":{pid},"activity":{{"details":"Minecraft 1.8.9","timestamps":{{"start":1700000000}},"buttons":[{{"label":"Get Vigil","url":"https://github.com/HungerNet/Vigil/releases/latest"}}]}}}},"nonce":"1"}}"#
                 ),
             ),
             (op::PONG, "{}".to_string()),

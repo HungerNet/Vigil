@@ -49,6 +49,8 @@ pub struct Gl3 {
     blur: Arrays,
     blur_tex: [u32; 3],
     blur_size: [i32; 2],
+    /// For the game's own textures. The game keeps in sampler objects how they are read, and the textures say something else (smooth).
+    sharp: u32,
 }
 
 /// Switches that would change what is drawn, with the version that brought them.
@@ -198,13 +200,16 @@ impl Backend for Gl3 {
             return;
         };
         let _saved = Saved::save_and_set(frame, version);
+        if self.sharp == 0 && version >= 33 {
+            self.sharp = sharp_sampler();
+        }
         self.change_textures(frame.textures);
         use_program(program as i32); // `image` is texture unit 0 from the start.
         uniform_2f(size, frame.width as f32, frame.height as f32);
         let list = frame.list;
         let mut arrays = std::mem::take(&mut self.frame);
         with_arrays(&mut arrays, &list.vertices, &list.indices, |triangles| {
-            let (mut clip, mut kind) = (None, -1);
+            let (mut clip, mut kind, mut sampler) = (None, -1, 0);
             for c in &list.commands {
                 match *c {
                     Command::Draw { texture, clip: c, first, count } => {
@@ -228,6 +233,11 @@ impl Backend for Gl3 {
                         };
                         if name != 0 {
                             glBindTexture(TEXTURE_2D, name);
+                            let wanted = if matches!(texture, Texture::Host(_)) { self.sharp } else { 0 };
+                            if wanted != sampler {
+                                sampler = wanted;
+                                bind_sampler(0, sampler);
+                            }
                         }
                         if now != kind {
                             kind = now;
@@ -240,6 +250,10 @@ impl Backend for Gl3 {
                         clip = None;
                         kind = PICTURE;
                         uniform_1i(kind_at, kind);
+                        if sampler != 0 {
+                            sampler = 0;
+                            bind_sampler(0, 0);
+                        }
                         self.blur(frame, strength);
                     }
                 }
@@ -257,6 +271,9 @@ impl Backend for Gl3 {
             delete_texture(name);
         }
         self.release_blur();
+        if self.sharp != 0 {
+            delete_sampler(std::mem::take(&mut self.sharp));
+        }
         delete_arrays(&mut self.frame);
         delete_arrays(&mut self.blur);
         if let Some((program, ..)) = self.program.take() {

@@ -89,6 +89,9 @@ functions! {
     glBlendFuncSeparatei: fn(u32, u32, u32, u32, u32);
     glBlendEquationSeparatei: fn(u32, u32, u32);
     glClipControl: fn(u32, u32);
+    glGenSamplers: fn(i32, *mut u32);
+    glSamplerParameteri: fn(u32, u32, i32);
+    glDeleteSamplers: fn(i32, *const u32);
 }
 
 static MODERN: OnceLock<Modern> = OnceLock::new();
@@ -146,6 +149,33 @@ pub fn delete_program(program: u32) {
     if let Some(f) = modern().glDeleteProgram {
         // SAFETY: a value.
         unsafe { f(program) };
+    }
+}
+
+/// A sampler that reads any texture without smoothing, whatever the texture says itself. From OpenGL 3.3 on; 0: there is none.
+pub fn sharp_sampler() -> u32 {
+    let m = modern();
+    let (Some(make), Some(set)) = (m.glGenSamplers, m.glSamplerParameteri) else { return 0 };
+    let mut sampler = 0;
+    // SAFETY: one name is asked for, and values for the sampler made here.
+    unsafe {
+        make(1, &mut sampler);
+        for (name, v) in [
+            (TEXTURE_MIN_FILTER, NEAREST),
+            (TEXTURE_MAG_FILTER, NEAREST),
+            (TEXTURE_WRAP_S, CLAMP_TO_EDGE),
+            (TEXTURE_WRAP_T, CLAMP_TO_EDGE),
+        ] {
+            set(sampler, name, v);
+        }
+    }
+    sampler
+}
+
+pub fn delete_sampler(sampler: u32) {
+    if let Some(f) = modern().glDeleteSamplers {
+        // SAFETY: one name.
+        unsafe { f(1, &sampler) };
     }
 }
 

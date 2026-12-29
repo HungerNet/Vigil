@@ -1,33 +1,29 @@
 run: true
-version: '1.0-alpha.9'
+version: '1.0-alpha.10'
 description: |
-  **Sounds of the menu**
-  - They are much louder; a click was very quiet
-  - Choosing a sound pack plays a sample of it, also while interface sounds are off
-  - On Windows they are played in another way, and `vigil.log` says what became of each one
+  **Sounds on Windows**
+  - Sounds play again on computers where nothing was heard, neither in the menu nor for an alert. There an entry in Windows was missing that stands for the default output. Vigil now opens the output itself when that entry does not work
+
+  **Players' faces**
+  - They are sharp again in newer versions of Minecraft, where they were blurry
 
   **Discord**
-  - `vigil.log` says what Discord answered: whether it accepted what Vigil shows, under which name, and why it could not be reached
-
-  **Changed**
-  - Fast Buy is there in Minecraft 1.8.9 only. Later versions of the game never send the click that it needs, so it did nothing there
-  - The icon beside the clock no longer says "Not connected to this game" for a moment when you close the game
+  - New: a button "Get Vigil" under what Discord shows, which opens the downloads. Discord shows it to others, not on your own profile
+  - The setting "Show Vigil on Discord" now says what can hide Vigil: a launcher or another mod that shows itself there too
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.8
+  - The checks judge as in 1.0-alpha.9
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - Some players see only "Minecraft" on their Discord profile, and not Vigil. The cause is not known yet
-  - One player heard no sounds at all in 1.0-alpha.8. If you still hear none, send us the lines with `sound:` from `vigil.log`
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.9-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.9-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.9-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.9.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.10-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.10-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.10-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.10.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.9.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.10.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
