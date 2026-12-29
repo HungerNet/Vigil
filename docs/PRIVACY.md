@@ -24,7 +24,7 @@ activity there, under [Discord's own policy](https://discord.com/privacy).
 
 | Switch | What Discord is told |
 |---|---|
-| Show Vigil on Discord. Off until you turn it on | That you play with Vigil, the version of Minecraft, and since when |
+| Show Vigil on Discord. Off until you turn it on | That you play with Vigil, the version of Minecraft, and since when; and a button **Get Vigil** for others, which opens Vigil's downloads on GitHub |
 | Server and game. On, but without the first it does nothing | "Hypixel" and which of its games, or the name of another server that Vigil knows by itself; whether you are in a lobby, a match, a world of your own or the menus. Any other server is only "a server": never its address, nor the name you gave it |
 | Numbers of the match. Off until you turn it on | How many players Vigil watches in your match, and how many of them it has flagged |
 

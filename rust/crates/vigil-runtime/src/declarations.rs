@@ -647,9 +647,9 @@ fn register_discord_settings(s: &mut Settings) {
         presence::ON,
         "Show Vigil on Discord",
         false,
-        "Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long. Whoever can see your activity there \
+        "Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long, with a button to get Vigil. Whoever can see your activity there \
          can read it. It never has a player's name. This needs the Discord app on this computer. \
-         If your launcher shows a status of its own there, as Modrinth App does, turn that off: Discord may show only one.",
+         If your launcher or another mod shows itself there too, turn that off: Discord may show only one.",
     );
     grp(s, on, "Discord", false);
     let below = |s: &mut Settings, i: usize| {

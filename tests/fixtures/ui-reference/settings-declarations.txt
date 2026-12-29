@@ -1079,7 +1079,7 @@ general.compatibility	type=0	label=Look up what Vigil works with	group=Online	ad
 	tooltip=Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.
 	warning=
 discord.presence	type=0	label=Show Vigil on Discord	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long. Whoever can see your activity there can read it. It never has a player's name. This needs the Discord app on this computer. If your launcher shows a status of its own there, as Modrinth App does, turn that off: Discord may show only one.
+	tooltip=Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long, with a button to get Vigil. Whoever can see your activity there can read it. It never has a player's name. This needs the Discord app on this computer. If your launcher or another mod shows itself there too, turn that off: Discord may show only one.
 	warning=
 discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
 	tooltip=Adds where you play, such as “Hypixel · Bed Wars”, and whether you are in a match. A server that Vigil does not know by itself is only “a server”: its address and the name you gave it stay here.
