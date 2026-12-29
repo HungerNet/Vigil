@@ -32,13 +32,13 @@ struct Section {
     blurb: &'static str,
 }
 
-const SECTIONS: [Section; 15] = [
+const SECTIONS: [Section; 17] = [
     Section {
         over: Some("DETECTION"),
         name: "General",
         icon: Icon::Pulse,
-        groups: &["Monitoring", "Where checks run", "Who is analyzed", "Start"],
-        blurb: "When Vigil watches, and whom.",
+        groups: &["Monitoring", "Where checks run", "Start"],
+        blurb: "When and where Vigil watches.",
     },
     Section {
         over: None,
@@ -49,10 +49,10 @@ const SECTIONS: [Section; 15] = [
     },
     Section {
         over: None,
-        name: "Exemptions",
-        icon: Icon::Filter,
-        groups: &["Exemptions"],
-        blurb: "Players and moments that are not judged.",
+        name: "Players",
+        icon: Icon::Players,
+        groups: &["Who is analyzed"],
+        blurb: "Whom Vigil judges.",
     },
     Section {
         over: Some("ALERTS"),
@@ -114,18 +114,32 @@ const SECTIONS: [Section; 15] = [
         over: None,
         name: "Data",
         icon: Icon::Database,
-        groups: &["Data", "Recordings"],
+        groups: &["Data"],
         blurb: "What Vigil keeps on this computer.",
     },
     Section {
         over: None,
-        name: "Online & Discord",
-        icon: Icon::Plug,
-        groups: &["Online", "Discord"],
-        blurb: "What Vigil looks up, and what your Discord profile shows.",
+        name: "Recordings",
+        icon: Icon::Clock,
+        groups: &["Recordings"],
+        blurb: "For finding faults in Vigil. Start one on the Status page.",
     },
     Section {
         over: Some("MORE"),
+        name: "Discord",
+        icon: Icon::Chat,
+        groups: &["Discord"],
+        blurb: "What your Discord profile shows.",
+    },
+    Section {
+        over: None,
+        name: "Updates",
+        icon: Icon::Plug,
+        groups: &["Updates"],
+        blurb: "What Vigil asks GitHub for.",
+    },
+    Section {
+        over: None,
         name: "Advanced",
         icon: Icon::Settings,
         groups: &[],
@@ -164,7 +178,7 @@ pub fn section_for_group(group: &str) -> i32 {
 /// Whether the section "Advanced" has it: the settings a player need not know. The checks, the utilities and the keybinds have
 /// places of their own for theirs.
 fn in_advanced(st: &Setting) -> bool {
-    st.group == "Calibration"
+    matches!(st.group.as_str(), "Calibration" | "Exemptions")
         || st.advanced
             && st.ty != SettingType::Key
             && !st.key.starts_with("checks.")
@@ -595,7 +609,7 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     yy += 54.0;
     let paras = [
         "Vigil compares how the players around you play with what vanilla Minecraft allows. Every alert comes with its evidence: what was measured, and the limit.",
-        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Online & Discord. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
+        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Updates. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
         "Typography: Inter, by Rasmus Andersson and the Inter Project Authors, used under the SIL Open Font License 1.1.",
     ];
     let ui = &mut *ctx.ui;
@@ -691,9 +705,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     if name == "Keybinds" {
         y += keybinds(ctx, panel.x, y, w);
     }
-    if name == "Exemptions" {
-        y += exempt_players_card(ctx, panel.x, y, w);
-    }
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
         if *g == "On screen" {
@@ -702,6 +713,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         if *g == "Your servers" {
             y += servers::draw(ctx, panel.x, y, w);
         }
+    }
+    if name == "Players" {
+        y += exempt_players_card(ctx, panel.x, y, w);
     }
     if name == "Advanced" {
         y += advanced(ctx, panel.x, y, w);

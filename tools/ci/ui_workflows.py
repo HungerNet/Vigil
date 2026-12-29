@@ -133,7 +133,7 @@ WORKFLOWS = {
         + ["64 key 8", "65 key 8", "66 key 8", "67 key 8", "68 key 8", "70 char 9.5", "74 key 13"]
         + click(78, 1328, 544)           # Notification size: Detailed
         + click(100, 500, 364)            # the tab Alerts
-        + click(130, 1081, 552),         # Match briefing: Off
+        + click(130, 1081, 494),         # Match briefing: Off
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
     ),
@@ -150,7 +150,7 @@ WORKFLOWS = {
         ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
         + click(60, 815, 871)            # Reset all advanced settings
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
-        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 13 ")],
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 15 ")],
     ),
     "settings-own-servers": (
         ["--page", "settings", "--section", "servers"],
@@ -290,7 +290,7 @@ WORKFLOWS = {
     ),
     "discord-offer-choose": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
-        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 12 ")],
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 13 ")],
     ),
     "discord-offer-no": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),

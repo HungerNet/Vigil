@@ -99,20 +99,13 @@ fn register_sound_settings(s: &mut Settings) {
         "Quiet sounds for alerts, the match briefing, saved profiles and errors.",
     );
     s.meta(mode).group = "Sounds".into();
-    let off = "Applies when interface sounds are on.";
-    let below = |s: &mut Settings, i: usize| {
-        let m = s.meta(i);
-        m.group = "Sounds".into();
-        m.warning = off.into();
-        m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
-    };
     let i = s.add_bool(
         "ui.clickSounds",
         "Click sounds",
         true,
         "Buttons, switches and sliders in the menu, and opening and closing it.",
     );
-    below(s, i);
+    grp(s, i, "Sounds", false);
     let i = s.add_choice(
         "ui.soundPack",
         "Sounds for touches",
@@ -120,7 +113,7 @@ fn register_sound_settings(s: &mut Settings) {
         names(&vigil_ui::sound::Pack::NAMES),
         "Clicks, switches, sliders, opening and closing. Choosing one plays it.",
     );
-    below(s, i);
+    grp(s, i, "Sounds", false);
     let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
     let i = s.add_choice(
         "ui.alertSoundPack",
@@ -129,7 +122,7 @@ fn register_sound_settings(s: &mut Settings) {
         names(&packs),
         "Alerts and messages. Choosing one plays it.",
     );
-    below(s, i);
+    grp(s, i, "Sounds", false);
     let i = s.add_float(
         "ui.soundVolume",
         "Sound volume",
@@ -137,7 +130,7 @@ fn register_sound_settings(s: &mut Settings) {
         range(0.05, 1.0, 0.05, 2, ""),
         "Loudness of interface sounds, relative to your system volume.",
     );
-    below(s, i);
+    grp(s, i, "Sounds", false);
 }
 
 /// `utilities::registerSettings`.
@@ -599,21 +592,21 @@ pub fn register_mod_settings(s: &mut Settings) {
         true,
         "Asks GitHub every few hours. Nothing is installed until you say so.",
     );
-    grp(s, i, "Online", false);
+    grp(s, i, "Updates", false);
     let i = s.add_bool(
         "mod.updatesItself",
         "Update by itself",
         false,
         "Gets new versions between matches and starts them with your next game. If one crashes twice, the last working version comes back.",
     );
-    grp(s, i, "Online", false);
+    grp(s, i, "Updates", false);
     let i = s.add_bool(
         "mod.replacesFile",
         "Replace the file in mods, too",
         false,
         "Also replaces the file in the mods folder once a new version has worked. Leave this off in a modpack.",
     );
-    grp(s, i, "Online", false);
+    grp(s, i, "Updates", false);
 }
 
 /// Only in a version whose servers fight in either way; in 1.8.9 there is one.
@@ -656,26 +649,20 @@ fn register_discord_settings(s: &mut Settings) {
         "Your Discord profile shows that you play with Vigil, your Minecraft version and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
     );
     grp(s, on, "Discord", false);
-    let below = |s: &mut Settings, i: usize| {
-        let m = s.meta(i);
-        m.group = "Discord".into();
-        m.warning = "Applies when Vigil is shown on Discord.".into();
-        m.warn_when = Some(Warn::new(move |reg, _| !reg.get(on).b()));
-    };
     let i = s.add_bool(
         presence::GAME,
         "Server and game",
         true,
         "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}. Servers Vigil does not know are just \u{201c}a server\u{201d}.",
     );
-    below(s, i);
+    grp(s, i, "Discord", false);
     let i = s.add_bool(
         presence::NUMBERS,
         "Numbers of the match",
         false,
         "How many players Vigil watches in your match, and how many it flagged. No names.",
     );
-    below(s, i);
+    grp(s, i, "Discord", false);
 }
 
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
@@ -691,8 +678,8 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "Clicking a chat alert reports the player: /wdr on Hypixel, /report elsewhere. Off: it opens them in Vigil.",
     );
     grp(s, i, "Alerts", false);
-    let i = s.add_bool("alerts.sound", "Alert sound", true, "Play a soft chime when a detection fires.");
-    grp(s, i, "Alerts", false);
+    let i = s.add_bool("alerts.sound", "Alert sound", true, "A note from Minecraft for each detection.");
+    grp(s, i, "Sounds", false);
     let i = s.add_bool(
         "alerts.toast",
         "On-screen notifications",
@@ -790,7 +777,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         true,
         "Gets the list of supported games and clients from GitHub once a day.",
     );
-    grp(s, i, "Online", false);
+    grp(s, i, "Updates", false);
     register_discord_settings(s);
     s.add_bool(
         "diagnostics.recordTape",

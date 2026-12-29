@@ -1033,8 +1033,8 @@ alerts.chat	type=0	label=Chat alerts	group=Alerts	advanced=0	deferred=0	def=1	te
 alerts.clickReport	type=0	label=Click to report	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Clicking a chat alert reports the player: /wdr on Hypixel, /report elsewhere. Off: it opens them in Vigil.
 	warning=
-alerts.sound	type=0	label=Alert sound	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Play a soft chime when a detection fires.
+alerts.sound	type=0	label=Alert sound	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=A note from Minecraft for each detection.
 	warning=
 alerts.toast	type=0	label=On-screen notifications	group=On screen	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=A card for each detection. Press the menu key while it is visible to open that player.
@@ -1075,18 +1075,18 @@ servers.pvp	type=5	label=PvP servers	group=Your servers	advanced=0	deferred=0	de
 servers.own	type=5	label=Your server profiles	group=Your servers	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.
 	warning=
-general.compatibility	type=0	label=Look up what Vigil works with	group=Online	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+general.compatibility	type=0	label=Look up what Vigil works with	group=Updates	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Gets the list of supported games and clients from GitHub once a day.
 	warning=
 discord.presence	type=0	label=Show Vigil on Discord	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Your Discord profile shows that you play with Vigil, your Minecraft version and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.
 	warning=
-discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Adds where you play, such as “Hypixel · Bed Wars”. Servers Vigil does not know are just “a server”.
-	warning=Applies when Vigil is shown on Discord.
-discord.numbers	type=0	label=Numbers of the match	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+	warning=
+discord.numbers	type=0	label=Numbers of the match	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How many players Vigil watches in your match, and how many it flagged. No names.
-	warning=Applies when Vigil is shown on Discord.
+	warning=
 diagnostics.recordTape	type=0	label=Record the runtime tape	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). Read at start.
 	warning=
@@ -1111,18 +1111,18 @@ ui.focusRing	type=3	label=Keyboard focus ring	group=Accessibility	advanced=0	def
 ui.sounds	type=3	label=Interface sounds	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Off|On	warnWhen=0	warningAtDefault=0
 	tooltip=Quiet sounds for alerts, the match briefing, saved profiles and errors.
 	warning=
-ui.clickSounds	type=0	label=Click sounds	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=1
+ui.clickSounds	type=0	label=Click sounds	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Buttons, switches and sliders in the menu, and opening and closing it.
-	warning=Applies when interface sounds are on.
-ui.soundPack	type=3	label=Sounds for touches	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=1	warningAtDefault=1
+	warning=
+ui.soundPack	type=3	label=Sounds for touches	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=0	warningAtDefault=0
 	tooltip=Clicks, switches, sliders, opening and closing. Choosing one plays it.
-	warning=Applies when interface sounds are on.
-ui.alertSoundPack	type=3	label=Sounds for alerts	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Same as touches|Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=1	warningAtDefault=1
+	warning=
+ui.alertSoundPack	type=3	label=Sounds for alerts	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Same as touches|Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=0	warningAtDefault=0
 	tooltip=Alerts and messages. Choosing one plays it.
-	warning=Applies when interface sounds are on.
-ui.soundVolume	type=2	label=Sound volume	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=1	warningAtDefault=1
+	warning=
+ui.soundVolume	type=2	label=Sound volume	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Loudness of interface sounds, relative to your system volume.
-	warning=Applies when interface sounds are on.
+	warning=
 ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Blur behind the menu. Above 1, only colors are left.
 	warning=

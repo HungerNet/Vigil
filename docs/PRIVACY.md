@@ -9,9 +9,9 @@ stays in one folder on your computer, and it asks the internet for four things o
 |---|---|---|---|---|
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
-| What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Online & Discord → Look up what Vigil works with. Vigil then shows the list it came with |
+| What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Updates → Look up what Vigil works with. Vigil then shows the list it came with |
 | Look for a new version | Every few hours while it waits in the background, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update** on Windows, it also fetches the new version from there; elsewhere a click opens the download page in your browser | GitHub (`github.com`) | The menu of Vigil's icon |
-| Look for a new version, Vigil Mod | Every few hours while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update to …**, or have switched on **Update by itself**, it also fetches the new version from there. **Get version …** opens the download page in your browser | GitHub (`github.com`) | The last page of the introduction, or Settings → Online & Discord → Tell me about new versions |
+| Look for a new version, Vigil Mod | Every few hours while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update to …**, or have switched on **Update by itself**, it also fetches the new version from there. **Get version …** opens the download page in your browser | GitHub (`github.com`) | The last page of the introduction, or Settings → Updates → Tell me about new versions |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
 internet address; what it does with it is written in its own policy
@@ -19,7 +19,7 @@ internet address; what it does with it is written in its own policy
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
 
 **Discord** is the one program on your computer that Vigil tells something, and only if you switch on **Show Vigil on Discord** (the introduction, or
-Settings → Online & Discord). Vigil itself sends nothing over the internet for it: it tells the Discord app beside it, which shows it on your profile to whoever can see your
+Settings → Discord). Vigil itself sends nothing over the internet for it: it tells the Discord app beside it, which shows it on your profile to whoever can see your
 activity there, under [Discord's own policy](https://discord.com/privacy).
 
 | Switch | What Discord is told |
