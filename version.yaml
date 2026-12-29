@@ -1,39 +1,29 @@
 run: true
-version: '1.0-alpha.11'
+version: '1.0-alpha.12'
 description: |
-  **Watch whole matches again in Minecraft**
-  - New: Vigil can record your matches, and you watch them in the game itself. Fly around, pause, skip, see through a player's eyes, or jump from one piece of evidence to the next. Nothing is uploaded: they play on your own computer
-  - Off from the start: Settings → Replays → Record whole matches. Then open one from Replays → Matches
-  - SMPs can be recorded too, in parts of half an hour, and the chat, each with a switch of its own
-  - A match plays in the version of Minecraft that it was recorded in. Sounds and the contents of chests are not recorded
+  **Vigil says when it is not checking**
+  - Outside Hypixel the checks are off until you turn them on. Vigil now says so in the chat and on the Overview, with a button that turns them on for every server
 
-  **Replays**
-  - They have a page of their own, with those of past matches and saved profiles as well
-  - New: a 3D view. Fly through it, or see through the suspect's or the target's eyes
-  - They are longer, and you choose how many seconds before and after a hit they keep
-
-  **Sounds**
-  - New, gentler sound packs: Felt, Velvet, Marimba, Dusk, Tap, Hush, Ember, Feather and Pebble. Glass, Retro and Mechanical are gone; whoever used one of them now hears one of the new ones
-  - Touches and alerts can have different packs
-
-  **Settings**
-  - More tabs, and shorter texts. What does nothing until something else is switched on is grey
-  - New: Storage. Matches, recordings, evidence cards and exported profiles can go to other folders, for example on an external drive
+  **Help**
+  - New page: something is wrong, or Vigil missed a cheater? Choose what to send, and Vigil puts it into one file and begins an email to us. On Windows, paste the file with Ctrl+V; elsewhere, attach it from the folder that opens
+  - Nothing is sent before you send the email. Logs and detections have players' names in them, recordings only if you want that
+  - Record this session is on this page now
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.10
+  - The checks judge as in 1.0-alpha.11
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
+  - Pasting the file into an email was not tried in every mail program. If yours does not take it, use Save as a file and attach it
   - Recording whole matches was tried in every version on Linux, in small test worlds. Not yet on big servers, nor in the game on Windows and macOS: tell us how it goes
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.11-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.11-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.11-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.11.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.12-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.12-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.12-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.12.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.11.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.12.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
