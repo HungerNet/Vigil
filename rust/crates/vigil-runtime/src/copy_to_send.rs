@@ -16,8 +16,6 @@ use vigil_formats::zip::Zip;
 
 /// Within the folder with the recordings.
 pub const FOLDER: &str = "to send";
-/// The copy of all recordings; the next one takes its place.
-const ALL: &str = "all recordings";
 /// No line of a recording is as long as this (bytes): another file is not read to its end.
 const LONGEST_LINE: u64 = 16 << 20;
 
@@ -47,6 +45,21 @@ Vigil has left out of this copy:\r
 - the server's address, unless it was Hypixel, and the time of day.\r
 ";
 
+/// What goes into a file for whoever is to find a fault. What is empty is left out.
+#[derive(Clone, Debug, Default)]
+pub struct Parts {
+    /// The file.
+    pub to: PathBuf,
+    pub report: Vec<u8>,
+    pub logs: Vec<PathBuf>,
+    pub detections: Vec<PathBuf>,
+    pub recordings: Vec<PathBuf>,
+    /// Whether the players keep their names in the recordings.
+    pub names: bool,
+    /// The user's own folder, which says who they are: it goes out of the logs.
+    pub home: Vec<u8>,
+}
+
 #[derive(Debug, Default)]
 pub struct CopyToSend {
     state: Arc<Mutex<CopyState>>,
@@ -73,16 +86,16 @@ impl CopyToSend {
 
     /// Begins a copy of `recording`, with the players' names or without; not while another one is made.
     pub fn start(&mut self, recording: &Path, names: bool) -> bool {
-        let name = recording.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        self.begin(vec![recording.to_owned()], name, names)
+        let recording = recording.to_owned();
+        self.work(move |stop, progress| make(&recording, names, stop, progress))
     }
 
-    /// The same with all of `recordings` in one file. Whoever is in several of them has the same number in each.
-    pub fn start_all(&mut self, recordings: Vec<PathBuf>, names: bool) -> bool {
-        !recordings.is_empty() && self.begin(recordings, ALL.into(), names)
+    /// Begins a file with everything that `parts` names, for whoever is to find a fault.
+    pub fn start_package(&mut self, parts: Parts) -> bool {
+        self.work(move |stop, progress| package(&parts, stop, progress))
     }
 
-    fn begin(&mut self, recordings: Vec<PathBuf>, name: String, names: bool) -> bool {
+    fn work(&mut self, make: impl FnOnce(&AtomicBool, &dyn Fn(i32)) -> io::Result<PathBuf> + Send + 'static) -> bool {
         if matches!(self.state(), CopyState::Working(_)) {
             return false;
         }
@@ -91,7 +104,7 @@ impl CopyToSend {
         let (state, stop) = (self.state.clone(), self.stop.clone());
         let work = move || {
             let progress = |percent| *locked(&state) = CopyState::Working(percent);
-            let done = match make(&recordings, name, names, &stop, &progress) {
+            let done = match make(&stop, &progress) {
                 Ok(copy) => CopyState::Done(copy.to_string_lossy().into_owned()),
                 Err(why) => CopyState::Failed(why.to_string()),
             };
@@ -115,11 +128,7 @@ impl CopyToSend {
 
 /// The recordings in `folder`, the one that was made last at the end.
 pub fn recordings(folder: &Path) -> Vec<PathBuf> {
-    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    let recordings = files.filter(|f| f.path().extension().is_some_and(|e| e == "vtrace"));
-    let mut all: Vec<_> = recordings.filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.path()))).collect();
-    all.sort();
-    all.into_iter().map(|(_, path)| path).collect()
+    files(folder, &[".vtrace"])
 }
 
 /// Those in several folders. One that is in two of them, because it could not be moved to its end, counts once.
@@ -133,106 +142,96 @@ fn unreadable(why: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, why)
 }
 
-/// Makes the copy and, when it has no names, the list of who is who; says where the copy is.
-fn make(
-    recordings: &[PathBuf],
-    mut name: String,
-    names: bool,
-    stop: &AtomicBool,
-    progress: &dyn Fn(i32),
-) -> io::Result<PathBuf> {
-    let folder = recordings.first().and_then(|r| r.parent()).unwrap_or(Path::new("")).join(FOLDER);
-    std::fs::create_dir_all(&folder)?;
-    if names {
-        name.push_str(" - with names");
-    }
-    let (copy, unfinished) = (folder.join(format!("{name}.zip")), folder.join(format!("{name}.unfinished")));
-    let who = write_to(&unfinished, recordings, names, stop, progress).inspect_err(|_| {
+/// The files in `folder` that end with one of `ends`, the one that was written last at the end.
+pub fn files(folder: &Path, ends: &[&str]) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let such = files.filter(|f| ends.iter().any(|end| f.file_name().to_string_lossy().ends_with(end)));
+    let mut all: Vec<_> = such.filter_map(|f| Some((f.metadata().ok()?.modified().ok()?, f.path()))).collect();
+    all.sort();
+    all.into_iter().map(|(_, path)| path).collect()
+}
+
+fn size(files: &[PathBuf]) -> u64 {
+    files.iter().filter_map(|f| f.metadata().ok()).map(|m| m.len()).sum()
+}
+
+/// Writes a file that has its name only when it is whole.
+fn whole<T>(to: &Path, write: impl FnOnce(&mut Zip<BufWriter<File>>) -> io::Result<T>) -> io::Result<T> {
+    let unfinished = to.with_extension("unfinished");
+    let all = || {
+        let mut zip = Zip::new(BufWriter::new(File::create(&unfinished)?));
+        let out = write(&mut zip)?;
+        zip.finish()?;
+        std::fs::rename(&unfinished, to)?;
+        Ok(out)
+    };
+    all().inspect_err(|_| {
         let _ = std::fs::remove_file(&unfinished);
+    })
+}
+
+/// Makes the copy and, when it has no names, the list of who is who; says where the copy is.
+fn make(recording: &Path, names: bool, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Result<PathBuf> {
+    let folder = recording.parent().unwrap_or(Path::new("")).join(FOLDER);
+    std::fs::create_dir_all(&folder)?;
+    let name = recording.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let copy = folder.join(format!("{name}{}.zip", if names { " - with names" } else { "" }));
+    let mut cleaner = if names { Cleaner::that_keeps_names() } else { Cleaner::default() };
+    let all = size(&[recording.to_owned()]).max(1);
+    whole(&copy, |zip| {
+        let mut read_me = Some(if names { READ_ME_WITH_NAMES } else { READ_ME }.as_bytes().to_vec());
+        zip.file("READ ME.txt", || Ok(read_me.take()))?;
+        clean(zip, recording, "recording.vtrace", &mut cleaner, stop, &|read| progress((read * 100 / all) as i32))
     })?;
     if !names {
-        std::fs::write(folder.join(format!("{name} - who is who.txt")), who)?;
+        std::fs::write(folder.join(format!("{name} - who is who.txt")), who_is_who(&cleaner))?;
     }
-    std::fs::rename(&unfinished, &copy)?;
     Ok(copy)
 }
 
-fn write_to(
-    to: &Path,
-    recordings: &[PathBuf],
-    names: bool,
+/// One recording, without what is nobody's business.
+fn clean(
+    zip: &mut Zip<BufWriter<File>>,
+    recording: &Path,
+    name: &str,
+    cleaner: &mut Cleaner,
     stop: &AtomicBool,
-    progress: &dyn Fn(i32),
-) -> io::Result<Vec<u8>> {
-    let all = recordings.iter().filter_map(|r| r.metadata().ok()).map(|m| m.len()).sum::<u64>().max(1);
-    let mut zip = Zip::new(BufWriter::new(File::create(to)?));
-    let mut read_me = Some(if names { READ_ME_WITH_NAMES } else { READ_ME }.as_bytes().to_vec());
-    zip.file("READ ME.txt", || Ok(read_me.take()))?;
-    let mut cleaner = if names { Cleaner::that_keeps_names() } else { Cleaner::default() };
-    let single = recordings.len() == 1;
-    let (mut before, mut copied, mut broken) = (0u64, 0, String::new());
-    for recording in recordings {
-        let name = recording.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let size = recording.metadata().map_or(0, |m| m.len());
-        let opened = File::open(recording).and_then(|file| {
-            let mut lines = BufReader::new(file);
-            let mut line = Vec::new();
-            let read = io::Read::take(&mut lines, LONGEST_LINE).read_until(b'\n', &mut line)? as u64;
-            if line.last() == Some(&b'\n') {
-                line.pop();
-            }
-            Ok((lines, read, cleaner.header(&parse_header(&line).map_err(unreadable)?)))
-        });
-        let (mut lines, mut read, header) = match opened {
-            Ok(opened) => opened,
-            Err(why) if single => return Err(why),
-            // (One that cannot be read does not keep the others from being sent.)
-            Err(why) => {
-                broken += &format!("{name}: not in this copy ({why})\r\n");
-                before += size;
-                continue;
+    read_so_far: &dyn Fn(u64),
+) -> io::Result<()> {
+    let mut lines = BufReader::new(File::open(recording)?);
+    let mut line = Vec::new();
+    let mut read = io::Read::take(&mut lines, LONGEST_LINE).read_until(b'\n', &mut line)? as u64;
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    }
+    // (Before anything is written: what is no recording gets no place in the file.)
+    let mut header = Some(cleaner.header(&parse_header(&line).map_err(unreadable)?));
+    zip.file(name, || {
+        go_on(stop)?;
+        let mut out = match header.take() {
+            Some(header) => header,
+            None => {
+                let mut line = Vec::new();
+                let n = io::Read::take(&mut lines, LONGEST_LINE).read_until(b'\n', &mut line)?;
+                read += n as u64;
+                // (The last line of a game that ended at once may be half a line.)
+                if n == 0 || line.pop() != Some(b'\n') {
+                    return Ok(None);
+                }
+                cleaner.frame(&line).map_err(unreadable)?
             }
         };
-        let mut header = Some(header);
-        zip.file(if single { "recording.vtrace" } else { &name }, || {
-            if stop.load(Ordering::SeqCst) {
-                return Err(io::Error::other("the game closed"));
-            }
-            let mut out = match header.take() {
-                Some(header) => header,
-                None => {
-                    let mut line = Vec::new();
-                    let n = io::Read::take(&mut lines, LONGEST_LINE).read_until(b'\n', &mut line)?;
-                    read += n as u64;
-                    // (The last line of a game that ended at once may be half a line.)
-                    if n == 0 || line.pop() != Some(b'\n') {
-                        return Ok(None);
-                    }
-                    match cleaner.frame(&line) {
-                        Ok(out) => out,
-                        Err(why) if single => return Err(unreadable(why)),
-                        Err(why) => {
-                            broken += &format!("{name}: only its beginning ({why})\r\n");
-                            return Ok(None);
-                        }
-                    }
-                }
-            };
-            progress(((before + read) * 100 / all).min(100) as i32);
-            out.push(b'\n');
-            Ok(Some(out))
-        })?;
-        before += size;
-        copied += 1;
-    }
-    if copied == 0 {
-        return Err(unreadable("none of the recordings can be read".into()));
-    }
-    if !broken.is_empty() {
-        let mut broken = Some(broken.into_bytes());
-        zip.file("NOT WHOLE.txt", || Ok(broken.take()))?;
-    }
-    zip.finish()?;
+        read_so_far(read);
+        out.push(b'\n');
+        Ok(Some(out))
+    })
+}
+
+fn go_on(stop: &AtomicBool) -> io::Result<()> {
+    if stop.load(Ordering::SeqCst) { Err(io::Error::other("the game closed")) } else { Ok(()) }
+}
+
+fn who_is_who(cleaner: &Cleaner) -> Vec<u8> {
     let mut who =
         b"Who is who in the copy. Keep this list to yourself: the copy has only the numbers.\r\n\r\n".to_vec();
     for (n, name, _) in cleaner.who() {
@@ -240,7 +239,83 @@ fn write_to(
         who.extend(name);
         who.extend(b"\r\n");
     }
-    Ok(who)
+    who
+}
+
+/// `text` without the user's own folder, however its letters are written.
+fn without_home(text: &[u8], home: &[u8]) -> Vec<u8> {
+    if home.len() < 4 {
+        return text.to_vec();
+    }
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        if text.len() - i >= home.len() && text[i..i + home.len()].eq_ignore_ascii_case(home) {
+            out.push(b'~');
+            i += home.len();
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Everything in one file. What cannot be read does not keep the rest from being sent: a list says what is missing.
+fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Result<PathBuf> {
+    if let Some(folder) = parts.to.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let all = (size(&parts.logs) + size(&parts.detections) + size(&parts.recordings)).max(1);
+    let mut before = 0;
+    let mut missing = String::new();
+    let mut cleaner = if parts.names { Cleaner::that_keeps_names() } else { Cleaner::default() };
+    let name_of = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    whole(&parts.to, |zip| {
+        if !parts.report.is_empty() {
+            let mut report = Some(without_home(&parts.report, &parts.home));
+            zip.file("report.txt", || Ok(report.take()))?;
+        }
+        for (folder, files) in [("logs", &parts.logs), ("detections", &parts.detections)] {
+            for path in files {
+                let name = format!("{folder}/{}", name_of(path));
+                match File::open(path) {
+                    Ok(file) => {
+                        let mut lines = BufReader::new(file);
+                        zip.file(&name, || {
+                            go_on(stop)?;
+                            let mut line = Vec::new();
+                            let n = io::Read::take(&mut lines, LONGEST_LINE).read_until(b'\n', &mut line)?;
+                            Ok((n > 0).then(|| without_home(&line, &parts.home)))
+                        })?;
+                    }
+                    Err(why) => missing += &format!("{name}: {why}\r\n"),
+                }
+                before += size(std::slice::from_ref(path));
+                progress((before * 100 / all).min(100) as i32);
+            }
+        }
+        for path in &parts.recordings {
+            let name = format!("recordings/{}", name_of(path));
+            let read_so_far = |read: u64| progress(((before + read) * 100 / all).min(100) as i32);
+            match clean(zip, path, &name, &mut cleaner, stop, &read_so_far) {
+                Err(why) if why.kind() == io::ErrorKind::InvalidData => {
+                    missing += &format!("{name}: cannot be read to its end ({why})\r\n");
+                }
+                done => done?,
+            }
+            before += size(std::slice::from_ref(path));
+        }
+        if !missing.is_empty() {
+            let mut missing = Some(std::mem::take(&mut missing).into_bytes());
+            zip.file("NOT WHOLE.txt", || Ok(missing.take()))?;
+        }
+        Ok(())
+    })?;
+    if !parts.names && !parts.recordings.is_empty() {
+        std::fs::write(parts.to.with_extension("who is who.txt"), who_is_who(&cleaner))?;
+    }
+    Ok(parts.to.clone())
 }
 
 #[cfg(test)]
@@ -296,28 +371,46 @@ mod tests {
     }
 
     #[test]
-    fn all_recordings_in_one_copy() {
-        let folder = std::env::temp_dir().join(format!("vigil-copies-{}", std::process::id()));
+    fn everything_in_one_file() {
+        let folder = std::env::temp_dir().join(format!("vigil-package-{}", std::process::id()));
         let elsewhere = folder.join("elsewhere");
         for (place, name) in [(&folder, "a.vtrace"), (&folder, "b.vtrace"), (&elsewhere, "b.vtrace")] {
             recording(place, name, b"\n");
         }
         recording(&elsewhere, "c.vtrace", b"\nno frame\n");
         std::fs::write(elsewhere.join("d.vtrace"), b"{\"kind\":\"something\"}\n").unwrap();
-        let all = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
-        assert_eq!(all.len(), 4);
+        std::fs::write(folder.join("vigil.log"), b"loaded from c:\\users\\Annabel\\x.dll\n").unwrap();
+        let recordings = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
+        assert_eq!(recordings.len(), 4);
+        let parts = Parts {
+            to: folder.join("for support").join("all.zip"),
+            report: b"a report".to_vec(),
+            logs: files(&folder, &[".log", ".log.old"]),
+            detections: vec![folder.join("gone.jsonl")],
+            recordings,
+            names: false,
+            home: b"C:\\Users\\Annabel".to_vec(),
+        };
         let mut copy = CopyToSend::default();
-        assert!(!copy.start_all(Vec::new(), false));
-        assert!(copy.start_all(all, false));
-        let CopyState::Done(zip) = done(&mut copy) else { panic!("{:?}", copy.state()) };
-        let to_send = folder.join(FOLDER);
-        assert_eq!(Path::new(&zip), to_send.join("all recordings.zip"));
-        let bytes = std::fs::read(&zip).unwrap();
+        assert!(copy.start_package(parts.clone()));
+        assert_eq!(done(&mut copy), CopyState::Done(parts.to.to_string_lossy().into_owned()));
+        let bytes = std::fs::read(&parts.to).unwrap();
         let holds = |what: &str| bytes.windows(what.len()).any(|w| w == what.as_bytes());
-        assert!(["a.vtrace", "b.vtrace", "c.vtrace", "NOT WHOLE.txt"].into_iter().all(holds) && !holds("Annabel"));
-        // The same player in each has one number.
-        let who = std::fs::read_to_string(to_send.join("all recordings - who is who.txt")).unwrap();
+        for name in [
+            "report.txt",
+            "logs/vigil.log",
+            "recordings/a.vtrace",
+            "recordings/b.vtrace",
+            "recordings/c.vtrace",
+            "NOT WHOLE.txt",
+        ] {
+            assert!(holds(name), "{name}");
+        }
+        assert!(!holds("recordings/d.vtrace") && !holds("Annabel"));
+        // The same player in each recording has one number.
+        let who = std::fs::read_to_string(folder.join("for support").join("all.who is who.txt")).unwrap();
         assert!(who.ends_with("\r\n\r\nPlayer1 = Annabel\r\n"), "{who}");
+        assert_eq!(without_home(b"at c:\\users\\annabel\\x", b"C:\\Users\\Annabel"), b"at ~\\x");
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

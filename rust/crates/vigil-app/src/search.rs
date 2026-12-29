@@ -520,7 +520,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     );
     add(
         &mut out,
-        r(ACTIONS, Icon::Dot, "Record this session".into(), "Status".into(), Act::Navigate(Page::Status)),
+        r(ACTIONS, Icon::Dot, "Record this session".into(), "Help".into(), Act::Navigate(Page::Help)),
         "record session recording trace send share copy cheater help",
     );
 

@@ -34,6 +34,11 @@ pub fn clipboard_text() -> Option<Vec<u8>> {
 }
 
 /// `text`: UTF-8, up to the first NUL.
+/// A file for Ctrl+V: the game's clipboard takes text alone.
+pub fn copy_file(_: &std::path::Path) -> bool {
+    false
+}
+
 pub fn copy_to_clipboard(text: &[u8]) {
     if let Some(host) = HOST.get() {
         let end = text.iter().position(|&b| b == 0).unwrap_or(text.len());

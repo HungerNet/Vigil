@@ -32,6 +32,7 @@ pub fn page_title(p: Page) -> &'static str {
         Page::Utilities => "Utilities",
         Page::Settings => "Settings",
         Page::Status => "Status",
+        Page::Help => "Help",
     }
 }
 
@@ -41,6 +42,7 @@ pub fn page_section(p: Page) -> &'static str {
         Page::Players | Page::Records | Page::Matches | Page::Replays => "Investigate",
         Page::Checks | Page::Utilities | Page::Settings => "Configure",
         Page::Status => "System",
+        Page::Help => "System",
     }
 }
 
@@ -55,6 +57,7 @@ pub fn page_purpose(p: Page) -> &'static str {
         Page::Utilities => "Small helpers. Turn on what you like.",
         Page::Settings => "Changes are saved right away.",
         Page::Status => "Whether everything works.",
+        Page::Help => "Something wrong, or a cheater that Vigil missed? Send it to us.",
     }
 }
 
@@ -69,6 +72,7 @@ pub fn page_icon(p: Page) -> Icon {
         Page::Utilities => Icon::Utilities,
         Page::Settings => Icon::Settings,
         Page::Status => Icon::Status,
+        Page::Help => Icon::Info,
     }
 }
 
@@ -471,6 +475,10 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
         h.level = HealthLevel::Standby;
         h.title = "Game over".into();
         h.detail = "Checks paused until the next game".into();
+    } else if !host::checks_here(ctx.host) {
+        h.level = HealthLevel::Paused;
+        h.title = "Not checking".into();
+        h.detail = "Off on this server".into();
     } else {
         h.level = HealthLevel::Standby;
         h.title = "Standing by".into();

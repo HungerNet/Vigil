@@ -65,7 +65,15 @@ pub trait Host {
     fn trace_info(&self) -> TraceInfo;
     fn set_trace_recording(&mut self, on: bool) -> bool;
     /// Begins a copy of the last recording to give away, with the players' names or without.
-    fn copy_trace(&mut self, names: bool, all: bool) -> bool;
+    fn copy_trace(&mut self, names: bool) -> bool;
+    /// Begins a file with what `parts` says (`vigil_app::host::part`).
+    fn package(&mut self, _parts: i32, _report: &[u8]) -> bool {
+        false
+    }
+    /// Whether the checks may run on this server.
+    fn checks_here(&self) -> bool {
+        true
+    }
     /// The matches that can be watched in the game again.
     fn films(&mut self) -> FilmsInfo {
         FilmsInfo::default()
@@ -281,6 +289,9 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
                 }
             }
         }
+        35 => {
+            w.bool(h.checks_here());
+        }
         20 => {
             let Some(p) = h.services().facade().find(arg) else { return Vec::new() };
             profile(&mut w, &p);
@@ -384,9 +395,10 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             }
             1
         }
-        15 => i32::from(h.copy_trace(number as i32 & 1 != 0, number as i32 & 2 != 0)),
+        15 => i32::from(h.copy_trace(number != 0.0)),
         16 => i32::from(h.watch_film(&String::from_utf8_lossy(arg))),
         17 => i32::from(h.delete_film(&String::from_utf8_lossy(arg))),
+        18 => i32::from(h.package(number as i32, arg)),
         20 => {
             h.services().request_skin_lookup(arg);
             1

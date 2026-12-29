@@ -17,6 +17,7 @@ use crate::common::{
     HealthLevel, ago_label, beta, beta_checks, check_icon, compute_health, health_color, page_header, page_purpose,
     player_avatar, presence_label, set_beta, sorted_players, sparkline,
 };
+use crate::host;
 use crate::pages::replay;
 use crate::state::{Ctx, Page, ProfileTab, lh, s, tw, txt, txta};
 use crate::suspicion::{mark_chip, mark_chip_width, marks_of, suspicion_label};
@@ -158,7 +159,13 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     // ── Beta checks, while they keep to themselves what they find ──
     let top = hero.b() + 14.0;
     let silent = beta(ctx.e, ctx.settings) == Some(false) && beta_checks(ctx.e).1;
-    let top = if silent { beta_banner(ctx, area.x, top, area.w) } else { top };
+    let top = if !host::checks_here(ctx.host) {
+        off_here_banner(ctx, area.x, top, area.w)
+    } else if silent {
+        beta_banner(ctx, area.x, top, area.w)
+    } else {
+        top
+    };
 
     // ── Who is worth a look ──
     let list = Rect::new(area.x, top, area.w, area.b() - top);
@@ -201,25 +208,38 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
 }
 
 /// Without them nobody is ever alerted in a newer version of Minecraft, and a player has to know that.
+fn off_here_banner(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let body = "Until you turn it on, Vigil checks on Hypixel and on the servers in your settings.";
+    let title = "Vigil is not checking on this server";
+    if banner(ctx, Rect::new(x, y, w, 64.0), Icon::Warning, title, body, ("ov-here", "Check other servers")) {
+        ctx.settings.set_key(ctx.host, "general.anyServer", 1.0);
+    }
+    y + 78.0
+}
+
 fn beta_banner(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
-    let t = ctx.ui.th();
     let version = ctx.e.rules().game.version();
-    let rc = Rect::new(x, y, w, 64.0);
+    let title = format!("The checks for Minecraft {version} are in beta and do not alert yet");
+    let body = "Switch them on to be alerted. Their limits are not confirmed yet: expect some false alarms.";
+    if banner(ctx, Rect::new(x, y, w, 64.0), Icon::Spark, &title, body, ("ov-beta", "Turn on beta checks")) {
+        set_beta(ctx, true);
+    }
+    y + 78.0
+}
+
+/// A line of news with a button (its name and its label). Whether that was clicked.
+fn banner(ctx: &mut Ctx<'_>, rc: Rect, icon: Icon, title: &str, body: &str, (id, label): (&str, &str)) -> bool {
+    let t = ctx.ui.th();
     card(ctx.ui, rc, false, -1.0);
     let ui = &mut *ctx.ui;
     ui.r.round_rect(rc, 14.0, t.accent.with_alpha(0.06));
-    draw_icon(&mut ui.r, Icon::Spark, rc.x + 22.0, rc.cy() - 11.0, 22.0, t.accent, 1.6);
+    draw_icon(&mut ui.r, icon, rc.x + 22.0, rc.cy() - 11.0, 22.0, t.accent, 1.6);
     let (bw, tx) = (160.0, rc.x + 60.0);
     let text_w = rc.r() - 22.0 - bw - 16.0 - tx;
-    let title = format!("The checks for Minecraft {version} are in beta and do not alert yet");
-    txta(ui, ty::BODY_STRONG, tx, rc.y + 13.0, &title, t.text, Align::Left, text_w);
-    let body = "Switch them on to be alerted. Their limits are not confirmed yet: expect some false alarms.";
+    txta(ui, ty::BODY_STRONG, tx, rc.y + 13.0, title, t.text, Align::Left, text_w);
     txta(ui, ty::SMALL, tx, rc.y + 34.0, body, t.text_muted, Align::Left, text_w);
     let at = Rect::new(rc.r() - 22.0 - bw, rc.cy() - 16.0, bw, 32.0);
-    if button(ui, hash_id("ov-beta"), at, "Turn on beta checks", ButtonKind::Primary, None) {
-        set_beta(ctx, true);
-    }
-    rc.b() + 14.0
+    button(ui, hash_id(id), at, label, ButtonKind::Primary, None)
 }
 
 const ROW_H: f32 = 66.0;

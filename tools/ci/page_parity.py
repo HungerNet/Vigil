@@ -122,6 +122,7 @@ VIEWS = [
     ("utilities-hypixel", ["--page", "utilities", "--option", "utility-tab=1"], []),
     ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("status", ["--page", "status"], []),
+    ("help", ["--page", "help"], []),
     ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
     ("search-empty", ["--page", "overview", "--search", "-"], []),
     ("search-player", ["--page", "overview", "--search", "kes"], []),

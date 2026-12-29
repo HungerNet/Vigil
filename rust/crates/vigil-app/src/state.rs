@@ -38,9 +38,10 @@ pub enum Page {
     Status = 6,
     Matches = 7,
     Replays = 8,
+    Help = 9,
 }
 
-pub const PAGE_COUNT: i32 = 9;
+pub const PAGE_COUNT: i32 = 10;
 
 impl Page {
     pub fn from_index(i: i32) -> Page {
@@ -53,9 +54,17 @@ impl Page {
             6 => Page::Status,
             7 => Page::Matches,
             8 => Page::Replays,
+            9 => Page::Help,
             _ => Page::Overview,
         }
     }
+}
+
+/// What is done with a file for whoever is to find a fault.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Then {
+    Email,
+    Folder,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -187,6 +196,10 @@ pub struct AppState {
     pub copy_names: bool,
     /// Whether the last one has them.
     pub copied_names: bool,
+    /// Help: what goes into the file, what is done with it when it is there, and its size then.
+    pub help_parts: i32,
+    pub help_then: Option<Then>,
+    pub help_file: Option<(u64, bool)>,
     // Records: the note being edited (`noteField`'s statics) and the picker's hand-off (`g_pick`).
     pub note_owner: String,
     pub note_buffer: String,
@@ -294,6 +307,9 @@ impl Default for AppState {
             record_note_at: -100.0,
             copy_names: false,
             copied_names: false,
+            help_parts: crate::host::part::REPORT | crate::host::part::LOGS,
+            help_then: None,
+            help_file: None,
             note_owner: String::new(),
             note_buffer: String::new(),
             pick: None,

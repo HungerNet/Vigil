@@ -670,6 +670,38 @@ pub fn copy_to_clipboard(text: &[u8]) {
     CloseClipboard();
 }
 
+/// A file for programs that take one with Ctrl+V, as if it was copied in its folder. Whether it is there now.
+pub fn copy_file(path: &std::path::Path) -> bool {
+    if own_clipboard().is_some() {
+        use_own_clipboard(ClipboardImport { files: vec![path.to_owned()], text: Vec::new() });
+        return true;
+    }
+    // A DROPFILES structure: where the names begin, no point, and that they are wide; the list ends with an empty name.
+    let mut drop: Vec<u8> = [20u32, 0, 0, 0, 1].iter().flat_map(|n| n.to_le_bytes()).collect();
+    let name = std::os::windows::ffi::OsStrExt::encode_wide(path.as_os_str());
+    drop.extend(name.chain([0, 0]).flat_map(u16::to_le_bytes));
+    if OpenClipboard(0) == 0 {
+        return false;
+    }
+    EmptyClipboard();
+    // SAFETY: the locked block has `drop.len()` bytes; it is handed to the clipboard or freed.
+    let there = unsafe {
+        let mem = GlobalAlloc(GMEM_MOVEABLE, drop.len());
+        let p = if mem != 0 { GlobalLock(mem) as *mut u8 } else { std::ptr::null_mut() };
+        if !p.is_null() {
+            std::ptr::copy_nonoverlapping(drop.as_ptr(), p, drop.len());
+            GlobalUnlock(mem);
+        }
+        let there = !p.is_null() && SetClipboardData(CF_HDROP, mem) != 0;
+        if !there && mem != 0 {
+            GlobalFree(mem);
+        }
+        there
+    };
+    CloseClipboard();
+    there
+}
+
 /// A picture for programs that take one with Ctrl+V: `rgba` has its rows from the top. Whether it is there now.
 pub fn copy_picture(w: usize, h: usize, rgba: &[u8]) -> bool {
     const CF_DIB: u32 = 8;

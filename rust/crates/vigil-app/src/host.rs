@@ -32,6 +32,7 @@ pub enum Query {
     LiveState = 32,
     Reported = 33,
     Films = 34,
+    ChecksHere = 35,
 }
 
 /// The actions (`VIGIL_RS_UI_A_*`).
@@ -49,6 +50,7 @@ pub enum Action {
     CopyTrace = 15,
     WatchFilm = 16,
     DeleteFilm = 17,
+    Package = 18,
     IdentityRequest = 20,
     ActivityAdd = 21,
 }
@@ -787,9 +789,29 @@ pub fn new_session(h: &mut dyn Host) {
 
 /// Begins the copy of the last recording that can be given away, with the players' names in it or without. False: there is none, or one is being
 /// made.
-/// Of the last recording, or of all.
-pub fn copy_trace(h: &mut dyn Host, names: bool, all: bool) -> bool {
-    h.action(Action::CopyTrace, &[], f64::from(u8::from(names) + 2 * u8::from(all))) != 0
+pub fn copy_trace(h: &mut dyn Host, names: bool) -> bool {
+    h.action(Action::CopyTrace, &[], if names { 1.0 } else { 0.0 }) != 0
+}
+
+/// What a file for whoever is to find a fault holds, bit by bit.
+pub mod part {
+    pub const REPORT: i32 = 1;
+    pub const LOGS: i32 = 2;
+    pub const DETECTIONS: i32 = 4;
+    pub const RECORDINGS: i32 = 8;
+    /// The recordings keep the players' names.
+    pub const NAMES: i32 = 16;
+}
+
+/// Begins such a file; `report` goes into it as it is. `TraceInfo::copy` says how far it is.
+pub fn package(h: &mut dyn Host, parts: i32, report: &str) -> bool {
+    h.action(Action::Package, report.as_bytes(), f64::from(parts)) != 0
+}
+
+/// Whether the checks may run on the server that the player is on. In no server they may.
+pub fn checks_here(h: &mut dyn Host) -> bool {
+    let answer = h.query(Query::ChecksHere, &[]);
+    answer.is_empty() || decode(&answer, |r| r.bool())
 }
 
 pub fn films(h: &mut dyn Host) -> FilmsInfo {

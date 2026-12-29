@@ -39,6 +39,9 @@ pub(super) fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
+/// So many of the last sessions' detections go into a file for whoever is to find a fault.
+const MOST_SESSIONS: usize = 20;
+
 impl Host for Core {
     fn settings(&mut self) -> &mut Settings {
         &mut self.settings
@@ -191,21 +194,41 @@ impl Host for Core {
         self.delete_a_film(file)
     }
 
-    fn copy_trace(&mut self, names: bool, all: bool) -> bool {
-        if self.trace.active() {
+    fn checks_here(&self) -> bool {
+        self.server_host.is_empty() || self.in_a_film() || self.may_check()
+    }
+    fn package(&mut self, parts: i32, report: &[u8]) -> bool {
+        use crate::copy_to_send::{Parts, all_recordings, files};
+        use vigil_app::host::part;
+        let has = |what: i32| parts & what != 0;
+        // (One that is being written has no end yet.)
+        if has(part::RECORDINGS) && self.trace.active() {
             return false;
         }
-        let folders = || storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
-        if all {
-            let recordings = crate::copy_to_send::all_recordings(&folders());
-            return self.copy.start_all(recordings, names);
-        }
+        let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+        let of = |what: i32, list: Vec<PathBuf>| if has(what) { list } else { Vec::new() };
+        let mut sessions = of(part::DETECTIONS, files(&self.data_dir.join("sessions"), &[".jsonl"]));
+        sessions.drain(..sessions.len().saturating_sub(MOST_SESSIONS));
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default();
+        self.copy.start_package(Parts {
+            to: self.data_dir.join("diagnostics").join(format!("vigil-{}.zip", super::record::stamp())),
+            report: if has(part::REPORT) { report.to_vec() } else { Vec::new() },
+            logs: of(part::LOGS, files(&self.data_dir.join("logs"), &[".log", ".log.old"])),
+            detections: sessions,
+            recordings: of(part::RECORDINGS, all_recordings(&folders)),
+            names: has(part::NAMES),
+            home: home.to_string_lossy().into_owned().into_bytes(),
+        })
+    }
+    fn copy_trace(&mut self, names: bool) -> bool {
         let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
-        let Some(last) = last.or_else(|| folders().iter().find_map(|f| crate::copy_to_send::recordings(f).pop()))
-        else {
+        let Some(last) = last.or_else(|| {
+            let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+            folders.iter().find_map(|f| crate::copy_to_send::recordings(f).pop())
+        }) else {
             return false;
         };
-        self.copy.start(&last, names)
+        !self.trace.active() && self.copy.start(&last, names)
     }
 
     fn set_trace_recording(&mut self, on: bool) -> bool {
