@@ -382,7 +382,7 @@ impl Runtime {
         ours
     }
 
-    /// A click in the shop's chest, where Vigil hears it from the game (`VigilShopScreen`): whether Fast Buy has the page. `slot`: the place that
+    /// A click in the shop's chest, where Vigil hears it from the game (`VigilOldShopScreen`): whether Fast Buy has the page. `slot`: the place that
     /// is being bought, or below 0.
     pub fn on_shop_click(&mut self, slot: i32) -> bool {
         let taken = self.core.on("utilities.fastBuy") && self.core.utilities.input.page_is_open();

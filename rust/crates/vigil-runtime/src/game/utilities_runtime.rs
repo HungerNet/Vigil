@@ -1,17 +1,16 @@
-//! Auto Who, the party detectors and Fast Buy in the game. The
+//! Auto Who, the party detectors and, in 1.8.9, Fast Buy in the game. The
 //! detectors run in the services library, reached through the caller the runtime passes in.
 
 use super::alerts::chat_prefix;
 use super::class_finder::find_class;
 use super::context::ContextDetector;
-use super::hookless::Chest;
+use super::hookless::{self, Chest};
 use super::jvm::jstring_to_utf8;
 use super::mc::{
     current_screen, display_screen, print_chat, resolve_field, resolve_field_flex, resolve_instance_method,
     send_chat_message,
 };
 use super::modern::input::from_the_game;
-use super::modern::shop::{self, Shop};
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, client};
 use crate::utilities::{self, ActivityKind, LiveState};
@@ -92,9 +91,7 @@ pub struct UtilitiesRuntime {
     m_stack_in_slot: Mid,
     m_display_name: Mid,
     m_window_click: Mid,
-    /// The same in 1.21.11.
-    modern_shop: Option<Shop>,
-    /// Vigil's chest in 1.8.9, where the game calls Vigil.
+    /// Vigil's chest, where the game calls Vigil.
     own_chest: Option<Chest>,
 }
 
@@ -171,9 +168,6 @@ impl UtilitiesRuntime {
     }
 
     fn resolve_shop(&mut self, env: &dyn Jni, mc: Obj) -> bool {
-        if crate::names::is_modern() {
-            return self.modern_shop.get_or_insert_with(|| Shop::look_up(env, find_class)).complete();
-        }
         if self.shop_resolved {
             return true;
         }
@@ -275,9 +269,6 @@ impl UtilitiesRuntime {
 
     /// `quickBuyVisible`: whether the shop on `screen` is the Quick Buy page, by its first slot's name.
     fn quick_buy_visible(&self, c: Caller<'_>, env: &dyn Jni, screen: Obj) -> bool {
-        if let Some(shop) = &self.modern_shop {
-            return shop.first_name(env, screen).is_some_and(|name| client::is_quick_buy_menu(c, &name));
-        }
         if screen.is_null() || !env.is_instance_of(screen, self.cls_chest) {
             return false;
         }
@@ -303,17 +294,12 @@ impl UtilitiesRuntime {
 
     /// The chest on `screen` becomes Vigil's, which asks about each click (`Runtime::on_shop_click`).
     fn hear_clicks(&mut self, env: &dyn Jni, mc: Obj, screen: Obj) {
-        let own = if let Some(shop) = &mut self.modern_shop {
-            shop.own_chest(env, mc, screen)
-        } else {
-            let player = env.get_object_field(mc, self.f_player);
-            let chest = self.own_chest.get_or_insert_with(|| Chest::new(env, find_class, shop::native()));
-            let own = chest.own(env, player, screen);
-            if !player.is_null() {
-                env.delete_local_ref(player);
-            }
-            own
-        };
+        let player = env.get_object_field(mc, self.f_player);
+        let chest = self.own_chest.get_or_insert_with(|| Chest::new(env, find_class, hookless::native_shop()));
+        let own = chest.own(env, player, screen);
+        if !player.is_null() {
+            env.delete_local_ref(player);
+        }
         if !own.is_null() {
             display_screen(env, mc, own);
             env.delete_local_ref(own);
@@ -322,9 +308,6 @@ impl UtilitiesRuntime {
 
     /// `replayClick`: the queued click as the shop's middle-click purchase; the slot (-1: none).
     fn replay_click(&self, env: &dyn Jni, mc: Obj, screen: Obj) -> Option<i32> {
-        if let Some(shop) = &self.modern_shop {
-            return shop.buy(env, mc, screen);
-        }
         let mut ok = None;
         let slot = env.get_object_field(screen, self.f_the_slot);
         let container = env.get_object_field(screen, self.f_inv_slots);
@@ -414,7 +397,7 @@ impl UtilitiesRuntime {
         }
         let input = std::sync::Arc::clone(&self.input);
         let mut shop_open = false;
-        if on(s, "utilities.fastBuy") && (hypixel || shop::anywhere()) && self.resolve_shop(env, mc) {
+        if on(s, "utilities.fastBuy") && hypixel && self.resolve_shop(env, mc) {
             let screen = current_screen(env, mc);
             if !screen.is_null() {
                 shop_open = self.quick_buy_visible(c, env, screen);

@@ -14,7 +14,6 @@ the first, or comes with it as a mod (Fabric, NeoForge), and watches the second:
 
   names    everything Vigil looks up in the game is found
   menu     /vigil opens the menu, Escape closes it
-  shop     Fast Buy: a left click in a chest that looks like the shop's Quick Buy page buys, in another chest it is the game's
   honest   the ways an honest player moves, fights and builds give no evidence, but for a single piece of a check now and then: the
            clients and their server share one computer, and a step that comes late looks like a longer one. Never a detection.
            Then the same with a bad connection: far away, wavering, breaking off
@@ -404,38 +403,6 @@ class Play:
         time.sleep(0.5)
         self.check("Dropped 1 [" in self.one.log.read_text(encoding="utf-8", errors="replace"), "a block drops what it should")
         self.commands("clear Dev2 minecraft:dirt")
-
-    def shop(self) -> None:
-        """Fast Buy, in a chest that looks like the shop's Quick Buy page. In creative, where the middle button takes a stack and leaves what is
-        there: so a purchase can be told from the game's own click, which would empty the place."""
-        def chest(first: str) -> None:
-            items = ('{Slot:0b,id:"minecraft:nether_star",count:1,components:{"minecraft:custom_name":"%s"}},'
-                     '{Slot:21b,id:"minecraft:white_wool",count:16}' % first)
-            self.commands("execute at Dev1 run setblock ~1 ~ ~ minecraft:air",
-                          "execute at Dev1 run setblock ~1 ~ ~ minecraft:chest{Items:[" + items + "]}")
-            time.sleep(0.4)
-            self.one.order("bot free 1 pitch=50 pulse=use:2:40")
-            time.sleep(1)
-
-        window = self.one.window()
-        self.commands("gamemode creative Dev1", "execute at Dev1 run tp Dev1 ~ ~ ~ -90 50")
-        for name, first, expected in ("the Quick Buy page", "Quick Buy", (64, 16)), ("another chest", "Blocks", (16, 0)):
-            chest(first)
-            screen = self.one.ask("screen", "screen")
-            if "Screen" not in screen or ("Vigil" in screen) != (self.by_key() and first == "Quick Buy"):
-                self.check(False, f"{name} opens ({screen})")
-                continue
-            x, y = map(int, self.one.ask("place 21", "place").split()[1:])
-            windows.click(window, x, y)
-            time.sleep(0.8)
-            self.shot("shop" if first == "Quick Buy" else "chest")
-            holds = tuple(int(n) for n in re.findall(r"\d+", self.one.ask("holds 21", "holds")))
-            self.check(holds == expected, f"a left click in {name} {'buys' if first == 'Quick Buy' else 'is the game\'s'} "
-                                          f"({screen}; {holds[0]} on the cursor, {holds[1]} in its place)")
-            self.one.order("close")
-            self.commands("clear Dev1 minecraft:white_wool")
-        self.commands("execute at Dev1 run setblock ~1 ~ ~ minecraft:air", "gamemode survival Dev1", "kill @e[type=item]")
-        self.place(3)
 
     def lost_task(self) -> None:
         """The game throws Vigil's waiting task away, as when the player leaves a server. Vigil sends another one."""
@@ -867,7 +834,7 @@ class Play:
             return self.check(False, "there is a recording")
         for job in (["check", tape], ["replay", tape, "--work", self.work / "replay"]):
             p = subprocess.run([harness, *job], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               env={**os.environ, "VIGIL_DATA_DIR": str(self.work / "replay"), "VIGIL_SHOP_ANYWHERE": "1"})
+                               env={**os.environ, "VIGIL_DATA_DIR": str(self.work / "replay")})
             said = (p.stdout + p.stderr).strip().splitlines() or ["no answer"]
             self.check(p.returncode == 0, f"{job[0]}: " + (said[0] if p.returncode == 0 else "\n".join(said[:40])))
         return None
@@ -917,10 +884,10 @@ def main() -> int:
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
     settings = {"general.anyServer": True, "ui.menuKey": MENU_KEY, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
                 "data.recordMatches": True,
-                "highlight.enabled": True, "utilities.fastBuy": True,
+                "highlight.enabled": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura", "shieldbreaker")}}
-    extra = {"VIGIL_SHOP_ANYWHERE": "1", **({"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {})}
+    extra = {"VIGIL_DRAW_WITH_GAME": "1"} if args.game_draws else {}
     if args.long:
         extra["VIGIL_TIME_FRAMES"] = "1"
         extra["MALLOC_ARENA_MAX"] = "1"  # Linux: all of it in one place, where it can be counted
@@ -976,7 +943,6 @@ def main() -> int:
         play.names(args.dll and args.dll.resolve(), args.game_draws)
         play.settle()
         play.menu()
-        play.shop()
         play.lost_task()
         play.drops()
         if args.long:

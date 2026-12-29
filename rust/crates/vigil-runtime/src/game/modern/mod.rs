@@ -12,5 +12,4 @@ pub(in crate::game) mod ids;
 pub mod input;
 pub mod picture;
 pub mod reader;
-pub mod shop;
 pub mod things;
