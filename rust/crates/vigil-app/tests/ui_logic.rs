@@ -143,3 +143,18 @@ fn higher_contrast() {
     }
     x.finish();
 }
+
+/// Touches have one pack and alerts another, or the same.
+#[test]
+fn alerts_may_sound_otherwise_than_touches() {
+    use vigil_app::settings::{Setting, Settings};
+    use vigil_app::state::pack_for;
+    let with = |touches: f64, alerts: f64| {
+        let one = |key: &str, value| Setting { key: key.into(), value, ..Setting::default() };
+        let s = Settings::from_list(vec![one("ui.soundPack", touches), one("ui.alertSoundPack", alerts)]);
+        (pack_for(&s, Sound::Click), pack_for(&s, Sound::Notify))
+    };
+    assert_eq!(with(2.0, 0.0), (Pack::Wood, Pack::Wood));
+    assert_eq!(with(2.0, 1.0), (Pack::Wood, Pack::Soft));
+    assert_eq!(with(0.0, 7.0), (Pack::Soft, Pack::Tap));
+}

@@ -666,6 +666,12 @@ impl<J: Jni> Jni for Named<J> {
     fn new_int_array(&self, numbers: &[i32]) -> Obj {
         self.0.new_int_array(numbers)
     }
+    fn get_chars(&self, arr: Obj, into: &mut [u16]) -> bool {
+        self.0.get_chars(arr, into)
+    }
+    fn get_bytes(&self, arr: Obj, into: &mut [u8]) -> bool {
+        self.0.get_bytes(arr, into)
+    }
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
         self.0.register_natives(cls, methods)
     }
@@ -1172,7 +1178,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (281, 281));
+        assert_eq!((count(&vanilla), count(&fabric)), (305, 305));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1217,7 +1223,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [284, 283, 288, 288, 288]);
+        assert_eq!(each.collect::<Vec<_>>(), [306, 305, 310, 310, 310]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1351,6 +1357,7 @@ mod tests {
     /// Java's, its libraries' and Vigil's own.
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
+        "getSignature",
         "addShutdownHook", "currentThread", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
         "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString", "values",
         // authlib's GameProfile

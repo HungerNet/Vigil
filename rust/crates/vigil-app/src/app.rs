@@ -6,6 +6,7 @@
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
 use vigil_detection::rules::Game;
+use vigil_formats::storage;
 use vigil_ui::anim::{ease, motion, motion_level, set_motion_level};
 use vigil_ui::cpp::{clampf, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -39,11 +40,12 @@ struct RailItem {
     group: Option<&'static str>,
 }
 
-const RAIL: [RailItem; 7] = [
+const RAIL: [RailItem; 8] = [
     RailItem { page: Page::Overview, group: Some("MONITOR") },
     RailItem { page: Page::Players, group: Some("INVESTIGATE") },
     RailItem { page: Page::Records, group: None },
     RailItem { page: Page::Matches, group: None },
+    RailItem { page: Page::Replays, group: None },
     RailItem { page: Page::Checks, group: Some("CONFIGURE") },
     RailItem { page: Page::Utilities, group: None },
     RailItem { page: Page::Settings, group: None },
@@ -129,7 +131,8 @@ pub struct App {
     briefing_scene: i32,
     matches: Follower,
     /// The sound pack of the last frame: another one is heard as soon as it is chosen.
-    sound_pack: Option<i32>,
+    /// For touches and for alerts, as they were in the last frame.
+    sound_packs: Option<[i32; 2]>,
     /// When the history last asked who was reported.
     reports_asked_at: f64,
     last_scene: i32,
@@ -191,7 +194,7 @@ impl App {
             briefing_due_ms: -1.0,
             briefing_scene: -1,
             matches: Follower::default(),
-            sound_pack: None,
+            sound_packs: None,
             reports_asked_at: -100.0,
             last_scene: -1,
             pending_tabs: 0,
@@ -364,6 +367,8 @@ impl App {
             self.initialize(h);
         }
         self.settings.sync(h);
+        let text = |key: &str| self.settings.find(key).map_or(String::new(), |st| st.text.clone());
+        self.records.follow_places(&text(storage::CARDS.0), &text(storage::EXPORTS.0));
         let mut standby = None;
         let e: &Engine = match engine {
             Some(e) => e,
@@ -545,11 +550,11 @@ impl App {
             play(&self.settings, snd);
         }
         self.ui.end_frame();
-        let pack = self.i("ui.soundPack");
-        let chosen = self.sound_pack.replace(pack).is_some_and(|before| before != pack);
-        if chosen && self.shell.open {
+        let packs = ["ui.soundPack", "ui.alertSoundPack"].map(|key| self.i(key));
+        let before = self.sound_packs.replace(packs).filter(|before| *before != packs);
+        if let Some(before) = before.filter(|_| self.shell.open) {
             self.ui.heard = None;
-            play_sample(&self.settings);
+            play_sample(&self.settings, before[0] != packs[0]);
         } else if let Some(heard) = self.ui.heard.take() {
             play(&self.settings, heard);
         }
@@ -732,6 +737,7 @@ impl App {
             Page::Players => pages::players::draw(&mut ctx, content),
             Page::Records => pages::records::draw(&mut ctx, content),
             Page::Matches => pages::matches::draw(&mut ctx, content),
+            Page::Replays => pages::replays::draw(&mut ctx, content),
             Page::Checks => pages::checks::draw(&mut ctx, content),
             Page::Utilities => pages::utilities::draw(&mut ctx, content),
             Page::Settings => pages::settings::draw(&mut ctx, content),
@@ -856,6 +862,8 @@ impl App {
         };
         if let Some(rest) = option.strip_prefix("check=") {
             st.selected_check = num(rest);
+        } else if let Some(rest) = option.strip_prefix("replays-tab=") {
+            st.replays_tab = num(rest).clamp(0, 2);
         } else if let Some(rest) = option.strip_prefix("utility-tab=") {
             st.utility_tab = num(rest).clamp(0, 1);
         } else if let Some(rest) = option.strip_prefix("scope=") {
@@ -885,10 +893,19 @@ impl App {
         } else if option == "details" {
             st.inspector_details = true;
         } else if let Some(rest) = option.strip_prefix("replay=") {
-            // Which tick; "side" after it: from the side.
+            // Which tick; "side" after it: from the side; "space", "behind", "suspect" or "target": in 3D.
             let (player, evidence) = (st.selected_player.clone(), crate::pages::replay::LATEST);
-            let (at, side) = (num(rest) as f32, i32::from(rest.ends_with("side")));
-            st.replay = crate::pages::replay::Replay { player, evidence, at, side, ..Default::default() };
+            use crate::pages::replay::{Replay, space};
+            let seats = [
+                ("space", space::Seat::Free),
+                ("behind", space::Seat::Behind),
+                ("suspect", space::Seat::Suspect),
+                ("target", space::Seat::Target),
+            ];
+            let seat = seats.iter().find(|(name, _)| rest.ends_with(name)).map(|(_, seat)| *seat);
+            let (at, side) = (num(rest) as f32, if seat.is_some() { 2 } else { i32::from(rest.ends_with("side")) });
+            let camera = space::Camera::on(seat.unwrap_or_default());
+            st.replay = Replay { player, evidence, at, side, camera, ..Default::default() };
         }
     }
 
@@ -1198,7 +1215,10 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     txt(ui, ty::WORDMARK, lx + 42.0, ly + 2.0, "VIGIL", t.text);
     txt(ui, ty::CAPTION, lx + 42.0, ly + 19.0, "Detection & analysis", t.text_faint);
 
-    let item_h = 36.0f32;
+    // As much room as they like, or as the card below them leaves in a low window.
+    let headings = 30.0 * RAIL.iter().filter(|it| it.group.is_some()).count() as f32;
+    let step = minf(38.0, (rail.h - 84.0 - headings - 108.0) / RAIL.len() as f32);
+    let item_h = step - 2.0;
     let mut y = rail.y + 84.0;
     let mut positions: Vec<(Page, f32)> = Vec::new();
     for it in &RAIL {
@@ -1208,7 +1228,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
             y += 20.0;
         }
         positions.push((it.page, y));
-        y += item_h + 2.0;
+        y += step;
     }
     let mut target_y = -1.0f32;
     for p in &positions {

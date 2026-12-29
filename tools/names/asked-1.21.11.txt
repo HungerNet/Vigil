@@ -431,3 +431,52 @@ net/minecraft/world/entity/EquipmentSlot
   FEET Lnet/minecraft/world/entity/EquipmentSlot;
 net/minecraft/world/entity/ai/attributes/Attributes
   KNOCKBACK_RESISTANCE Lnet/minecraft/core/Holder;
+# A whole match, to be watched again (game/modern/film.rs, game/runtime/films.rs)
+net/minecraft/client/multiplayer/ClientLevel
+  getChunkSource ()Lnet/minecraft/client/multiplayer/ClientChunkCache;
+net/minecraft/world/level/Level
+  dimension ()Lnet/minecraft/resources/ResourceKey;
+net/minecraft/world/level/LevelHeightAccessor
+  getMinSectionY ()I
+  getSectionsCount ()I
+net/minecraft/resources/ResourceKey
+  identifier ()Lnet/minecraft/resources/Identifier;
+net/minecraft/client/multiplayer/ClientChunkCache
+  getChunk (IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;
+net/minecraft/world/level/chunk/status/ChunkStatus
+  FULL Lnet/minecraft/world/level/chunk/status/ChunkStatus;
+net/minecraft/world/level/chunk/ChunkAccess
+  getSections ()[Lnet/minecraft/world/level/chunk/LevelChunkSection;
+net/minecraft/world/level/chunk/LevelChunk
+  getBlockEntities ()Ljava/util/Map;
+net/minecraft/world/level/chunk/LevelChunkSection
+  write (Lnet/minecraft/network/FriendlyByteBuf;)V
+net/minecraft/network/FriendlyByteBuf
+  <init> (Lio/netty/buffer/ByteBuf;)V
+net/minecraft/world/entity/Entity
+  isVisuallySwimming ()Z
+net/minecraft/world/entity/LivingEntity
+  isFallFlying ()Z
+net/minecraft/world/entity/item/ItemEntity
+  getItem ()Lnet/minecraft/world/item/ItemStack;
+net/minecraft/world/entity/player/Player
+  getGameProfile ()Lcom/mojang/authlib/GameProfile;
+net/minecraft/world/item/ItemStack
+  hasFoil ()Z
+net/minecraft/world/item/component/DyedItemColor
+  getOrDefault (Lnet/minecraft/world/item/ItemStack;I)I
+net/minecraft/world/level/block/entity/BlockEntity
+  getBlockPos ()Lnet/minecraft/core/BlockPos;
+net/minecraft/world/level/block/entity/SignBlockEntity
+  frontText Lnet/minecraft/world/level/block/entity/SignText;
+net/minecraft/world/level/block/entity/SignText
+  getMessages (Z)[Lnet/minecraft/network/chat/Component;
+net/minecraft/client/gui/screens/ConnectScreen
+  startConnecting (Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/resolver/ServerAddress;Lnet/minecraft/client/multiplayer/ServerData;ZLnet/minecraft/client/multiplayer/TransferState;)V
+net/minecraft/client/multiplayer/TransferState
+net/minecraft/client/multiplayer/ServerData
+  <init> (Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/client/multiplayer/ServerData$Type;)V
+net/minecraft/client/multiplayer/ServerData$Type
+  OTHER Lnet/minecraft/client/multiplayer/ServerData$Type;
+net/minecraft/client/multiplayer/resolver/ServerAddress
+  parseString (Ljava/lang/String;)Lnet/minecraft/client/multiplayer/resolver/ServerAddress;

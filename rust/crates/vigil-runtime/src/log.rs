@@ -90,7 +90,7 @@ pub fn write(channel: &[u8], message: &[u8]) {
         ops::WRITE,
         vec![Value::Bytes(channel.to_vec()), Value::Bytes(message.to_vec())],
         || {
-            write_line(channel, message);
+            line(channel, message, true);
             vec![]
         },
     );
@@ -115,10 +115,18 @@ fn keep(st: &mut State, stamp: &[u8], channel: &[u8], message: &[u8]) {
     }
 }
 
+/// A line that is not on the tape: what became of a sound, what Discord said. While a tape is recorded it goes to the file alone, for the
+/// Status page shows the lines in memory, and a replay would have others there.
 pub(crate) fn write_line(channel: &[u8], message: &[u8]) {
+    line(channel, message, !record::active());
+}
+
+fn line(channel: &[u8], message: &[u8], shown: bool) {
     let mut st = state();
     let now = sys::local_time();
-    keep(&mut st, &clock_text(&now), channel, message);
+    if shown {
+        keep(&mut st, &clock_text(&now), channel, message);
+    }
     let Some(dir) = st.dir.as_ref().filter(|d| !d.as_os_str().is_empty()) else { return };
     let path = channel_path(dir, channel);
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG_BYTES) {
@@ -176,6 +184,18 @@ mod tests {
         write(b"big", b"after");
         assert_eq!(std::fs::metadata(dir.join("big.log.old")).unwrap().len(), MAX_LOG_BYTES + 1);
         assert_eq!(std::fs::read(dir.join("big.log")).unwrap().len(), 19 + 2 + 5 + 1);
+
+        // What is not on a tape is shown as well, but not while one is recorded: a replay would show other lines.
+        write_line(b"vigil", b"sound: before");
+        assert!(recent(1)[0].ends_with(b"sound: before"));
+        record::start(&dir.join("a.vtape"), "{}", 1 << 20, 60_000).unwrap();
+        write_line(b"vigil", b"sound: meanwhile");
+        write(b"vigil", b"on the tape");
+        record::stop("done");
+        let lines = recent(2);
+        assert!(lines[0].ends_with(b"sound: before") && lines[1].ends_with(b"on the tape"));
+        let text = std::fs::read(dir.join("vigil.log")).unwrap();
+        assert!(text.windows(16).any(|w| w == b"sound: meanwhile"), "the file has it all the same");
 
         for _ in 0..RECENT_LINES + 10 {
             write(b"x", b"y");

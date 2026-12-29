@@ -158,6 +158,7 @@ impl Core {
             }
             self.alert_seq = a.seq;
             self.presence.flag(of_match, &a.player_key);
+            self.films.mark(&a);
             if self.on("alerts.chat") {
                 let cm = alert_marks(&a);
                 let check = String::from_utf8_lossy(&a.check_name).into_owned();

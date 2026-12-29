@@ -296,6 +296,9 @@ impl SnapshotStore {
         self.exports = exports.to_path_buf();
         self.imports = imports.to_path_buf();
     }
+    pub fn set_exports(&mut self, exports: &Path) {
+        self.exports = exports.to_path_buf();
+    }
     pub fn profiles_dir(&self) -> &Path {
         &self.profiles
     }

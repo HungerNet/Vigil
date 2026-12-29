@@ -146,10 +146,57 @@ fn row_height(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
     parts.text_top + 24.0 + (lines - 1) as f32 * (lh(ui, ty::SMALL) + DESCRIPTION_GAP)
 }
 
+/// What a setting is without effect without: one of these switches has to be on.
+fn needs(key: &str) -> &'static [&'static str] {
+    match key {
+        // (Alerts can have the pack of the touches, so that one does not wait for click sounds.)
+        "ui.clickSounds" | "ui.soundPack" | "ui.alertSoundPack" | "ui.soundVolume" => &["ui.sounds"],
+        "alerts.clickReport" => &["alerts.chat"],
+        "data.replayBefore" | "data.replayAfter" => &["data.replays"],
+        "data.recordRoom" => &["data.recordMatches"],
+        "data.filmRoom" | "data.filmSmps" | "data.filmChat" => &["data.films"],
+        "discord.game" | "discord.numbers" => &["discord.presence"],
+        "mod.updatesItself" => &["mod.looksForUpdates"],
+        "identity.autoLookup" => &["identity.skinDenick"],
+        "identity.announce" => &["identity.skinDenick", "identity.numberDenick"],
+        "general.anyServer" => &["general.monitoring"],
+        _ if key.starts_with("highlight.") && key != "highlight.enabled" => &["highlight.enabled"],
+        _ if key.starts_with("general.runIn.") || key.starts_with("general.judge.") => &["general.monitoring"],
+        _ => &[],
+    }
+}
+
+/// The switch that has to be on before this setting does anything, if it is off: its row is grey then.
+pub fn waits_for(settings: &Settings, key: &str) -> Option<usize> {
+    let off = |i: usize| settings.get(i).i() == 0;
+    // A check's own settings, and what belongs to a utility.
+    let mut own = None;
+    if let Some((of, what)) = key.strip_prefix("checks.").and_then(|k| k.split_once('.'))
+        && what != "enabled"
+    {
+        own = settings.index_of(&format!("checks.{of}.enabled"));
+    } else if let Some((of, what)) = key.strip_prefix("utilities.").and_then(|k| k.split_once('.'))
+        && what != "key"
+    {
+        own = settings.index_of(&format!("utilities.{of}"));
+    }
+    if let Some(i) = own.filter(|i| off(*i)) {
+        return Some(i);
+    }
+    let all: Vec<usize> = needs(key).iter().filter_map(|k| settings.index_of(k)).collect();
+    // (A switch can wait for another one itself.)
+    match all[..] {
+        [] => None,
+        [first, ..] if all.iter().all(|i| off(*i)) => Some(first),
+        [only] => waits_for(settings, &settings.get(only).key),
+        _ => None,
+    }
+}
+
 /// The height `setting_row` takes with the same width.
 pub fn setting_row_height(ui: &mut Ui, settings: &Settings, i: usize, w: f32) -> f32 {
     let s = settings.get(i);
-    let mut warn = s.warning_active;
+    let mut warn = s.warning_active && waits_for(settings, &s.key).is_none();
     if s.ty == SettingType::Key && !key_conflict(settings, i).0.is_empty() {
         warn = true;
     }
@@ -172,7 +219,8 @@ pub fn setting_row(
     let row_h = row_height(ui, &s, w);
     let (conflict, conflict_with) =
         if s.ty == SettingType::Key { key_conflict(settings, i) } else { (String::new(), None) };
-    let warn = s.warning_active || !conflict.is_empty();
+    let waits = waits_for(settings, &s.key);
+    let warn = s.warning_active && waits.is_none() || !conflict.is_empty();
     let warn_text = if !conflict.is_empty() { conflict.clone() } else { s.warning.clone() };
     let warn_h = if warn { 26.0 } else { 0.0 };
     let total_h = row_h + warn_h;
@@ -193,17 +241,29 @@ pub fn setting_row(
         }
     }
 
+    if let Some(first) = waits {
+        let what = format!("Turn on \u{201c}{}\u{201d} first", settings.get(first).label);
+        ui.tooltip(mix_id(id, 14), &row, what);
+    }
+    let grey = ui.anim(mix_id(id, 15), if waits.is_some() { 1.0 } else { 0.0 }, motion::REVEAL);
+    ui.r.push_alpha(1.0 - 0.6 * grey);
+    let before = ui.disabled;
+    ui.disabled |= waits.is_some();
+
     let Parts { text_top, text_w, label_w, control_w, control } = parts(ui, &s, w);
 
+    let label_x = x + 10.0;
+    // (A folder's row says nothing below its name.)
+    let alone = s.ty == SettingType::Text && s.tooltip.is_empty();
+    let label_y = if alone { y + control.unwrap_or(row_h * 0.5) - 9.0 } else { y + 11.0 };
     // Modified marker.
     let modified = !s.is_default();
     let mv = ui.anim(mix_id(id, 10), if modified { 1.0 } else { 0.0 }, motion::REVEAL);
     if mv > 0.01 {
-        ui.r.circle(x - 1.0, y + 19.0, 2.6 * mv, t.accent);
+        ui.r.circle(x - 1.0, label_y + 8.0, 2.6 * mv, t.accent);
     }
 
-    let label_x = x + 10.0;
-    let lw = txta(ui, ty::BODY_STRONG, label_x, y + 11.0, &s.label, t.text, Align::Left, label_w - BESIDE_NAME + 1.0);
+    let lw = txta(ui, ty::BODY_STRONG, label_x, label_y, &s.label, t.text, Align::Left, label_w - BESIDE_NAME + 1.0);
     if ui.fonts.wrap(&ty::SMALL, &s.tooltip, text_w).len() > DESCRIPTION_LINES {
         info_icon(ui, mix_id(id, 11), label_x + lw + 7.0, y + 11.5, s.tooltip.clone());
     }
@@ -307,19 +367,21 @@ pub fn setting_row(
             let mut text = s.text.clone();
             let secret = s.key.contains("Key") || s.key.contains("key");
             let masked = secret && ui.focus != mix_id(id, 6);
+            let folder = s.key.starts_with("storage.");
             if text_field(
                 ui,
                 mix_id(id, 6),
                 Rect::new(cx, cy - 15.0, control_w, 30.0),
                 &mut text,
-                "Not set",
+                if folder { "Vigil's own folder" } else { "Not set" },
                 match s.key.as_str() {
                     "utilities.autoGlhf.message" | "utilities.autoGg.message" => Icon::Chat,
                     _ if secret => Icon::Keyboard,
+                    _ if folder => Icon::Folder,
                     _ => Icon::Search,
                 },
                 masked,
-                96,
+                if folder { 400 } else { 96 },
             ) {
                 settings.set_text(h, i, &text);
                 edited = true;
@@ -393,5 +455,32 @@ pub fn setting_row(
         }
     }
     let _ = txt;
+    ui.disabled = before;
+    ui.r.pop_alpha();
     (total_h, edited)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_setting_waits_for_its_switch() {
+        let setting = |(key, value): (&str, f64)| Setting { key: key.into(), value, ..Setting::default() };
+        let waits = |all: &[(&str, f64)], key: &str| {
+            let s = Settings::from_list(all.iter().copied().map(setting).collect());
+            waits_for(&s, key).map(|i| s.get(i).key.clone())
+        };
+        let on = |key: &str| Some(key.to_string());
+        assert_eq!(waits(&[("ui.sounds", 0.0)], "ui.soundVolume"), on("ui.sounds"));
+        assert_eq!(waits(&[("ui.sounds", 1.0)], "ui.soundVolume"), None);
+        assert_eq!(waits(&[], "ui.soundVolume"), None, "a switch that this game does not have");
+        assert_eq!(waits(&[("highlight.enabled", 0.0)], "highlight.enabled"), None);
+        assert_eq!(waits(&[("highlight.enabled", 0.0)], "highlight.fill"), on("highlight.enabled"));
+        assert_eq!(waits(&[("checks.reach.enabled", 0.0)], "checks.reach.limit"), on("checks.reach.enabled"));
+        assert_eq!(waits(&[("utilities.autoGg", 0.0)], "utilities.autoGg.delay"), on("utilities.autoGg"));
+        assert_eq!(waits(&[("utilities.autoGg", 0.0)], "utilities.autoGg.key"), None, "the key can turn it on");
+        let either = |a, b| waits(&[("identity.skinDenick", a), ("identity.numberDenick", b)], "identity.announce");
+        assert_eq!((either(0.0, 0.0), either(0.0, 1.0)), (on("identity.skinDenick"), None));
+    }
 }

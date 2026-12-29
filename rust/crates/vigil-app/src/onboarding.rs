@@ -111,26 +111,17 @@ fn heading(ui: &mut Ui, x: f32, y: f32, w: f32, over: &str, title: &str, body: &
 
 fn hint_of(p: Page) -> &'static str {
     match p {
-        Page::Overview => {
-            "Look here during a game: whoever stands out is listed with the reason. Click a player to see more and to decide."
+        Page::Overview => "Whoever stands out in your game is listed here. Click a player to see why, and to decide.",
+        Page::Players => "Open a player for the evidence, how they play and who they might be.",
+        Page::Records => "Whom you mark stays here after the game is closed. Add a note to remember why.",
+        Page::Matches => "Matches are added when they end. Open one to see whom Vigil flagged.",
+        Page::Replays => {
+            "Every replay that is kept, newest first. Matches keep theirs after the game is closed; save a profile to keep it for good."
         }
-        Page::Players => {
-            "Everyone Vigil has seen since the game started. Open a player for the evidence, how they play and who they might be."
-        }
-        Page::Records => {
-            "Whom you confirmed, watch or exempted stays here, also after the game is closed. A note says why."
-        }
-        Page::Matches => {
-            "Each match is added here when it ends. Open one to see whom Vigil flagged, and watch the evidence again."
-        }
-        Page::Checks => {
-            "Each check looks for one kind of cheating. Too many alerts? Choose Relaxed. Too few? Choose Strict."
-        }
-        Page::Utilities => "Small helpers, separate from the checks. A shortcut switches one on or off while you play.",
-        Page::Settings => "Looking for something? Press Ctrl K anywhere and type what it is about.",
-        Page::Status => {
-            "Tells you whether Vigil works. If something does not, Save report collects what is needed to fix it."
-        }
+        Page::Checks => "Too many alerts? Choose Relaxed. Too few? Choose Strict.",
+        Page::Utilities => "Each one can have a key that switches it on or off while you play.",
+        Page::Settings => "Looking for something? Press Ctrl K anywhere and type.",
+        Page::Status => "If something does not work, Save report collects what is needed to fix it.",
     }
 }
 

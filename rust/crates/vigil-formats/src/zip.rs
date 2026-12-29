@@ -230,6 +230,70 @@ pub(crate) fn deflated(bytes: &[u8]) -> Vec<u8> {
     d.out
 }
 
+/// Unpacks what [`deflated`] wrote: only its fixed codes are known here. `None`: that is no such stream, or it has more than `most` bytes.
+pub(crate) fn inflated(bytes: &[u8], most: usize) -> Option<Vec<u8>> {
+    let mut at = 0usize;
+    let mut bit = || {
+        let b = bytes.get(at / 8)? >> (at % 8) & 1;
+        at += 1;
+        Some(u32::from(b))
+    };
+    let mut out = Vec::new();
+    loop {
+        let last = bit()?;
+        if (bit()?, bit()?) != (1, 0) {
+            return None;
+        }
+        loop {
+            let mut code = 0;
+            for _ in 0..7 {
+                code = code << 1 | bit()?;
+            }
+            let symbol = if code < 24 {
+                256 + code
+            } else {
+                code = code << 1 | bit()?;
+                match code {
+                    0x30..=0xBF => code - 0x30,
+                    0xC0..=0xC7 => 280 + code - 0xC0,
+                    _ => 144 + (code << 1 | bit()?) - 0x190,
+                }
+            };
+            if symbol < 256 {
+                out.push(symbol as u8);
+            } else if symbol == 256 {
+                break;
+            } else {
+                let mut more = |n: u32| -> Option<u32> {
+                    let mut v = 0;
+                    for i in 0..n {
+                        v |= bit()? << i;
+                    }
+                    Some(v)
+                };
+                let (from, extra) = *LENGTHS.get(symbol as usize - 257)?;
+                let length = u32::from(from) + more(extra)?;
+                let mut class = 0;
+                for _ in 0..5 {
+                    class = class << 1 | more(1)?;
+                }
+                let extra = (class / 2).saturating_sub(1);
+                let distance = if class < 4 { class + 1 } else { ((2 + class % 2) << extra) + 1 + more(extra)? };
+                let from = out.len().checked_sub(distance as usize)?;
+                for i in 0..length as usize {
+                    out.push(out[from + i]);
+                }
+            }
+            if out.len() > most {
+                return None;
+            }
+        }
+        if last == 1 {
+            return Some(out);
+        }
+    }
+}
+
 struct Entry {
     name: Vec<u8>,
     at: u32,
@@ -346,58 +410,6 @@ impl<W: Write> Zip<W> {
 mod tests {
     use super::*;
 
-    /// Reads fixed-code deflate, as any program that unpacks does.
-    fn inflate(bytes: &[u8]) -> Vec<u8> {
-        let mut at = 0usize;
-        let mut bit = || {
-            let b = bytes[at / 8] >> (at % 8) & 1;
-            at += 1;
-            u32::from(b)
-        };
-        let mut out = Vec::new();
-        loop {
-            let last = bit();
-            assert_eq!((bit(), bit()), (1, 0), "fixed codes");
-            loop {
-                let mut code = 0;
-                for _ in 0..7 {
-                    code = code << 1 | bit();
-                }
-                let symbol = if code < 24 {
-                    256 + code
-                } else {
-                    code = code << 1 | bit();
-                    match code {
-                        0x30..=0xBF => code - 0x30,
-                        0xC0..=0xC7 => 280 + code - 0xC0,
-                        _ => 144 + (code << 1 | bit()) - 0x190,
-                    }
-                };
-                match symbol {
-                    0..=255 => out.push(symbol as u8),
-                    256 => break,
-                    _ => {
-                        let mut more = |n: u32| (0..n).map(|i| bit() << i).sum::<u32>();
-                        let (from, extra) = LENGTHS[symbol as usize - 257];
-                        let length = u32::from(from) + more(extra);
-                        let mut class = 0;
-                        for _ in 0..5 {
-                            class = class << 1 | more(1);
-                        }
-                        let extra = (class / 2).saturating_sub(1);
-                        let distance = if class < 4 { class + 1 } else { ((2 + class % 2) << extra) + 1 + more(extra) };
-                        for _ in 0..length {
-                            out.push(out[out.len() - distance as usize]);
-                        }
-                    }
-                }
-            }
-            if last == 1 {
-                return out;
-            }
-        }
-    }
-
     fn packed(bytes: &[u8], piece: usize) -> Vec<u8> {
         let mut d = Deflate::new();
         bytes.chunks(piece).for_each(|p| d.add(p));
@@ -422,7 +434,10 @@ mod tests {
             [("nothing", &b""[..]), ("one", b"x"), ("text", &text), ("noise", &noisy), ("zeros", &vec![0; 200_000])]
         {
             for piece in [1000, PIECE, 1 << 20] {
-                assert!(inflate(&packed(bytes, piece)) == bytes, "{what} in pieces of {piece}");
+                assert!(
+                    inflated(&packed(bytes, piece), 1 << 30).as_deref() == Some(bytes),
+                    "{what} in pieces of {piece}"
+                );
             }
         }
         assert!(packed(&text, PIECE).len() * 3 < text.len());

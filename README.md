@@ -135,8 +135,10 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
   have produced, what was observed and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence from above or from the side: where both players stood and looked, and each hit. And one click makes
+- **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence in a top view, a side view or 3D: where both players stood and looked, and each hit. And one click makes
   an evidence card, a picture with the name, Vigil's confidence and the strongest evidence, to send to others.
+- **Whole matches:** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs and signs. "Watch in Minecraft" plays one again in the game itself:
+  fly around, pause, go back, see through a player's eyes, or jump from one piece of evidence to the next.
 - **Your past matches:** how long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
   Fast Buy (1.8.9), Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
@@ -153,12 +155,12 @@ public profile service who owns a skin, and the number denicker (needs your own 
 Everything else stays on your computer.
 
 Once a day, Vigil gets the newest [list of what it works with](docs/COMPATIBILITY.md) from this project on GitHub, for the Status page. It sends
-nothing about you, and Settings → Data switches it off.
+nothing about you, and Settings → Updates switches it off.
 
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
 from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
-Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Data switches it off. It takes the new version when you choose
+Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Updates switches it off. It takes the new version when you choose
 **Update to …**, or by itself if you switched that on, and starts only one that is signed with the same key.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).

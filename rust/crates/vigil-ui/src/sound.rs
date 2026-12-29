@@ -1,5 +1,5 @@
 //! Interface sounds, synthesized once (sine partials, a gentle attack, exponential decay, no clipping) and played from memory.
-//! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.soundVolume`) are the registry's: playback takes their values.
+//! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.alertSoundPack`, `ui.soundVolume`) are the registry's: playback takes their values.
 
 use crate::cpp::{clampf, maxf, minf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -55,37 +55,59 @@ impl Sound {
     }
 }
 
-/// What the sounds are made of.
+/// What the sounds are made of. The settings keep the place in this list: a new one goes to its end. (Up to 1.0-alpha.10 the second was
+/// Glass, the fourth Retro and the fifth Mechanical; whoever had chosen one of those gets what is there now.)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pack {
     #[default]
     Soft,
-    Glass,
+    Velvet,
     Wood,
-    Retro,
-    Mechanical,
+    Felt,
+    Marimba,
+    Dusk,
+    Tap,
+    Hush,
+    Ember,
+    Feather,
+    Pebble,
 }
 
 impl Pack {
-    pub const ALL: [Pack; 5] = [Pack::Soft, Pack::Glass, Pack::Wood, Pack::Retro, Pack::Mechanical];
-    /// As the setting lists them.
-    pub const NAMES: [&'static str; 5] = ["Soft", "Glass", "Wood", "Retro", "Mechanical"];
+    pub const ALL: [Pack; 11] = [
+        Pack::Soft,
+        Pack::Velvet,
+        Pack::Wood,
+        Pack::Felt,
+        Pack::Marimba,
+        Pack::Dusk,
+        Pack::Tap,
+        Pack::Hush,
+        Pack::Ember,
+        Pack::Feather,
+        Pack::Pebble,
+    ];
+    /// As the settings list them.
+    pub const NAMES: [&'static str; 11] =
+        ["Soft", "Velvet", "Wood", "Felt", "Marimba", "Dusk", "Tap", "Hush", "Ember", "Feather", "Pebble"];
 
     pub fn of(choice: i32) -> Pack {
         Pack::ALL[choice.clamp(0, Pack::ALL.len() as i32 - 1) as usize]
     }
 
     fn timbre(self) -> Timbre {
-        let even = |partials| Timbre { partials, attack: 0.006, pitch: 1.0, decay: 1.0, noise: 0.0, noise_decay: 1.0 };
+        let even = |partials| Timbre {
+            partials,
+            attack: 0.006,
+            pitch: 1.0,
+            decay: 1.0,
+            noise: 0.0,
+            noise_decay: 1.0,
+            round: None,
+        };
+        let round = |cut, room, level| Some(Round { cut, room, level });
         match self {
             Pack::Soft => even(&[[1.0, 1.0, 1.0], [2.0, 0.18, 1.0], [3.0, 0.06, 1.0]]),
-            // A struck glass: its overtones are no multiples of the note, and the high ones are gone first.
-            Pack::Glass => Timbre {
-                attack: 0.002,
-                pitch: 1.5,
-                decay: 0.8,
-                ..even(&[[1.0, 1.0, 1.0], [2.76, 0.4, 1.7], [5.4, 0.18, 2.6]])
-            },
             Pack::Wood => Timbre {
                 attack: 0.001,
                 pitch: 0.62,
@@ -94,19 +116,93 @@ impl Pack {
                 noise_decay: 320.0,
                 ..even(&[[1.0, 1.0, 1.0], [2.57, 0.35, 3.0], [4.9, 0.14, 5.0]])
             },
-            // Something of a square wave, without the overtones that hurt.
-            Pack::Retro => Timbre {
-                attack: 0.002,
-                ..even(&[[1.0, 1.0, 1.0], [3.0, 0.333, 1.0], [5.0, 0.2, 1.0], [7.0, 0.142, 1.0]])
+            // Wood, struck rounder and lower.
+            Pack::Velvet => Timbre {
+                attack: 0.0022,
+                pitch: 0.55,
+                decay: 1.9,
+                noise: 0.10,
+                noise_decay: 260.0,
+                round: round(2600.0, 0.05, 0.8),
+                ..even(&[[1.0, 1.0, 1.0], [2.57, 0.20, 3.0], [4.9, 0.05, 5.0]])
             },
-            // A key of a keyboard: mostly a short noise, with a dull body.
-            Pack::Mechanical => Timbre {
-                attack: 0.0006,
-                pitch: 0.34,
-                decay: 3.4,
-                noise: 0.9,
-                noise_decay: 210.0,
-                ..even(&[[1.0, 0.8, 1.0], [3.3, 0.3, 2.0]])
+            Pack::Felt => Timbre {
+                attack: 0.0045,
+                pitch: 0.50,
+                decay: 1.7,
+                noise: 0.06,
+                noise_decay: 180.0,
+                round: round(1300.0, 0.04, 0.75),
+                ..even(&[[1.0, 1.0, 1.0], [2.0, 0.10, 2.0], [2.6, 0.08, 4.0]])
+            },
+            Pack::Marimba => Timbre {
+                attack: 0.0025,
+                pitch: 0.75,
+                decay: 0.8,
+                noise: 0.05,
+                noise_decay: 300.0,
+                round: round(3600.0, 0.10, 0.8),
+                ..even(&[[1.0, 1.0, 1.0], [3.93, 0.16, 3.4], [9.2, 0.03, 7.0]])
+            },
+            // Deep, like a drawer that closes well.
+            Pack::Dusk => Timbre {
+                attack: 0.003,
+                pitch: 0.40,
+                decay: 2.0,
+                noise: 0.14,
+                noise_decay: 150.0,
+                round: round(1800.0, 0.07, 0.85),
+                ..even(&[[1.0, 1.0, 1.0], [1.98, 0.28, 2.0], [3.1, 0.12, 4.0]])
+            },
+            // Short and dense.
+            Pack::Tap => Timbre {
+                attack: 0.0018,
+                pitch: 0.68,
+                decay: 3.0,
+                noise: 0.13,
+                noise_decay: 480.0,
+                round: round(3000.0, 0.0, 0.75),
+                ..even(&[[1.0, 1.0, 1.0], [2.4, 0.22, 3.0], [4.2, 0.07, 5.0]])
+            },
+            // The quietest: one soft tone and nothing else.
+            Pack::Hush => Timbre {
+                attack: 0.008,
+                pitch: 0.5,
+                decay: 1.5,
+                noise: 0.0,
+                noise_decay: 1.0,
+                round: round(900.0, 0.03, 0.5),
+                ..even(&[[1.0, 1.0, 1.0]])
+            },
+            // Low and warm.
+            Pack::Ember => Timbre {
+                attack: 0.006,
+                pitch: 0.42,
+                decay: 1.1,
+                noise: 0.03,
+                noise_decay: 120.0,
+                round: round(1500.0, 0.12, 0.5),
+                ..even(&[[1.0, 1.0, 1.0], [2.0, 0.14, 1.6], [3.0, 0.03, 3.0]])
+            },
+            // High and light.
+            Pack::Feather => Timbre {
+                attack: 0.007,
+                pitch: 0.9,
+                decay: 1.9,
+                noise: 0.05,
+                noise_decay: 200.0,
+                round: round(1700.0, 0.06, 0.36),
+                ..even(&[[1.0, 1.0, 1.0], [2.0, 0.06, 2.0]])
+            },
+            // Small and round.
+            Pack::Pebble => Timbre {
+                attack: 0.0015,
+                pitch: 0.95,
+                decay: 4.2,
+                noise: 0.08,
+                noise_decay: 500.0,
+                round: round(2400.0, 0.03, 0.42),
+                ..even(&[[1.0, 1.0, 1.0], [1.8, 0.15, 2.5]])
             },
         }
     }
@@ -122,6 +218,17 @@ struct Timbre {
     /// A noise at the start of each note.
     noise: f32,
     noise_decay: f32,
+    /// The gentler ones: with it come notes of their own and a softer strike.
+    round: Option<Round>,
+}
+
+struct Round {
+    /// What lies above this frequency is taken away.
+    cut: f32,
+    /// How much a small room answers.
+    room: f32,
+    /// How loud, of what the sound has in the other packs.
+    level: f32,
 }
 
 pub(crate) const RATE: i32 = 44100;
@@ -150,6 +257,49 @@ fn voice_of(s: Sound) -> (Vec<Note>, f32) {
     }
 }
 
+/// The notes of the gentler packs: lower, closer together and longer, so that a click is a touch and no beep.
+fn gentle_voice_of(s: Sound) -> (Vec<Note>, f32) {
+    let n = |freq, start, length, gain| Note { freq, start, length, gain };
+    match s {
+        Sound::Notify => (vec![n(659.25, 0.0, 0.3, 0.7), n(880.0, 0.11, 0.42, 0.75)], 8.0),
+        Sound::Briefing => (vec![n(440.0, 0.0, 0.36, 0.7), n(659.25, 0.02, 0.3, 0.2)], 8.0),
+        Sound::Confirm => (vec![n(523.25, 0.0, 0.24, 0.6), n(659.25, 0.08, 0.26, 0.6), n(783.99, 0.16, 0.4, 0.7)], 8.5),
+        Sound::Saved => (vec![n(698.46, 0.0, 0.2, 0.6), n(1046.5, 0.05, 0.24, 0.35)], 14.0),
+        Sound::Error => (vec![n(392.0, 0.0, 0.18, 0.7), n(311.13, 0.1, 0.3, 0.75)], 11.0),
+        Sound::Click => (vec![n(720.0, 0.0, 0.09, 0.8)], 38.0),
+        Sound::On => (vec![n(620.0, 0.0, 0.08, 0.55), n(830.0, 0.055, 0.12, 0.8)], 32.0),
+        Sound::Off => (vec![n(780.0, 0.0, 0.08, 0.6), n(580.0, 0.055, 0.12, 0.75)], 32.0),
+        Sound::Tick => (vec![n(980.0, 0.0, 0.04, 0.8)], 85.0),
+        Sound::Open => (vec![n(440.0, 0.0, 0.14, 0.55), n(587.33, 0.06, 0.22, 0.75)], 17.0),
+        Sound::Close => (vec![n(587.33, 0.0, 0.12, 0.55), n(440.0, 0.055, 0.2, 0.7)], 19.0),
+    }
+}
+
+/// Takes the edge off a mix: two low-passes one after the other, a few early echoes, and an end that fades.
+fn round_off(mix: &mut [f32], round: &Round) {
+    let k = 1.0 - (-2.0 * std::f32::consts::PI * round.cut / RATE as f32).exp();
+    for _ in 0..2 {
+        let mut y = 0.0;
+        for x in mix.iter_mut() {
+            y += k * (*x - y);
+            *x = y;
+        }
+    }
+    if round.room > 0.0 {
+        let dry = mix.to_vec();
+        for (ms, gain) in [(11.0f32, 1.0), (19.0, 0.7), (31.0, 0.45), (47.0, 0.25)] {
+            let late = (ms * RATE as f32 / 1000.0).round() as usize;
+            for (x, d) in mix.iter_mut().skip(late).zip(&dry) {
+                *x += d * gain * round.room * 2.0;
+            }
+        }
+    }
+    let end = (0.008 * RATE as f32).round();
+    for (i, x) in mix.iter_mut().rev().enumerate().take(end as usize) {
+        *x *= i as f32 / end;
+    }
+}
+
 /// The same noise each time: from -1 to 1.
 struct Noise(u32);
 
@@ -164,14 +314,14 @@ impl Noise {
 
 /// A complete in-memory WAV (16-bit mono PCM, 44.1 kHz) for `s` of `pack` at `volume` 0..1.
 pub fn synthesize_sound(s: Sound, pack: Pack, volume: f32) -> Vec<u8> {
-    let (notes, decay) = voice_of(s);
     let timbre = pack.timbre();
+    let (notes, decay) = if timbre.round.is_some() { gentle_voice_of(s) } else { voice_of(s) };
     let decay = decay * timbre.decay;
     let mut duration = 0f32;
     for n in &notes {
         duration = maxf(duration, n.start + n.length);
     }
-    duration += 0.01;
+    duration += if timbre.round.as_ref().is_some_and(|r| r.room > 0.0) { 0.1 } else { 0.01 };
     let frames = (duration * RATE as f32) as i32;
     let mut mix = vec![0f32; frames as usize];
     let mut noise = Noise(0x9E37_79B9);
@@ -182,6 +332,7 @@ pub fn synthesize_sound(s: Sound, pack: Pack, volume: f32) -> Vec<u8> {
         while i < len && a + i < frames {
             let t = i as f32 / RATE as f32;
             let attack = minf(1.0, t / timbre.attack);
+            let attack = if timbre.round.is_some() { attack * attack * (3.0 - 2.0 * attack) } else { attack };
             let release = minf(1.0, (n.length - t) / 0.010);
             let env = attack * (-decay * t).exp() * maxf(0.0, release);
             let w = 2.0 * 3.141_592_65 * (n.freq * timbre.pitch) * t;
@@ -203,11 +354,14 @@ pub fn synthesize_sound(s: Sound, pack: Pack, volume: f32) -> Vec<u8> {
             i += 1;
         }
     }
+    if let Some(round) = &timbre.round {
+        round_off(&mut mix, round);
+    }
     let mut peak = 1e-6f32;
     for &x in &mix {
         peak = maxf(peak, x.abs());
     }
-    let scale = s.level() * clampf(volume, 0.0, 1.0) / peak;
+    let scale = s.level() * timbre.round.map_or(1.0, |r| r.level) * clampf(volume, 0.0, 1.0) / peak;
     let data = frames as usize * 2;
     let mut wav = vec![0u8; 44 + data];
     wav[0..4].copy_from_slice(b"RIFF");
@@ -265,10 +419,11 @@ pub fn set_sound_output_enabled(on: bool) {
     OUTPUT.store(on, Ordering::Relaxed);
 }
 
-/// The sounds of one pack at one volume, made when they are first needed. Another pack or volume takes their place: nothing piles up.
+/// The sounds of one pack for the user's hand and one for what Vigil tells, each at one volume, made when they are first needed. Another
+/// pack or volume takes their place: nothing piles up.
 #[derive(Debug, Default)]
 struct Cache {
-    of: Option<(Pack, u32)>,
+    of: [Option<(Pack, u32)>; 2],
     wavs: [Option<Arc<[u8]>>; Sound::ALL.len()],
     /// Until then a sound plays that tells the user something.
     telling_until: Option<Instant>,
@@ -288,9 +443,12 @@ impl Cache {
             }
             self.ticked = Some(now);
         }
-        if self.of != Some((pack, volume.to_bits())) {
-            self.of = Some((pack, volume.to_bits()));
-            self.wavs = Default::default();
+        let of = &mut self.of[usize::from(s.is_touch())];
+        if *of != Some((pack, volume.to_bits())) {
+            *of = Some((pack, volume.to_bits()));
+            for other in Sound::ALL.into_iter().filter(|o| o.is_touch() == s.is_touch()) {
+                self.wavs[other as usize] = None;
+            }
         }
         let wav = self.wavs[s as usize].get_or_insert_with(|| synthesize_sound(s, pack, volume).into()).clone();
         if !s.is_touch() {
@@ -349,10 +507,15 @@ mod tests {
         let kept = Arc::downgrade(&first);
         drop(first);
         for i in 0..50 {
-            c.next(Sound::Click, Pack::of(i % 5), i as f32 / 50.0, now);
+            c.next(Sound::Click, Pack::of(i % 11), i as f32 / 50.0, now);
         }
         assert!(kept.upgrade().is_none(), "the old ones are gone");
         assert_eq!(c.wavs.iter().flatten().count(), 1);
+        // An alert of another pack does not throw the clicks away.
+        let click = c.next(Sound::Click, Pack::Wood, 0.5, now).unwrap();
+        c.next(Sound::Notify, Pack::Felt, 0.5, now);
+        let later = now + Duration::from_secs(2);
+        assert!(Arc::ptr_eq(&click, &c.next(Sound::Click, Pack::Wood, 0.5, later).unwrap()));
     }
 
     #[test]
@@ -364,7 +527,8 @@ mod tests {
             let all: Vec<Vec<i32>> = Pack::ALL.iter().map(|p| samples(&synthesize_sound(s, *p, 1.0))).collect();
             for (i, one) in all.iter().enumerate() {
                 let peak = one.iter().map(|x| x.abs()).max().unwrap() as f32 / 32767.0;
-                assert!((peak - s.level()).abs() < 0.001, "{s:?} of {:?}: {peak}", Pack::ALL[i]);
+                let level = s.level() * Pack::ALL[i].timbre().round.map_or(1.0, |r| r.level);
+                assert!((peak - level).abs() < 0.001, "{s:?} of {:?}: {peak}", Pack::ALL[i]);
                 // It begins and ends in silence: no crack.
                 assert!(one[0].abs() < 40 && one[one.len() - 1].abs() < 40, "{s:?} of {:?}", Pack::ALL[i]);
                 assert!(!all[..i].contains(one));

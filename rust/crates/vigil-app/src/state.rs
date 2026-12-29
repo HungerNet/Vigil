@@ -37,9 +37,10 @@ pub enum Page {
     Settings = 5,
     Status = 6,
     Matches = 7,
+    Replays = 8,
 }
 
-pub const PAGE_COUNT: i32 = 8;
+pub const PAGE_COUNT: i32 = 9;
 
 impl Page {
     pub fn from_index(i: i32) -> Page {
@@ -51,6 +52,7 @@ impl Page {
             5 => Page::Settings,
             6 => Page::Status,
             7 => Page::Matches,
+            8 => Page::Replays,
             _ => Page::Overview,
         }
     }
@@ -139,6 +141,11 @@ pub struct AppState {
     pub selected_server: String,
     /// The file of the kept profile that is open; empty: none.
     pub match_profile: String,
+
+    // Replays: 0 those of now, 1 the kept ones; and the file of the kept profile that is open.
+    pub replays_tab: i32,
+    pub replays_file: String,
+    pub replays_match: String,
 
     // Checks.
     pub selected_check: i32,
@@ -261,6 +268,9 @@ impl Default for AppState {
             selected_match: 0.0,
             selected_server: String::new(),
             match_profile: String::new(),
+            replays_tab: 0,
+            replays_file: String::new(),
+            replays_match: String::new(),
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,
@@ -403,6 +413,16 @@ impl AppState {
             }
     }
 
+    /// The Evidence tab of the profile that is on the page, a player's or a saved one's, with this evidence.
+    pub fn show_evidence(&mut self, id: u64) {
+        match self.page {
+            Page::Records | Page::Matches => self.snapshot_tab = ProfileTab::Evidence,
+            _ => self.profile_tab = ProfileTab::Evidence,
+        }
+        self.selected_evidence = id;
+        self.selected_detection = 0;
+    }
+
     pub fn current(&self) -> NavEntry {
         NavEntry {
             page: self.page,
@@ -421,11 +441,19 @@ impl AppState {
         }
     }
 
+    /// What plays on the page Replays does not go on in a profile.
+    fn leave_replays(&mut self) {
+        if self.page == Page::Replays {
+            self.replay.evidence = 0;
+        }
+    }
+
     pub fn navigate(&mut self, p: Page) {
         if p == self.page {
             return;
         }
         self.push_history();
+        self.leave_replays();
         self.nav_direction = if p as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = p;
     }
@@ -435,6 +463,7 @@ impl AppState {
         if self.page != Page::Records || self.selected_record != key {
             self.push_history();
         }
+        self.leave_replays();
         self.nav_direction = if Page::Records as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = Page::Records;
         self.records_tab = tab;
@@ -457,6 +486,7 @@ impl AppState {
 
     pub fn back(&mut self) -> bool {
         let Some(e) = self.history.pop() else { return false };
+        self.leave_replays();
         self.nav_direction = if e.page as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = e.page;
         self.selected_player = e.player;
@@ -467,7 +497,7 @@ impl AppState {
     }
 }
 
-/// A sound with the user's settings (Accessibility → Interface sounds and what is below it).
+/// A sound with the user's settings (Settings → Sounds).
 pub fn play(settings: &Settings, snd: Sound) {
     let on = |key: &str| settings.find(key).is_some_and(|s| s.i() != 0);
     let words = |key: &str| if on(key) { "on" } else { "off" };
@@ -476,13 +506,22 @@ pub fn play(settings: &Settings, snd: Sound) {
     play_if(settings, snd, on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds")));
 }
 
-/// What the chosen pack is like: heard with the sounds off, too.
-pub fn play_sample(settings: &Settings) {
-    play_if(settings, Sound::Confirm, true);
+/// What a pack that was just chosen is like, the one for touches or the one for alerts: heard with the sounds off, too.
+pub fn play_sample(settings: &Settings, touch: bool) {
+    play_if(settings, if touch { Sound::On } else { Sound::Notify }, true);
+}
+
+/// The pack of this sound. For alerts the first choice is the one that touches have.
+pub fn pack_for(settings: &Settings, snd: Sound) -> Pack {
+    let chosen = |key: &str| settings.find(key).map_or(0, |s| s.i());
+    match chosen("ui.alertSoundPack") {
+        own if own > 0 && !snd.is_touch() => Pack::of(own - 1),
+        _ => Pack::of(chosen("ui.soundPack")),
+    }
 }
 
 fn play_if(settings: &Settings, snd: Sound, enabled: bool) {
-    let pack = Pack::of(settings.find("ui.soundPack").map_or(0, |s| s.i()));
+    let pack = pack_for(settings, snd);
     let volume = settings.find("ui.soundVolume").map_or(0.5, |s| s.f());
     vigil_ui::sound::play_sound(snd, enabled, pack, volume);
 }

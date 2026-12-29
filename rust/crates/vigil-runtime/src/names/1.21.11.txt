@@ -134,6 +134,8 @@ net/minecraft/client/gui/screens/ChatScreen gqy net/minecraft/class_408
   handleChatInput (Ljava/lang/String;Z)V b method_44056
   input Lnet/minecraft/client/gui/components/EditBox; b field_2382
   isDraft Z d field_62013
+net/minecraft/client/gui/screens/ConnectScreen grb net/minecraft/class_412
+  startConnecting (Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/resolver/ServerAddress;Lnet/minecraft/client/multiplayer/ServerData;ZLnet/minecraft/client/multiplayer/TransferState;)V a method_36877
 net/minecraft/client/gui/screens/PauseScreen grx net/minecraft/class_433
 net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
@@ -154,8 +156,11 @@ net/minecraft/client/input/MouseButtonEvent gzc net/minecraft/class_11909
   button ()I t method_74245
   x ()D u comp_4798
   y ()D v comp_4799
+net/minecraft/client/multiplayer/ClientChunkCache hhz net/minecraft/class_631
+  getChunk (IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk; b method_2857
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
   entitiesForRendering ()Ljava/lang/Iterable; f method_18112
+  getChunkSource ()Lnet/minecraft/client/multiplayer/ClientChunkCache; j method_2935
   players ()Ljava/util/List; E method_18456
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
@@ -169,7 +174,13 @@ net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; g method_52810
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; i method_2971
 net/minecraft/client/multiplayer/ServerData hit net/minecraft/class_642
+  <init> (Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/client/multiplayer/ServerData$Type;)V <init> <init>
   ip Ljava/lang/String; b field_3761
+net/minecraft/client/multiplayer/ServerData$Type hit$c net/minecraft/class_642$class_8678
+  OTHER Lnet/minecraft/client/multiplayer/ServerData$Type; c field_45611
+net/minecraft/client/multiplayer/TransferState hix net/minecraft/class_9112
+net/minecraft/client/multiplayer/resolver/ServerAddress hjw net/minecraft/class_639
+  parseString (Ljava/lang/String;)Lnet/minecraft/client/multiplayer/resolver/ServerAddress; a method_2950
 net/minecraft/client/particle/ParticleEngine hls net/minecraft/class_702
   trackingEmitters Ljava/util/Queue; d field_3837
 net/minecraft/client/particle/TrackingEmitter hmu net/minecraft/class_733
@@ -229,6 +240,8 @@ net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   BLOCK Lnet/minecraft/core/DefaultedRegistry; e field_41175
   ENTITY_TYPE Lnet/minecraft/core/DefaultedRegistry; g field_41177
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
+net/minecraft/network/FriendlyByteBuf wx net/minecraft/class_2540
+  <init> (Lio/netty/buffer/ByteBuf;)V <init> <init>
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
   <init> (Ljava/lang/String;)V <init> <init>
@@ -255,6 +268,8 @@ net/minecraft/network/syncher/SynchedEntityData ama net/minecraft/class_2945
 net/minecraft/resources/Identifier amo net/minecraft/class_2960
   parse (Ljava/lang/String;)Lnet/minecraft/resources/Identifier; a method_60654
   toString ()Ljava/lang/String; toString toString
+net/minecraft/resources/ResourceKey amt net/minecraft/class_5321
+  identifier ()Lnet/minecraft/resources/Identifier; a method_29177
 net/minecraft/server/level/BlockDestructionProgress awe net/minecraft/class_3191
   getId ()I a method_34868
   getPos ()Lnet/minecraft/core/BlockPos; b method_13991
@@ -298,6 +313,7 @@ net/minecraft/world/entity/Entity cgk net/minecraft/class_1297
   isRemoved ()Z eh method_31481
   isShiftKeyDown ()Z cu method_5715
   isSprinting ()Z cA method_5624
+  isVisuallySwimming ()Z cC method_20232
   onGround ()Z aV method_24828
   position Lnet/minecraft/world/phys/Vec3; aV field_22467
   stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3; ai field_17046
@@ -327,6 +343,7 @@ net/minecraft/world/entity/LivingEntity chl net/minecraft/class_1309
   isAutoSpinAttack ()Z fW method_6123
   isBlocking ()Z gg method_6039
   isFallFlying ()Z gj method_6128
+  isFallFlying ()Z gj method_6128
   isUsingItem ()Z fZ method_6115
   lerpHeadSteps I bS field_6265
   lerpYHeadRot D bR field_45123
@@ -350,10 +367,13 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
   SNEAKING_SPEED Lnet/minecraft/core/Holder; B field_51584
   STEP_HEIGHT Lnet/minecraft/core/Holder; D field_47761
 net/minecraft/world/entity/boss/enderdragon/EndCrystal cyb net/minecraft/class_1511
+net/minecraft/world/entity/item/ItemEntity czl net/minecraft/class_1542
+  getItem ()Lnet/minecraft/world/item/ItemStack; e method_6983
 net/minecraft/world/entity/player/Abilities ddi net/minecraft/class_1656
   mayfly Z c field_7478
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
   getAbilities ()Lnet/minecraft/world/entity/player/Abilities; gL method_31549
+  getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
 net/minecraft/world/entity/player/PlayerSkin ddq net/minecraft/class_8685
   body ()Lnet/minecraft/core/ClientAsset$Texture; a comp_1626
@@ -361,10 +381,13 @@ net/minecraft/world/item/BlockItem dkb net/minecraft/class_1747
 net/minecraft/world/item/Item dlp net/minecraft/class_1792
 net/minecraft/world/item/ItemStack dlt net/minecraft/class_1799
   getItem ()Lnet/minecraft/world/item/Item; h method_7909
+  hasFoil ()Z C method_7958
 net/minecraft/world/item/component/AttackRange dnu net/minecraft/class_12392
   effectiveMaxRange (Lnet/minecraft/world/entity/Entity;)F b method_76739
   effectiveMinRange (Lnet/minecraft/world/entity/Entity;)F a method_76732
   hitboxMargin ()F e comp_5262
+net/minecraft/world/item/component/DyedItemColor doj net/minecraft/class_9282
+  getOrDefault (Lnet/minecraft/world/item/ItemStack;I)I a method_57470
 net/minecraft/world/item/component/UseEffects dph net/minecraft/class_12127
   canSprint ()Z a comp_4977
   speedMultiplier ()F c comp_4978
@@ -376,14 +399,32 @@ net/minecraft/world/level/ClipContext$Fluid dvw$b net/minecraft/class_3959$class
 net/minecraft/world/level/GameType dwl net/minecraft/class_1934
   isSurvival ()Z h method_8388
 net/minecraft/world/level/Level dwo net/minecraft/class_1937
+  dimension ()Lnet/minecraft/resources/ResourceKey; aq method_27983
   getBlockState (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState; a_ method_8320
   getEntity (I)Lnet/minecraft/world/entity/Entity; a method_8469
+net/minecraft/world/level/LevelHeightAccessor dwq net/minecraft/class_5539
+  getMinSectionY ()I ay method_32891
+  getSectionsCount ()I ax method_32890
 net/minecraft/world/level/block/Block dzq net/minecraft/class_2248
+net/minecraft/world/level/block/entity/BlockEntity elb net/minecraft/class_2586
+  getBlockPos ()Lnet/minecraft/core/BlockPos; aD_ method_11016
+net/minecraft/world/level/block/entity/SignBlockEntity ems net/minecraft/class_2625
+  frontText Lnet/minecraft/world/level/block/entity/SignText; f field_43295
+net/minecraft/world/level/block/entity/SignText emt net/minecraft/class_8242
+  getMessages (Z)[Lnet/minecraft/network/chat/Component; b method_49877
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase eog$a net/minecraft/class_4970$class_4971
   blocksMotion ()Z d method_51366
   getBlock ()Lnet/minecraft/world/level/block/Block; b method_26204
   isCollisionShapeFullBlock (Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z m method_26234
 net/minecraft/world/level/block/state/BlockState eoh net/minecraft/class_2680
+net/minecraft/world/level/chunk/ChunkAccess eqf net/minecraft/class_2791
+  getSections ()[Lnet/minecraft/world/level/chunk/LevelChunkSection; d method_12006
+net/minecraft/world/level/chunk/LevelChunk eqq net/minecraft/class_2818
+  getBlockEntities ()Ljava/util/Map; J method_12214
+net/minecraft/world/level/chunk/LevelChunkSection eqr net/minecraft/class_2826
+  write (Lnet/minecraft/network/FriendlyByteBuf;)V c method_12257
+net/minecraft/world/level/chunk/status/ChunkStatus erj net/minecraft/class_2806
+  FULL Lnet/minecraft/world/level/chunk/status/ChunkStatus; n field_12803
 net/minecraft/world/phys/AABB fth net/minecraft/class_238
   maxX D d field_1320
   maxY D e field_1325

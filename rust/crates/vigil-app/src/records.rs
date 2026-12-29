@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
+use vigil_formats::storage;
 
 use vigil_detection::clock::{Civil, Clock, LocalTime};
 use vigil_detection::engine::Engine;
@@ -65,6 +66,7 @@ pub const OF_A_MATCH: &str = "match:";
 #[derive(Debug)]
 pub struct RecordsService {
     data_dir: String,
+    chosen_cards: String,
     store: SnapshotStore,
     catalog: Option<CheckCatalog>,
     refreshed_at: f64,
@@ -81,6 +83,7 @@ impl Default for RecordsService {
     fn default() -> Self {
         RecordsService {
             data_dir: String::new(),
+            chosen_cards: String::new(),
             store: SnapshotStore::new(Clock::system(), crt_local_time()),
             catalog: None,
             refreshed_at: -100.0,
@@ -188,9 +191,22 @@ impl RecordsService {
         res
     }
 
+    /// Where the user wants the cards and the exported records (`vigil_formats::storage`).
+    pub fn follow_places(&mut self, cards: &str, exports: &str) {
+        if self.chosen_cards != cards {
+            self.chosen_cards = cards.to_string();
+        }
+        if self.configured()
+            && let Some((dir, _)) = storage::seen(Path::new(&self.data_dir), exports, storage::EXPORTS.1)
+            && self.store.exports_dir() != dir
+        {
+            self.store.set_exports(&dir);
+        }
+    }
+
     /// The folder of the evidence cards.
     pub fn cards_dir(&self) -> PathBuf {
-        PathBuf::from(&self.data_dir).join("cards")
+        storage::place(Path::new(&self.data_dir), &self.chosen_cards, storage::CARDS.1).0
     }
 
     /// Draws a player's evidence card, saves it, and copies it where the system can: `when` is the time that is on it.

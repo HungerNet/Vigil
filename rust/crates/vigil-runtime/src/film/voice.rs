@@ -1,0 +1,187 @@
+//! What a film says to the game, and what the game answers, in the words of one version ([`Voice`]). `session` knows none of them.
+
+use super::wire::{Packet, next};
+use super::{new::New, old::Old};
+use std::io::{self, Read as _, Write};
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
+use vigil_formats::film::{Act, Head, Item, Look, Place, Section, Sign, Thing, Who};
+
+/// The viewer's number in the game.
+pub const VIEWER: i32 = 1;
+/// The window with the players' heads.
+pub const WINDOW: u8 = 1;
+
+/// What lies in the viewer's hands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Players,
+    Slower,
+    Jump,
+    Pause,
+    Play,
+    Faster,
+    Evidence,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Heard {
+    /// A line of the chat, with or without the slash of a command.
+    Line(Vec<u8>),
+    /// Hit somebody, or clicked on them.
+    On(i32),
+    At([f64; 3]),
+    /// Moved the items about.
+    Threw,
+    /// Used what is in the hand; and which one that is now.
+    Used,
+    Hand(i16),
+    Sneaks,
+    /// Clicked in a window: which one, where, and with which button.
+    Clicked(i32, i16, u8),
+}
+
+/// Somebody or something that comes into sight.
+#[derive(Clone, Copy, Debug)]
+pub struct Comes<'a> {
+    pub id: i32,
+    pub uuid: [u8; 16],
+    /// As it is over their head.
+    pub name: &'a [u8],
+    pub who: &'a Who,
+    pub place: Place,
+    pub look: Look,
+}
+
+pub trait Voice: Send + Sync {
+    fn version(&self) -> &str;
+    fn protocol(&self) -> u64;
+    /// From the name that the game has told to where the world begins.
+    fn enter(&self, link: &mut Link<'_>, name: &[u8], uuid: [u8; 16]) -> io::Result<()>;
+    /// The world, without anything in it; it is noon and stays so. Everybody is in one team, whose members see each other when they are invisible.
+    fn begin(&self, name: &[u8], uuid: [u8; 16]) -> Vec<Packet>;
+    /// Whether the game may only be sent columns when it has said something in the world: it answers them, and until then it cannot.
+    fn answers_first(&self) -> bool {
+        false
+    }
+    /// The viewer flies; `through`: they see through somebody's eyes.
+    fn fly(&self) -> Vec<Packet>;
+    fn go(&self, to: Place) -> Packet;
+    fn hand(&self, slot: i16) -> Packet;
+    fn title(&self, title: &[u8], below: &[u8]) -> Vec<Packet>;
+    fn alive(&self, n: i32) -> Packet;
+    fn ends(&self, line: &[u8]) -> Packet;
+
+    fn block(&self, at: [i32; 3], state: u16) -> Packet;
+    /// A column in full light; `sections`: those with something in them, and which one from below in the film.
+    fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet>;
+    fn forget(&self, x: i32, z: i32) -> Packet;
+    /// The game takes no columns but those around this one.
+    fn around(&self, _x: i32, _z: i32) -> Option<Packet> {
+        None
+    }
+    fn is_sign(&self, state: u16) -> bool;
+    fn sign(&self, sign: &Sign, state: u16) -> Packet;
+
+    /// `speed`: how far it flies in a tick. `None`: the game cannot be shown one of these.
+    fn thing(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Option<Vec<Packet>>;
+    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Vec<Packet>;
+    /// Whether it would fall while the time stands still.
+    fn flies(&self, thing: &Thing) -> bool;
+
+    fn comes(&self, somebody: &Comes<'_>) -> Vec<Packet>;
+    fn moves(&self, id: i32, place: Place) -> Vec<Packet>;
+    fn looks(&self, id: i32, flags: u8) -> Packet;
+    /// `slot`: as in `Look::items`. Nothing where the version has no such slot.
+    fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet>;
+    fn acts(&self, id: i32, act: Act) -> Packet;
+    /// Somebody or something is gone; `uuid`: a player.
+    fn goes(&self, id: i32, uuid: Option<[u8; 16]>) -> Vec<Packet>;
+    fn see_through(&self, id: i32) -> Vec<Packet>;
+
+    /// A window with these heads: how each is called.
+    fn heads(&self, title: &[u8], names: &[Vec<u8>], lore: &[&[u8]]) -> Vec<Packet>;
+    fn close(&self) -> Packet;
+    fn control(&self, slot: i16, what: Control, name: &[u8]) -> Packet;
+    /// The game believes that it has something at its pointer: it does not.
+    fn nothing_at_the_pointer(&self) -> Option<Packet> {
+        None
+    }
+
+    fn says(&self, line: &[u8]) -> Packet;
+    /// Over the items.
+    fn tells(&self, line: &[u8]) -> Packet;
+    /// The bar of experience.
+    fn progress(&self, part: f32) -> Packet;
+
+    fn hears(&self, packet: &[u8]) -> Option<Heard>;
+}
+
+/// `None`: films of that version are not played.
+pub fn of(head: &Head) -> Option<Box<dyn Voice>> {
+    if head.game == b"1.8.9" { Some(Box::new(Old)) } else { Some(Box::new(New::of(head)?)) }
+}
+
+/// The connection to a game.
+pub struct Link<'a> {
+    pub stream: &'a mut TcpStream,
+    pub packets: &'a Receiver<Vec<u8>>,
+    pub stop: &'a AtomicBool,
+}
+
+pub fn ended() -> io::Error {
+    io::Error::from(io::ErrorKind::UnexpectedEof)
+}
+
+impl Link<'_> {
+    pub fn send(&mut self, p: Packet) -> io::Result<()> {
+        self.stream.write_all(&p.framed())
+    }
+
+    /// The next packet; nobody is waited for longer than ten seconds.
+    pub fn next(&mut self) -> io::Result<Vec<u8>> {
+        for _ in 0..100 {
+            if self.stop.load(Ordering::Relaxed) {
+                break;
+            }
+            match self.packets.recv_timeout(Duration::from_millis(100)) {
+                Ok(p) => return Ok(p),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        Err(ended())
+    }
+
+    /// The next one of this kind; the others are passed over.
+    pub fn wait_for(&mut self, kind: u8) -> io::Result<Vec<u8>> {
+        for _ in 0..64 {
+            let p = self.next()?;
+            if p.first() == Some(&kind) {
+                return Ok(p);
+            }
+        }
+        Err(ended())
+    }
+}
+
+/// Reads packets until the connection ends.
+pub fn listen(mut from: TcpStream, told: &Sender<Vec<u8>>) {
+    let (mut buffer, mut piece) = (Vec::new(), [0; 4096]);
+    while let Ok(n @ 1..) = from.read(&mut piece) {
+        buffer.extend(&piece[..n]);
+        loop {
+            match next(&mut buffer) {
+                Some(Some(packet)) => {
+                    if told.send(packet).is_err() {
+                        return;
+                    }
+                }
+                Some(None) => break,
+                None => return,
+            }
+        }
+    }
+}

@@ -16,6 +16,7 @@ net/minecraft/client/gui/GuiScreen
 net/minecraft/client/gui/achievement/GuiAchievement
 net/minecraft/client/gui/inventory/GuiChest
 net/minecraft/client/gui/inventory/GuiContainer
+net/minecraft/client/multiplayer/GuiConnecting
 net/minecraft/client/multiplayer/PlayerControllerMP
 net/minecraft/client/network/NetHandlerPlayClient
 net/minecraft/client/network/NetworkPlayerInfo
@@ -24,6 +25,7 @@ net/minecraft/client/renderer/texture/ITextureObject
 net/minecraft/client/renderer/texture/TextureManager
 net/minecraft/entity/DataWatcher
 net/minecraft/entity/Entity
+net/minecraft/entity/EntityList
 net/minecraft/entity/EntityLivingBase
 net/minecraft/entity/SharedMonsterAttributes
 net/minecraft/entity/ai/attributes/IAttributeInstance
@@ -32,6 +34,7 @@ net/minecraft/entity/item/EntityEnderEye
 net/minecraft/entity/item/EntityEnderPearl
 net/minecraft/entity/item/EntityExpBottle
 net/minecraft/entity/item/EntityFireworkRocket
+net/minecraft/entity/item/EntityItem
 net/minecraft/entity/item/EntityTNTPrimed
 net/minecraft/entity/player/EntityPlayer
 net/minecraft/entity/player/InventoryPlayer
@@ -48,9 +51,12 @@ net/minecraft/inventory/ContainerChest
 net/minecraft/inventory/IInventory
 net/minecraft/inventory/Slot
 net/minecraft/item/Item
+net/minecraft/item/ItemArmor
 net/minecraft/item/ItemStack
 net/minecraft/potion/PotionEffect
 net/minecraft/scoreboard/ScorePlayerTeam
+net/minecraft/tileentity/TileEntity
+net/minecraft/tileentity/TileEntitySign
 net/minecraft/util/AxisAlignedBB
 net/minecraft/util/BlockPos
 net/minecraft/util/ChatComponentText
@@ -60,7 +66,8 @@ net/minecraft/util/IChatComponent$Serializer
 net/minecraft/util/ResourceLocation
 net/minecraft/util/Vec3i
 net/minecraft/world/World
-
+net/minecraft/world/chunk/Chunk
+net/minecraft/world/chunk/storage/ExtendedBlockStorage
 addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
 addToSentMessages (Ljava/lang/String;)V
 chatLines Ljava/util/List;
@@ -69,6 +76,7 @@ create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/Posit
 currentScreen Lnet/minecraft/client/gui/GuiScreen;
 currentServerData Lnet/minecraft/client/multiplayer/ServerData;
 damagedBlocks Ljava/util/Map;
+data [C
 displayGuiScreen (Lnet/minecraft/client/gui/GuiScreen;)V
 displayHeight I
 displayWidth I
@@ -88,10 +96,12 @@ getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockSt
 getChatComponent ()Lnet/minecraft/util/IChatComponent;
 getChatFormat ()Lnet/minecraft/util/EnumChatFormatting;
 getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat;
+getChunkFromChunkCoords (II)Lnet/minecraft/world/chunk/Chunk;
 getClass ()Ljava/lang/Class;
 getClassLoader ()Ljava/lang/ClassLoader;
 getCollisionBorderSize ()F
 getCollisionBoundingBox ()Lnet/minecraft/util/AxisAlignedBB;
+getColor (Lnet/minecraft/item/ItemStack;)I
 getColorIndex ()I
 getColorPrefix ()Ljava/lang/String;
 getColorSuffix ()Ljava/lang/String;
@@ -102,6 +112,8 @@ getDisplayName ()Ljava/lang/String;
 getDisplayName ()Lnet/minecraft/util/IChatComponent;
 getEntityAttribute (Lnet/minecraft/entity/ai/attributes/IAttribute;)Lnet/minecraft/entity/ai/attributes/IAttributeInstance;
 getEntityBoundingBox ()Lnet/minecraft/util/AxisAlignedBB;
+getEntityID (Lnet/minecraft/entity/Entity;)I
+getEntityItem ()Lnet/minecraft/item/ItemStack;
 getEquipmentInSlot (I)Lnet/minecraft/item/ItemStack;
 getFormattedText ()Ljava/lang/String;
 getGameProfile ()Lcom/mojang/authlib/GameProfile;
@@ -112,6 +124,7 @@ getId ()Ljava/util/UUID;
 getIdFromBlock (Lnet/minecraft/block/Block;)I
 getIdFromItem (Lnet/minecraft/item/Item;)I
 getItem ()Lnet/minecraft/item/Item;
+getItemDamage ()I
 getLocationSkin ()Lnet/minecraft/util/ResourceLocation;
 getLowerChestInventory ()Lnet/minecraft/inventory/IInventory;
 getMaxHealth ()F
@@ -168,6 +181,7 @@ isInWater ()Z
 isInWeb Z
 isInvisible ()Z
 isInvisibleToPlayer (Lnet/minecraft/entity/player/EntityPlayer;)Z
+isItemEnchanted ()Z
 isOnLadder ()Z
 isOpaqueCube ()Z
 isRiding ()Z
@@ -183,6 +197,7 @@ lastTickPosY D
 lastTickPosZ D
 loadClass (Ljava/lang/String;)Ljava/lang/Class;
 loadedEntityList Ljava/util/List;
+loadedTileEntityList Ljava/util/List;
 lowerChestInventory Lnet/minecraft/inventory/IInventory;
 maxX D
 maxY D
@@ -204,6 +219,7 @@ playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP;
 playerEntities Ljava/util/List;
 playerViewX F
 playerViewY F
+pos Lnet/minecraft/util/BlockPos;
 posX D
 posY D
 posZ D
@@ -218,13 +234,16 @@ rotationYaw F
 rotationYawHead F
 sendChatMessage (Ljava/lang/String;)V
 sendChatMessage (Ljava/lang/String;Z)V
+sendQuittingDisconnectingPacket ()V
 serverIP Ljava/lang/String;
 serverPosX I
 serverPosY I
 serverPosZ I
 setWorldAndResolution (Lnet/minecraft/client/Minecraft;II)V
+signText [Lnet/minecraft/util/IChatComponent;
 size ()I
 slotNumber I
+storageArrays [Lnet/minecraft/world/chunk/storage/ExtendedBlockStorage;
 swingProgressInt I
 thePlayer Lnet/minecraft/client/entity/EntityPlayerSP;
 theSlot Lnet/minecraft/inventory/Slot;
@@ -239,3 +258,5 @@ width F
 windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
 windowId I
 worldObj Lnet/minecraft/world/World;
+provider Lnet/minecraft/world/WorldProvider;
+getDimensionId ()I

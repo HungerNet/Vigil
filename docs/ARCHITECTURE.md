@@ -201,7 +201,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `cards/*.png` | The same | evidence cards (`evidence_card.rs`) | Only what the user saves |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
-| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Data changes. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
+| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Recordings changes. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
 | `tapes/*.vtape` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory and the version (`secrets.rs`) |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |

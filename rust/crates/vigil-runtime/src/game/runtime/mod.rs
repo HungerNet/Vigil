@@ -14,6 +14,7 @@ macro_rules! app {
 }
 
 mod answers;
+mod films;
 mod keys;
 mod pictures;
 mod record;
@@ -42,8 +43,9 @@ use super::world_render::{is_render_global_hook_installed, try_install_render_gl
 use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::copy_to_send::CopyToSend;
 use crate::declarations::{
-    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
-    register_recorder_setting, register_runtime_settings, register_trial_setting,
+    register_combat_setting, register_engine_settings, register_film_settings, register_interface_settings,
+    register_mod_settings, register_recorder_setting, register_runtime_settings, register_storage_settings,
+    register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
@@ -58,6 +60,7 @@ use crate::ui_driver::UiDriver;
 use crate::ui_host::version;
 use crate::{clock, log, paths};
 use answers::text;
+use films::Films;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -110,6 +113,10 @@ pub struct Core {
     trace: TraceWriter,
     last_trace_path: String,
     recorder: MatchRecorder,
+    films: Films,
+    /// The recording that goes to the user's folder when it is whole, and the ones on their way.
+    trace_to_move: Option<PathBuf>,
+    trace_moves: Vec<std::sync::mpsc::Receiver<PathBuf>>,
     /// The engine's settings as the recording has them; `None` before its first frame.
     trace_settings: Option<EngineConfig>,
     extras: Extras,
@@ -261,6 +268,9 @@ impl Core {
             trace: TraceWriter::default(),
             last_trace_path: String::new(),
             recorder: MatchRecorder::default(),
+            films: Films::default(),
+            trace_to_move: None,
+            trace_moves: Vec::new(),
             trace_settings: None,
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
@@ -358,7 +368,7 @@ impl Core {
             trial_alerts: self.on("alerts.trial"),
             combat: self.combat.rules(),
         });
-        self.host.set_replays(self.on("data.replays"));
+        self.host.set_replays(crate::declarations::replays(&self.settings));
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         crate::new_version::allow(self.on("mod.looksForUpdates") && self.on("ui.onboarded"));
         crate::new_version::fetch_by_itself(self.on("mod.updatesItself") && !self.host.query_state().in_match);
@@ -470,6 +480,8 @@ impl Runtime {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
         }
+        register_film_settings(&mut c.settings);
+        register_storage_settings(&mut c.settings);
         register_interface_settings(&mut c.settings);
         if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
@@ -601,7 +613,9 @@ impl Runtime {
         if c.servers.follow(&c.settings, &c.server_host) {
             logf(b"runtime", format!("server profile: {}", c.servers.name()));
         }
-        let allowed = c.hypixel || c.servers.are_wanted() || c.on("general.anyServer");
+        c.join_a_film(env, mc);
+        c.move_traces();
+        let allowed = !c.in_a_film() && (c.hypixel || c.servers.are_wanted() || c.on("general.anyServer"));
         if allowed {
             c.context.poll(env, mc, now);
         }
@@ -618,6 +632,7 @@ impl Runtime {
         }
         if world_changed {
             c.leave_the_match(now);
+            c.end_film(env);
             c.host.world_changed();
             c.follow_engine();
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
@@ -673,6 +688,7 @@ impl Runtime {
             c.greet(env, mc, frame.context, now);
             c.after_the_match(env, mc, now);
             c.record_matches(now);
+            c.record_film(env, mc, &frame, now);
             c.presence.in_world(now);
             // (Only the mod looks for one. A tape would not know why this is said.)
             if !vigil_jni::record::active()
@@ -772,6 +788,8 @@ impl Runtime {
             c.trace.stop("the game closed");
             logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
         }
+        c.finish_films();
+        c.finish_traces();
         c.sync_settings();
         c.host.shutdown();
         c.copy.stop();

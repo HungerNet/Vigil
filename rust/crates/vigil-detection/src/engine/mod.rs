@@ -586,7 +586,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
             "general.monitoring",
             "Monitoring",
             true,
-            "Master switch. When off, Vigil observes nothing and all checks are idle.",
+            "When off, Vigil watches nobody and no check runs.",
             "Monitoring",
             false,
         ),
@@ -594,7 +594,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
             "general.runIn.game",
             "In games",
             true,
-            "Analyze players during matches (Bed Wars, Duels, SkyWars and similar).",
+            "During matches: Bed Wars, Duels, SkyWars and similar.",
             "Where checks run",
             false,
         ),
@@ -602,7 +602,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
             "general.runIn.replay",
             "Replays & Atlas",
             true,
-            "Analyze players while watching Hypixel replays or reviewing Atlas reports.",
+            "While you watch Hypixel replays or review Atlas reports.",
             "Where checks run",
             false,
         ),
@@ -612,7 +612,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "general.runIn.pregame",
         "Pre-game queues",
         false,
-        "Analyze players while waiting for a match to start. They are always listed under This game; this decides whether checks judge them before the match.",
+        "While you wait for a match to start.",
         "Where checks run",
         false,
     );
@@ -620,7 +620,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "general.runIn.lobby",
         "Main lobbies",
         false,
-        "Analyze players in main lobbies. Lobbies contain parkour, launch pads and other mechanics that resemble cheats.",
+        "Launch pads and parkour there look like cheats.",
         "Where checks run",
         false,
     );
@@ -634,7 +634,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "general.judge.self",
         "Analyze yourself",
         true,
-        "Runs every check on your own player as well. What Vigil reports about you while you play by hand is a false alarm.",
+        "Checks run on you, too. What they report about honest play is a false alarm.",
         "Who is analyzed",
         false,
     );
@@ -642,7 +642,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "general.judge.teammates",
         "Analyze teammates",
         true,
-        "Runs every check on the players of your team as well (known by the colors of the scoreboard).",
+        "Checks run on your team, too.",
         "Who is analyzed",
         false,
     );
@@ -651,7 +651,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Knockback grace",
         30,
         range(0.0, 100.0, 1.0, 0, "ticks"),
-        "After a player takes damage, movement checks ignore them for this long. Fireballs and TNT can launch players far beyond normal speed.",
+        "Movement checks ignore a player for this long after damage. Fireballs and TNT throw players far.",
         "Exemptions",
         false,
     );
@@ -661,7 +661,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Teleport grace",
         20,
         range(0.0, 100.0, 1.0, 0, "ticks"),
-        "Movement checks ignore a player for this long after a teleport (respawn, pearl, server correction).",
+        "Movement checks ignore a player for this long after a respawn, pearl or teleport.",
         "Exemptions",
         true,
     );
@@ -670,7 +670,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Ice grace",
         40,
         range(0.0, 200.0, 1.0, 0, "ticks"),
-        "Speed-related checks ignore a player for this long after touching ice or packed ice.",
+        "Speed checks ignore a player for this long after they touch ice.",
         "Exemptions",
         true,
     );
@@ -679,7 +679,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Warm-up",
         20,
         range(0.0, 100.0, 1.0, 0, "ticks"),
-        "Players are observed for this long before any check judges them.",
+        "New players are watched for this long before checks judge them.",
         "Exemptions",
         true,
     );
@@ -728,7 +728,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "data.journal",
         "Session journal",
         true,
-        "Write every detection and its evidence to sessions/ as JSON lines.",
+        "Writes every detection and its evidence to the folder sessions.",
         "Data",
         false,
     );
@@ -736,7 +736,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "data.history",
         "Player history",
         true,
-        "Remember players with evidence across sessions (name, sessions, detections, peak suspicion) in history/players.json.",
+        "Remembers flagged players after the game closes.",
         "Data",
         false,
     );

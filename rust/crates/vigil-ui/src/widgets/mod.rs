@@ -175,6 +175,8 @@ pub struct Ui {
     pub cut_text: bool,
     overlays: Vec<Overlay>,
     pub modal: bool,
+    /// What is drawn now can be seen, but not used: neither the mouse nor the keyboard reaches it.
+    pub disabled: bool,
     pub flash_key: String,
     pub flash_at: f64,
     pub flash_y: f32,
@@ -231,6 +233,7 @@ impl Ui {
             cut_text: true,
             overlays: Vec::new(),
             modal: false,
+            disabled: false,
             flash_key: String::new(),
             flash_at: -10.0,
             flash_y: -1.0,
@@ -441,7 +444,7 @@ impl Ui {
     }
 
     pub fn hover(&self, rc: &Rect) -> bool {
-        if self.modal {
+        if self.modal || self.disabled {
             return false;
         }
         let (mx, my) = (self.input.mx - self.r.offset_x(), self.input.my - self.r.offset_y());
@@ -465,6 +468,9 @@ impl Ui {
     /// Standard press/release behavior: (clicked, hovered, held). Clicked on release over the control,
     /// or on Enter/Space while focused.
     pub fn pressable(&mut self, id: Id, rc: &Rect) -> (bool, bool, bool) {
+        if self.disabled {
+            return (false, false, false);
+        }
         let h = self.hover(rc);
         if h {
             self.hot = id;

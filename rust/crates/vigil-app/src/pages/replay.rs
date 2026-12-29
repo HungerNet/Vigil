@@ -1,7 +1,9 @@
-//! The replay of a piece of evidence: the seconds around it from above or from the side, with both players, where they looked, and each hit.
+//! The replay of a piece of evidence: the seconds around it from above, from the side or in 3D ([`space`]), with both players, where they looked, and each hit.
 //! The engine keeps these seconds (`vigil_detection::engine::clips`); this only draws them.
 
-use vigil_detection::evidence::Text;
+pub mod space;
+
+use vigil_detection::evidence::{Evidence, Text};
 use vigil_detection::session::PlayerRecord;
 use vigil_detection::types::{BoxAabb, Vec3, angle_outside_box, look_vector, wrap_degrees};
 use vigil_formats::clip::{Clip, HERE, HURT, Hit, INVISIBLE, ON_GROUND, Place, SNEAKS, SWINGS};
@@ -15,7 +17,7 @@ use vigil_ui::widgets::{
     slider, vk,
 };
 
-use crate::state::{Ctx, s, tw, txt, txta};
+use crate::state::{Ctx, Page, ProfileTab, s, tw, txt, txta};
 
 /// Ticks of one second, how long a hit stays on the picture, and how long a trail is.
 const SECOND: f32 = 20.0;
@@ -37,13 +39,15 @@ pub struct Replay {
     /// Whose evidence, and which. 0: none is open.
     pub player: Text,
     pub evidence: u64,
-    /// Where it is, in ticks of the clip.
+    /// Where it is, in ticks of the clip, and the tick that the clip begins with.
     pub at: f32,
+    pub begins: Option<i64>,
     pub playing: bool,
     /// Of [`SPEEDS`].
     pub speed: i32,
-    /// 0 from above, 1 from the side.
+    /// 0 from above, 1 from the side, 2 in 3D.
     pub side: i32,
+    pub camera: space::Camera,
 }
 
 /// For these the height says more than the direction.
@@ -455,7 +459,7 @@ fn readings(clip: &Clip, view: View, at: f32) -> Vec<(&'static str, String)> {
     let Some(p) = between(places, at) else {
         return vec![
             ("Distance", none()),
-            ("Beside the target", none()),
+            ("Off target", none()),
             ("Turned", none()),
             ("Speed", none()),
             ("In the air", none()),
@@ -480,7 +484,7 @@ fn readings(clip: &Clip, view: View, at: f32) -> Vec<(&'static str, String)> {
     vec![
         ("Distance", text(theirs.map(|b| b.distance_to(&eye)), 2, " blocks")),
         (
-            "Beside the target",
+            "Off target",
             text(theirs.map(|b| angle_outside_box(&eye, f64::from(p.yaw), f64::from(p.pitch), &b)), 0, "\u{b0}"),
         ),
         ("Turned", text(turned, 0, "\u{b0} per tick")),
@@ -489,23 +493,53 @@ fn readings(clip: &Clip, view: View, at: f32) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// "Watch replay" where the seconds around the evidence are kept: opens it, from the best side.
+/// The latest evidence of this player that can be watched.
+pub fn latest(p: &PlayerRecord) -> Option<&Evidence> {
+    if p.clips.is_empty() {
+        return None;
+    }
+    p.evidence.iter().rev().find(|e| p.clip_at(e.tick).is_some())
+}
+
+/// Opens the replay of this evidence, from the best side. The Evidence tab of its player shows it.
+pub(super) fn open(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    let Some(ev) = p.evidence.iter().find(|e| e.id == evidence) else { return };
+    let Some(at) = p.clip_at(ev.tick).and_then(|c| c.index_of(ev.tick)) else { return };
+    let side = better_from_the_side(ctx.e.checks()[ev.check as usize].base.id);
+    ctx.state.replay = Replay {
+        player: p.key.clone(),
+        evidence,
+        at: maxf(0.0, at as f32 - LEAD),
+        begins: None,
+        playing: true,
+        speed: ctx.state.replay.speed,
+        // (Whoever watched the last one in 3D wants the next one so as well.)
+        side: if ctx.state.replay.side == 2 { 2 } else { i32::from(side) },
+        camera: space::Camera::on(ctx.state.replay.camera.seat),
+    };
+}
+
+/// The same from the Summary of the profile that is on the page, which may be a saved one.
+pub fn watch_here(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    ctx.state.show_evidence(evidence);
+    open(ctx, p, evidence);
+}
+
+/// The same from any other place: goes to the player first.
+pub fn watch(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    ctx.open_player(&p.key, ProfileTab::Evidence);
+    ctx.state.selected_evidence = evidence;
+    open(ctx, p, evidence);
+}
+
+/// "Watch replay" where the seconds around the evidence are kept.
 pub fn watch_button(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64, x: f32, y: f32) -> Option<f32> {
     let ev = p.evidence.iter().find(|e| e.id == evidence)?;
-    let clip = p.clip_at(ev.tick)?;
-    let at = clip.index_of(ev.tick)? as f32;
+    p.clip_at(ev.tick)?;
     let w = button_width(ctx.ui, "Watch replay", true);
     let rc = Rect::new(x, y, w, 30.0);
     if button(ctx.ui, hash_id("watch-replay"), rc, "Watch replay", ButtonKind::Secondary, Some(Icon::Play)) {
-        let side = better_from_the_side(ctx.e.checks()[ev.check as usize].base.id);
-        ctx.state.replay = Replay {
-            player: p.key.clone(),
-            evidence,
-            at: maxf(0.0, at - LEAD),
-            playing: true,
-            speed: ctx.state.replay.speed,
-            side: i32::from(side),
-        };
+        open(ctx, p, evidence);
     }
     Some(y + 30.0)
 }
@@ -528,8 +562,14 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
     let t = ctx.ui.th();
     let chk = &ctx.e.checks()[ev.check as usize];
     let ui = &mut *ctx.ui;
+    let listed = ctx.state.page == Page::Replays;
     let st = &mut ctx.state.replay;
     let last = clip.len() as f32 - 1.0;
+    // While the game goes on, a newer clip can take over that begins at another time: the moment stays the same.
+    if let Some(before) = st.begins.filter(|&b| b != clip.tick) {
+        st.at += (before - clip.tick) as f32;
+    }
+    st.begins = Some(clip.tick);
 
     // Space and the arrows, while nothing else wants them.
     if ui.focus == 0 && !ui.modal {
@@ -555,19 +595,21 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
 
     card(ui, area, false, -1.0);
     let (x, w) = (area.x + 18.0, area.w - 36.0);
-    let bw = button_width(ui, "Evidence", true);
+    // The page Replays has a list beside it, and leads on to the profile.
+    let (label, icon) = if listed { ("Profile", Icon::Players) } else { ("Evidence", Icon::Back) };
+    let bw = button_width(ui, label, true);
     if button(
         ui,
         hash_id("replay-back"),
         Rect::new(x, area.y + 14.0, bw, 30.0),
-        "Evidence",
+        label,
         ButtonKind::Secondary,
-        Some(Icon::Back),
+        Some(icon),
     ) {
         st.evidence = 0;
         return true;
     }
-    let ways = ["From above".to_string(), "From the side".to_string()];
+    let ways = ["Top view".to_string(), "Side view".to_string(), "3D".to_string()];
     let ways_w = 210.0;
     segmented(
         ui,
@@ -576,10 +618,19 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
         &ways,
         &mut st.side,
     );
-    let title_x = x + bw + 16.0;
-    let title_w = w - bw - ways_w - 32.0;
-    txta(ui, ty::BODY_STRONG, title_x, area.y + 12.0, chk.base.name, t.text, Align::Left, title_w);
-    txta(ui, ty::SMALL, title_x, area.y + 30.0, &s(&ev.summary), t.text_muted, Align::Left, title_w);
+    // The title stands between the two, or below them where that is too narrow.
+    let between_w = w - bw - ways_w - 32.0;
+    let below = between_w < 240.0;
+    let (title_x, title_y, title_w) =
+        if below { (x, area.y + 52.0, w) } else { (x + bw + 16.0, area.y + 12.0, between_w) };
+    let name_w = txta(ui, ty::BODY_STRONG, title_x, title_y, chk.base.name, t.text, Align::Left, title_w);
+    let summary = s(&ev.summary);
+    if below {
+        let (sx, sw) = (title_x + name_w + 10.0, title_w - name_w - 10.0);
+        txta(ui, ty::SMALL, sx, title_y + 1.0, &summary, t.text_muted, Align::Left, sw);
+    } else {
+        txta(ui, ty::SMALL, title_x, title_y + 18.0, &summary, t.text_muted, Align::Left, title_w);
+    }
 
     // The controls, from below.
     let bar_y = area.b() - 44.0;
@@ -663,8 +714,13 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
         txta(ui, ty::NUMERIC, cx, row_y + 15.0, value, t.text, Align::Left, cell_w - 8.0);
     }
 
-    let scene = Rect::new(x, area.y + 56.0, w, row_y - 10.0 - area.y - 56.0);
-    draw_scene(ui, clip, view, st.at, scene);
+    let scene_y = area.y + if below { 80.0 } else { 56.0 };
+    let scene = Rect::new(x, scene_y, w, row_y - 10.0 - scene_y);
+    if st.side == 2 {
+        in_space(ui, clip, view, st, scene);
+    } else {
+        draw_scene(ui, clip, view, st.at, scene);
+    }
     if between(&clip.actors[0].places, st.at).is_none() {
         let l = format!("{} was out of sight", s(&p.name));
         txta(ui, ty::SMALL, scene.cx(), scene.cy() - 8.0, &l, t.text_muted, Align::Center, scene.w - 20.0);
@@ -673,8 +729,25 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
     true
 }
 
+/// The clip in 3D, with whose eyes it is seen through, and how the camera moves.
+fn in_space(ui: &mut Ui, clip: &Clip, view: View, st: &mut Replay, scene: Rect) {
+    let t = ui.th();
+    let row = Rect::new(scene.x, scene.y, minf(300.0, scene.w), 30.0);
+    let mut seat = space::SEATS.iter().position(|(s, _)| *s == st.camera.seat).unwrap_or(0) as i32;
+    let names = space::SEATS.map(|(_, name)| name.to_string());
+    if segmented(ui, hash_id("replay-seat"), row, &names, &mut seat) {
+        st.camera.seat = space::SEATS[seat.clamp(0, 3) as usize].0;
+    }
+    let free = st.camera.seat == space::Seat::Free;
+    let how = if free { "Drag to look, WASD and Q E to fly" } else { "Free: fly on from here" };
+    let how_x = row.r() + 14.0;
+    txta(ui, ty::SMALL, how_x, scene.y + 7.0, how, t.text_faint, Align::Left, maxf(0.0, scene.r() - how_x));
+    let rc = Rect::new(scene.x, scene.y + 38.0, scene.w, scene.h - 38.0);
+    space::draw(ui, clip, view.partner, &mut st.camera, st.at, rc);
+}
+
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use vigil_formats::clip::Actor;
 
@@ -699,6 +772,49 @@ mod tests {
             ],
             hits: vec![Hit { at: 5, by: 0, on: 2, reach: 3.9, allowed: 3.0, ..Hit::default() }],
             ..Clip::default()
+        }
+    }
+
+    pub fn evidence() -> Evidence {
+        Evidence {
+            id: 0,
+            tick: 0,
+            time_ms: 0.0,
+            check: 0,
+            indicator: 0,
+            weight: 1.0,
+            severity: 1.0,
+            contribution: 0.0,
+            confidence_after: 0.0,
+            summary: Text::new(),
+            detail: Text::new(),
+            target: Text::new(),
+            values: Vec::new(),
+            envelope: Default::default(),
+        }
+    }
+
+    /// "Replay" on the Overview: the latest evidence whose seconds are still kept, and no button where there is none.
+    #[test]
+    fn the_latest_that_can_be_watched() {
+        let evidence = |id, tick| Evidence { id, tick, ..evidence() };
+        let mut p = PlayerRecord::default();
+        p.evidence.extend([evidence(1, 5), evidence(2, 12), evidence(3, 400)]);
+        assert!(latest(&p).is_none(), "nothing was kept");
+        p.clips.push_back(clip());
+        assert_eq!(latest(&p).map(|e| e.id), Some(2), "the third is in no clip");
+    }
+
+    /// A saved profile stays on its page, and does not lead to the player of now.
+    #[test]
+    fn evidence_opens_in_the_profile_on_the_page() {
+        use crate::state::AppState;
+        for (page, saved) in [(Page::Players, false), (Page::Records, true), (Page::Matches, true)] {
+            let mut st = AppState { page, selected_detection: 7, ..AppState::default() };
+            st.show_evidence(3);
+            assert_eq!((st.page, st.selected_evidence, st.selected_detection), (page, 3, 0));
+            assert_eq!(st.snapshot_tab == ProfileTab::Evidence, saved);
+            assert_eq!(st.profile_tab == ProfileTab::Evidence, !saved);
         }
     }
 

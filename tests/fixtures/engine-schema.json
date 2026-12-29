@@ -9,7 +9,7 @@
       "label": "Monitoring",
       "group": "Monitoring",
       "advanced": false,
-      "tooltip": "Master switch. When off, Vigil observes nothing and all checks are idle."
+      "tooltip": "When off, Vigil watches nobody and no check runs."
     },
     {
       "key": "general.runIn.game",
@@ -18,7 +18,7 @@
       "label": "In games",
       "group": "Where checks run",
       "advanced": false,
-      "tooltip": "Analyze players during matches (Bed Wars, Duels, SkyWars and similar)."
+      "tooltip": "During matches: Bed Wars, Duels, SkyWars and similar."
     },
     {
       "key": "general.runIn.replay",
@@ -27,7 +27,7 @@
       "label": "Replays & Atlas",
       "group": "Where checks run",
       "advanced": false,
-      "tooltip": "Analyze players while watching Hypixel replays or reviewing Atlas reports."
+      "tooltip": "While you watch Hypixel replays or review Atlas reports."
     },
     {
       "key": "general.runIn.pregame",
@@ -36,7 +36,7 @@
       "label": "Pre-game queues",
       "group": "Where checks run",
       "advanced": false,
-      "tooltip": "Analyze players while waiting for a match to start. They are always listed under This game; this decides whether checks judge them before the match."
+      "tooltip": "While you wait for a match to start."
     },
     {
       "key": "general.runIn.lobby",
@@ -45,7 +45,7 @@
       "label": "Main lobbies",
       "group": "Where checks run",
       "advanced": false,
-      "tooltip": "Analyze players in main lobbies. Lobbies contain parkour, launch pads and other mechanics that resemble cheats.",
+      "tooltip": "Launch pads and parkour there look like cheats.",
       "warning": "Lobby mechanics (launch pads, parkour, double jump) produce movement that resembles cheats.",
       "warns": true
     },
@@ -56,7 +56,7 @@
       "label": "Analyze yourself",
       "group": "Who is analyzed",
       "advanced": false,
-      "tooltip": "Runs every check on your own player as well. What Vigil reports about you while you play by hand is a false alarm."
+      "tooltip": "Checks run on you, too. What they report about honest play is a false alarm."
     },
     {
       "key": "general.judge.teammates",
@@ -65,7 +65,7 @@
       "label": "Analyze teammates",
       "group": "Who is analyzed",
       "advanced": false,
-      "tooltip": "Runs every check on the players of your team as well (known by the colors of the scoreboard)."
+      "tooltip": "Checks run on your team, too."
     },
     {
       "key": "exempt.knockbackTicks",
@@ -79,7 +79,7 @@
       "label": "Knockback grace",
       "group": "Exemptions",
       "advanced": false,
-      "tooltip": "After a player takes damage, movement checks ignore them for this long. Fireballs and TNT can launch players far beyond normal speed.",
+      "tooltip": "Movement checks ignore a player for this long after damage. Fireballs and TNT throw players far.",
       "warning": "A short grace lets fireball/TNT knockback count as speed.",
       "warns": true
     },
@@ -95,7 +95,7 @@
       "label": "Teleport grace",
       "group": "Exemptions",
       "advanced": true,
-      "tooltip": "Movement checks ignore a player for this long after a teleport (respawn, pearl, server correction)."
+      "tooltip": "Movement checks ignore a player for this long after a respawn, pearl or teleport."
     },
     {
       "key": "exempt.iceTicks",
@@ -109,7 +109,7 @@
       "label": "Ice grace",
       "group": "Exemptions",
       "advanced": true,
-      "tooltip": "Speed-related checks ignore a player for this long after touching ice or packed ice."
+      "tooltip": "Speed checks ignore a player for this long after they touch ice."
     },
     {
       "key": "exempt.freshTicks",
@@ -123,7 +123,7 @@
       "label": "Warm-up",
       "group": "Exemptions",
       "advanced": true,
-      "tooltip": "Players are observed for this long before any check judges them."
+      "tooltip": "New players are watched for this long before checks judge them."
     },
     {
       "key": "combat.swingWindow",
@@ -190,7 +190,7 @@
       "label": "Session journal",
       "group": "Data",
       "advanced": false,
-      "tooltip": "Write every detection and its evidence to sessions/ as JSON lines."
+      "tooltip": "Writes every detection and its evidence to the folder sessions."
     },
     {
       "key": "data.history",
@@ -199,7 +199,7 @@
       "label": "Player history",
       "group": "Data",
       "advanced": false,
-      "tooltip": "Remember players with evidence across sessions (name, sessions, detections, peak suspicion) in history/players.json."
+      "tooltip": "Remembers flagged players after the game closes."
     },
     {
       "key": "checks.killaura.enabled",
