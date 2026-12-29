@@ -39,6 +39,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   lint:
@@ -81,9 +82,32 @@ jobs:
       - name: Detection engine owns no globals
         run: python tools/ci/validate_repo.py engine-globals
 
+  # A commit that only sets the version, its notes or the README is built and its files are checked, but tests that have passed are not run
+  # again. Started by hand, this workflow always runs everything.
+  passed:
+    name: Tests passed already?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      # Empty: no such run, or nobody could say.
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the run that did these tests
+        id: find
+        if: github.event_name != 'workflow_dispatch'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/tested_run.py --tests --github-output "$GITHUB_OUTPUT" | tee found.txt
+          tail -1 found.txt >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build, test and self-check
-    needs: metadata
+    needs: [metadata, passed]
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -109,7 +133,12 @@ jobs:
       # CMakeLists.txt says what each test compares. The interface's and the launcher's frames are drawn in memory
       # (this runner has a software OpenGL 1.1); the probe game follows Vigil's real-time timers and has a job of its own.
       - name: Tests and comparisons (every CTest but the probe game)
+        if: needs.passed.outputs.run_id == ''
         run: ctest --test-dir build -C Release -j 4 --output-on-failure -E "^runtime_(probe|probe_jni|probe_overlay|ends|failure|perf|probe_gl)$"
+
+      - name: The tests of the files themselves (the others have passed for this source)
+        if: needs.passed.outputs.run_id != ''
+        run: ctest --test-dir build -C Release -j 4 --output-on-failure --no-tests=error -R "^(launcher_parity|mod_file|mod_loads|platform_shape|platform_unload|jni_layout|jni_forwarding|golden_outcome|runtime_reference)$"
 
       - name: Name the failed tests
         if: failure()
@@ -123,6 +152,7 @@ jobs:
           if (-not $text.Contains('(Vigil Rust engine, C ABI 8)')) { throw "Vigil.dll does not contain the Rust engine, services and interface (C ABI 8): it would have no detection engine." }
 
       - name: The engine gives the same twice (every scene, with every parameter moved)
+        if: needs.passed.outputs.run_id == ''
         shell: pwsh
         run: |
           $bin = "./build/cargo/release"
@@ -135,6 +165,7 @@ jobs:
           if ((Get-FileHash determinism-1.txt).Hash -ne (Get-FileHash determinism-2.txt).Hash) { throw "The engine is not deterministic: two identical runs of the corpus differ (docs/VALIDATION.md)." }
 
       - name: Rust quality gates (format, lints; the tests are CTest's rust_tests)
+        if: needs.passed.outputs.run_id == ''
         working-directory: rust
         shell: pwsh
         run: |
@@ -196,7 +227,7 @@ jobs:
 
   linux:
     name: Linux library and its tests
-    needs: metadata
+    needs: [metadata, passed]
     # An older system on purpose: a library asks for at least the C library that it was built with.
     runs-on: ubuntu-22.04
     timeout-minutes: 45
@@ -213,16 +244,19 @@ jobs:
         working-directory: rust
         run: rustup toolchain install
       - name: Lints
+        if: needs.passed.outputs.run_id == ''
         working-directory: rust
         run: |
           # shellcheck disable=SC2086
           cargo clippy --release $CRATES --lib -- -D warnings
       - name: Tests
+        if: needs.passed.outputs.run_id == ''
         working-directory: rust
         run: |
           # shellcheck disable=SC2086
           cargo test --release --no-fail-fast $CRATES --lib --test '*'
       - name: What Java does for Vigil, with the Java of Minecraft 1.8.9
+        if: needs.passed.outputs.run_id == ''
         working-directory: rust
         run: JAVA_HOME="$JAVA_HOME_8_X64" cargo test --release -p vigil-runtime --test java
       - name: The library, with this build's version
@@ -261,7 +295,7 @@ jobs:
 
   mac:
     name: macOS library and its tests
-    needs: metadata
+    needs: [metadata, passed]
     # An Intel Mac: GitHub is often short of the others, and a job that gets no computer within 15 minutes is cancelled. It builds for both
     # processors; apple-silicon.yml runs the same tests on the other one.
     runs-on: macos-15-intel
@@ -281,10 +315,11 @@ jobs:
         timeout-minutes: 55
         with:
           version: ${{ needs.metadata.outputs.version }}
+          tests: ${{ needs.passed.outputs.run_id == '' }}
 
   mac-other:
     name: macOS library and its tests, on the other kind of Mac
-    needs: [metadata, mac]
+    needs: [metadata, passed, mac]
     # Only when GitHub had no Intel Mac: then that job never began. A test that failed there, or took too long, stays failed.
     # (always(): GitHub counts a job that got no computer as cancelled, and with it everything that comes after it.)
     if: ${{ always() && needs.metadata.result == 'success' && needs.mac.outputs.began != 'yes' }}
@@ -301,6 +336,7 @@ jobs:
         timeout-minutes: 55
         with:
           version: ${{ needs.metadata.outputs.version }}
+          tests: ${{ needs.passed.outputs.run_id == '' }}
 
   mod:
     name: Vigil mod
@@ -436,7 +472,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
-          foreach ($page in 'overview','players','records','matches','replays','checks','utilities','settings','status') {
+          foreach ($page in 'overview','players','records','matches','replays','checks','utilities','settings','status','help') {
             $p = Start-Process -FilePath ./harness/cargo/release/vigil-app-preview.exe -ArgumentList '--soft', '--shot', "shots/$page.png", '--page', $page, '--size', '1280x800' -Wait -PassThru
             if ($p.ExitCode -ne 0 -or -not (Test-Path "shots/$page.png")) { throw "Rendering $page failed (exit $($p.ExitCode))." }
           }
@@ -469,7 +505,7 @@ jobs:
     if: always()
     outputs:
       ok: ${{ steps.required.outputs.ok }}
-    needs: [lint, metadata, build, linux, mac, mac-other, mod, java-shims]
+    needs: [lint, metadata, passed, build, linux, mac, mac-other, mod, java-shims]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
