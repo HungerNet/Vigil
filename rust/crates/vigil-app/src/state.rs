@@ -470,7 +470,18 @@ impl AppState {
 /// A sound with the user's settings (Accessibility → Interface sounds and what is below it).
 pub fn play(settings: &Settings, snd: Sound) {
     let on = |key: &str| settings.find(key).is_some_and(|s| s.i() != 0);
-    let enabled = on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds"));
+    let words = |key: &str| if on(key) { "on" } else { "off" };
+    let (all, clicks) = (words("ui.sounds"), words("ui.clickSounds"));
+    vigil_ui::sound::report_settings(format!("interface sounds are {all}, click sounds {clicks}"));
+    play_if(settings, snd, on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds")));
+}
+
+/// What the chosen pack is like: heard with the sounds off, too.
+pub fn play_sample(settings: &Settings) {
+    play_if(settings, Sound::Confirm, true);
+}
+
+fn play_if(settings: &Settings, snd: Sound, enabled: bool) {
     let pack = Pack::of(settings.find("ui.soundPack").map_or(0, |s| s.i()));
     let volume = settings.find("ui.soundVolume").map_or(0.5, |s| s.f());
     vigil_ui::sound::play_sound(snd, enabled, pack, volume);

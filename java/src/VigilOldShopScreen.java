@@ -4,7 +4,8 @@ import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 
-// The shop's chest in Minecraft 1.8.9 where Vigil has no hook of the window: what VigilShopScreen is in the later versions.
+// The shop's chest in Minecraft 1.8.9 where Vigil has no hook of the window (vigil-runtime's game/hookless.rs): it is the game's, but for what
+// the left button does while Fast Buy has the Quick Buy page: a press buys, letting go does nothing.
 public final class VigilOldShopScreen extends GuiChest {
     private static final int LEFT = 0;
     private static final int MIDDLE = 2;

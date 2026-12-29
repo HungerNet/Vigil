@@ -94,12 +94,19 @@ fn run(id: &str) {
             // (Letting go of the pipe takes the activity away as well; asking first does it at once.)
             (None, Some(there)) => {
                 let _ = there.show(None);
+                say(&mut told, "discord: taken away, as \"Show Vigil on Discord\" is off".into());
                 link = None;
                 Duration::ZERO
             }
             (None, None) => Duration::MAX,
             (Some(activity), Some(there)) => match there.show(Some(activity)) {
-                Ok(None) => BETWEEN,
+                Ok(None) => {
+                    say(
+                        &mut told,
+                        format!("discord: accepted {:?}, {:?}; {}", activity.details, activity.state, there.answered),
+                    );
+                    BETWEEN
+                }
                 Ok(Some(why)) => {
                     say(&mut told, format!("discord: not shown ({why})"));
                     BETWEEN
@@ -112,7 +119,11 @@ fn run(id: &str) {
             },
             (Some(_), None) => match Pipe::find().and_then(|pipe| Link::open(pipe, id)) {
                 Ok(there) => {
-                    say(&mut told, "discord: connected".into());
+                    let pid = std::process::id();
+                    say(
+                        &mut told,
+                        format!("discord: connected as application {id}, process {pid}; {}", there.answered),
+                    );
                     link = Some(there);
                     Duration::ZERO
                 }
@@ -170,11 +181,13 @@ fn bad(why: impl Into<String>) -> io::Error {
 struct Link<S> {
     to: S,
     asked: u64,
+    /// What its last answer said, for the log.
+    answered: String,
 }
 
 impl<S: Read + Write> Link<S> {
     fn open(to: S, id: &str) -> io::Result<Link<S>> {
-        let mut link = Link { to, asked: 0 };
+        let mut link = Link { to, asked: 0, answered: String::new() };
         let mut hello = Value::object();
         hello.set("v", Value::num(1));
         hello.set("client_id", Value::str(id));
@@ -183,6 +196,8 @@ impl<S: Read + Write> Link<S> {
         if answer.get("evt").as_bytes() != b"READY" {
             return Err(bad("an unexpected first answer"));
         }
+        // (It names the user as well: not for a log.)
+        link.answered = format!("its edition: {}", word(answer.get("data").get("config").get("environment")));
         Ok(link)
     }
 
@@ -200,6 +215,9 @@ impl<S: Read + Write> Link<S> {
             if answer.get("evt").as_bytes() == b"ERROR" {
                 return Ok(Some(message(answer.get("data"))));
             }
+            let shown = answer.get("data");
+            self.answered =
+                format!("it calls it {}, application {}", word(shown.get("name")), word(shown.get("application_id")));
             return Ok(None);
         }
     }
@@ -237,6 +255,12 @@ impl<S: Read + Write> Link<S> {
             }
         }
     }
+}
+
+/// A name in its answer, for the log.
+fn word(v: &Value) -> String {
+    let words = String::from_utf8_lossy(v.as_bytes()).into_owned();
+    if words.is_empty() { "(not said)".into() } else { words.chars().filter(|c| !c.is_control()).take(60).collect() }
 }
 
 /// Its own words, for the log.
@@ -282,13 +306,17 @@ struct Pipe(std::fs::File);
 #[cfg(windows)]
 impl Pipe {
     fn find() -> io::Result<Pipe> {
-        (0..NAMES)
-            .find_map(|n| {
-                let name = format!(r"\\.\pipe\discord-ipc-{n}");
-                std::fs::OpenOptions::new().read(true).write(true).open(name).ok()
-            })
-            .map(Pipe)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Discord is not running"))
+        let mut why = io::Error::new(io::ErrorKind::NotFound, "Discord is not running");
+        for n in 0..NAMES {
+            let name = format!(r"\\.\pipe\discord-ipc-{n}");
+            match std::fs::OpenOptions::new().read(true).write(true).open(name) {
+                Ok(pipe) => return Ok(Pipe(pipe)),
+                // It is there, but does not let Vigil in: it runs as administrator, or has no place free.
+                Err(e) if e.kind() != io::ErrorKind::NotFound => why = e,
+                Err(_) => {}
+            }
+        }
+        Err(why)
     }
 }
 

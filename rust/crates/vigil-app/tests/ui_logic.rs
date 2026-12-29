@@ -101,11 +101,10 @@ fn interface_sounds() {
         for i in 0..samples {
             peak = peak.max(sample(&wav, 44 + i * 2).abs());
         }
-        // `static_cast<int>(32767 * 0.36f)`
         expect!(
             x,
-            peak > 2000 && peak <= (32767.0f32 * 0.36f32) as i32,
-            "quiet but audible at full volume (peak {peak})"
+            peak > 8000 && peak <= (32767.0f32 * 0.81f32) as i32,
+            "audible beside a game, and never clipped (peak {peak})"
         );
         let first = sample(&wav, 44);
         let last = sample(&wav, wav.len() - 2);
@@ -119,7 +118,7 @@ fn interface_sounds() {
         i += 2;
     }
     // `peak < 32767 * 0.05f`: the int converted to float.
-    expect!(x, (peak as f32) < 32767.0f32 * 0.05f32, "volume scales the output ({peak})");
+    expect!(x, (peak as f32) < 32767.0f32 * 0.1f32, "volume scales the output ({peak})");
     x.finish();
 }
 

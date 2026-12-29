@@ -14,8 +14,10 @@ use std::sync::{Mutex, PoisonError};
 
 pub mod modern;
 pub mod opengl;
+mod wave;
 
 pub use opengl::*;
+pub use wave::play_wav;
 
 /// A Win32 handle (`HWND`, `HDC`, `HGLRC`, `HFONT`, `HANDLE`, `HMODULE`); 0 = none.
 pub type Handle = isize;
@@ -825,32 +827,6 @@ pub fn local_time(t: i64) -> Option<(i32, i32, i32, i32, i32, i32)> {
         return None;
     }
     Some((tm.year + 1900, tm.mon + 1, tm.mday, tm.hour, tm.min, tm.sec))
-}
-
-// ── winmm: interface sounds ──────────────────────────────────────────────────────────────────
-
-const SND_ASYNC: u32 = 0x0001;
-const SND_NODEFAULT: u32 = 0x0002;
-const SND_MEMORY: u32 = 0x0004;
-
-#[link(name = "winmm")]
-unsafe extern "system" {
-    fn PlaySoundW(sound: *const u16, module: Handle, flags: u32) -> i32;
-}
-
-/// The sound that Windows reads from while it plays.
-static PLAYING: std::sync::Mutex<Option<std::sync::Arc<[u8]>>> = std::sync::Mutex::new(None);
-
-/// Plays a WAV image and returns at once. It takes the place of the one before.
-pub fn play_wav(wav: std::sync::Arc<[u8]>) {
-    let mut playing = PLAYING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    // SAFETY: a null sound stops playback: afterwards nothing reads the one before, which is freed below. SND_MEMORY reads the image at
-    // `wav` until the next call here, and PLAYING keeps it until then.
-    unsafe {
-        PlaySoundW(std::ptr::null(), 0, 0);
-        PlaySoundW(wav.as_ptr().cast::<u16>(), 0, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
-    }
-    *playing = Some(wav);
 }
 
 // ── Memory (the test programs) ───────────────────────────────────────────────────────────────

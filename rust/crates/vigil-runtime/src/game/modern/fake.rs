@@ -4,7 +4,7 @@
 //!
 //! It is as strict as Java's checker (`-Xcheck:jni`): a call must fit the object and the type, and none may be made with an exception pending.
 
-use super::{client, extras, highlight, input, picture, reader, shop};
+use super::{client, extras, highlight, input, picture, reader};
 use crate::names::{Naming, in_the_game};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -83,6 +83,7 @@ const ABOVE: &[(&str, &[&str])] = &[
     ("VigilToasts", &["net/minecraft/client/gui/components/toasts/ToastManager"]),
 ];
 const PLAIN: &[&str] = &[
+    "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen",
     "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl",
     "net/minecraft/world/item/Item",
     "net/minecraft/world/level/block/Block",
@@ -92,7 +93,6 @@ const PLAIN: &[&str] = &[
     "java/nio/ByteBuffer",
     "int[]",
     "net/minecraft/client/gui/components/toasts/ToastManager",
-    "net/minecraft/world/entity/player/Inventory",
     "com/mojang/blaze3d/textures/GpuSampler",
 ];
 /// Vigil's own.
@@ -105,12 +105,6 @@ const VIGILS: &[(&str, &str, &str, Of)] = &[
     ),
     ("VigilPicture", "bytes", "([I)Ljava/nio/ByteBuffer;", Of::Class),
     ("VigilToasts", "<init>", "(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/Options;)V", Of::Object),
-    (
-        "VigilShopScreen",
-        "<init>",
-        "(Lnet/minecraft/client/gui/screens/inventory/ContainerScreen;Lnet/minecraft/world/entity/player/Inventory;)V",
-        Of::Object,
-    ),
 ];
 
 /// What the checker knows of a member: whose it is.
@@ -222,7 +216,7 @@ impl Fake {
             }
         };
         add("java/lang/Class", of_class.map(|(name, kind)| (name, kind, Of::Object)).to_vec());
-        let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED).chain(shop::ASKED);
+        let asked = reader::ASKED.iter().chain(client::ASKED).chain(highlight::ASKED);
         for (class, members) in asked.chain(picture::ASKED).chain(input::ASKED).chain(extras::ASKED) {
             let of = |kind: &str| if matches!(kind, "static_method" | "value") { Of::Class } else { Of::Object };
             let there = || members.iter().filter(|m| m.3.has(naming.game()));
@@ -572,7 +566,7 @@ impl Jni for Fake {
             [Arg::I(x), Arg::I(y), Arg::I(z)] => self.add(&class.ours, &[("x", V::I(x)), ("y", V::I(y)), ("z", V::I(z))]),
             [Arg::L(of)] if class.ours == "org/joml/Matrix4f" => self.copy_of(of),
             [Arg::L(of)] => self.add(&class.ours, &[("of", V::L(of))]),
-            [Arg::L(chest), Arg::L(things)] if matches!(class.ours.as_str(), "VigilShopScreen" | "VigilOldShopScreen") => {
+            [Arg::L(chest), Arg::L(things)] if class.ours == "VigilOldShopScreen" => {
                 self.add(&class.ours, &[("chest", V::L(chest)), ("things", V::L(things))])
             }
             [Arg::L(mc), Arg::L(options)] => self.add(&class.ours, &[("mc", V::L(mc)), ("options", V::L(options))]),

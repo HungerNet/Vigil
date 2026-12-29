@@ -59,7 +59,7 @@ log, the tape); `swap` is the whole present hook, the pump if one is due and the
 
 **The game runtime (`vigil-runtime`).** `game/` is the Minecraft adapter: member resolution by MCP and
 obfuscated names through the game's class loader (`class_finder`, `mc`), the sampler (one `WorldFrame` per
-tick), the scoreboard context, the chat reader, Auto Who, party detectors and Fast Buy, the world highlight,
+tick), the scoreboard context, the chat reader, Auto Who, party detectors and Fast Buy (1.8.9 only), the world highlight,
 and `runtime.rs`, which orders them. `host.rs` owns the engine, `services.rs` the utilities and identity
 tools, `ui_driver.rs` and `ui_host.rs` the interface; `registry.rs` and `declarations.rs` the settings and
 `config.json`; `log.rs` the one log writer; `sys/http.rs` the one HTTPS transport.

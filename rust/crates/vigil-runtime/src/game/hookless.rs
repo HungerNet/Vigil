@@ -1,5 +1,5 @@
 //! Minecraft 1.8.9 where Vigil has no hook of the window nor of the call that shows a frame, as on Linux (docs/DESIGN.md,
-//! "Linux and macOS"). What `modern/picture.rs`, `modern/input.rs` and `modern/shop.rs` are for the later versions:
+//! "Linux and macOS"). What `modern/picture.rs` and `modern/input.rs` are for the later versions:
 //!
 //! * [`draw_after_the_game`] puts a class of Vigil's in the place of the game's notes about achievements (`java/src/VigilNotes.java`), which the
 //!   game draws last. From then on the game calls Vigil for every frame, and Vigil draws with OpenGL into the picture that the game is making.
@@ -12,6 +12,7 @@ use super::jvm::globals;
 use super::modern::ids::{Find, asked, keep};
 use crate::log;
 use std::ffi::CStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
 
 /// `native`: what the game calls after it has drawn a frame. Err: what was missing; then the game keeps its notes.
@@ -265,6 +266,17 @@ impl Chat {
         env.delete_local_ref(text);
         new
     }
+}
+
+/// `VigilOldShopScreen.nativeShop` (`sys/entries.rs`).
+static NATIVE_SHOP: AtomicUsize = AtomicUsize::new(0);
+
+pub fn set_native_shop(shop: usize) {
+    NATIVE_SHOP.store(shop, Ordering::Release);
+}
+
+pub fn native_shop() -> usize {
+    NATIVE_SHOP.load(Ordering::Acquire)
 }
 
 /// Vigil's chest for the shop.

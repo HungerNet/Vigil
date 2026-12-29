@@ -396,7 +396,7 @@ fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -
 fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
     let (area, top) = (view, view.y);
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
-    let list = [
+    let mut list = vec![
         UtilityInfo {
             kind: ActivityKind::AutoWho,
             icon: Icon::Chat,
@@ -430,6 +430,7 @@ fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
             options: vec![],
         },
     ];
+    list.retain(|u| u.enabled.is_some()); // Fast Buy is there in 1.8.9 only.
     let sid = hash_id("utilities-scroll");
     let off = begin_scroll(ctx.ui, sid, view);
     let mut y = top + off;
@@ -444,7 +445,7 @@ fn hypixel(ctx: &mut Ctx<'_>, live: &LiveState, view: Rect) {
         let rc = Rect::new(area.x + (cw + gap) * (i % 2) as f32, y + (ch + gap) * (i / 2) as f32, cw, ch);
         utility_card(ctx, u, rc, live);
     }
-    y += (ch + gap) * 2.0;
+    y += (ch + gap) * list.len().div_ceil(2) as f32;
 
     y = identity_tool(ctx, true, live, area.x, y + 6.0, area.w - 8.0) + gap;
 

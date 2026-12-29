@@ -447,7 +447,6 @@ fn the_table_has_what_is_asked_for() {
         .iter()
         .chain(crate::game::modern::client::ASKED)
         .chain(crate::game::modern::highlight::ASKED)
-        .chain(crate::game::modern::shop::ASKED)
         .chain(crate::game::modern::picture::ASKED)
         .chain(crate::game::modern::input::ASKED)
         .chain(crate::game::modern::extras::ASKED)

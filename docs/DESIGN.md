@@ -72,7 +72,7 @@ checks stay one code. Items and blocks are mapped onto the numbers of 1.8.9; wha
 | A frame, drawing | hook of `SwapBuffers`; the game's renderer where there is no OpenGL | the game's renderer, always |
 | Input of the menu | hook of the window's procedure | a `Screen` of Vigil's (`VigilInputScreen`) that the game gives its keys and clicks |
 | The menu's key | the same hook | asked once a tick |
-| Fast Buy, `/vigil` | the same hook | a chest and a chat screen made from the game's; one that another mod has replaced is left alone |
+| `/vigil`, and Fast Buy in 1.8.9 | the same hook | a chest and a chat screen made from the game's; one that another mod has replaced is left alone |
 | Network, clipboard, sounds, "open folder" | Windows | Java's own classes (`java.rs`) |
 | Data folder | `%LOCALAPPDATA%\Vigil` | `$XDG_DATA_HOME/Vigil` or `~/.local/share/Vigil`; `~/Library/Application Support/Vigil` |
 

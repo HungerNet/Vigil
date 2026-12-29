@@ -212,7 +212,7 @@ fn themes_match_the_cpp_declarations() {
 }
 
 #[test]
-fn sounds_match_the_cpp_synthesis() {
+fn sounds_are_as_recorded() {
     let mut out = String::from("# sound volume(bits) length fnv1a64 first-96-bytes-hex (VigilUiFixtures generate)\n");
     let names = ["Notify", "Briefing", "Confirm", "Saved", "Error"];
     for (s, name) in Sound::ALL.into_iter().zip(names) {

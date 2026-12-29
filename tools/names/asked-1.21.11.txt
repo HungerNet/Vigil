@@ -10,7 +10,6 @@ net/minecraft/client/Minecraft
   gui Lnet/minecraft/client/gui/Gui;
   screen Lnet/minecraft/client/gui/screens/Screen;
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
-  gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;
   gameRenderer Lnet/minecraft/client/renderer/GameRenderer;
   getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener;
   getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData;
@@ -156,7 +155,6 @@ net/minecraft/core/Holder
 # Items and blocks: by the names the game registers them with ("minecraft:iron_sword")
 net/minecraft/world/item/ItemStack
   getItem ()Lnet/minecraft/world/item/Item;
-  getHoverName ()Lnet/minecraft/network/chat/Component;
 net/minecraft/world/item/BlockItem
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   getBlock ()Lnet/minecraft/world/level/block/Block;
@@ -309,22 +307,6 @@ net/minecraft/client/gui/screens/Screen
   isPauseScreen ()Z
   removed ()V
 
-# Fast Buy
-net/minecraft/client/gui/screens/inventory/ContainerScreen
-net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
-  hoveredSlot Lnet/minecraft/world/inventory/Slot;
-  getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu;
-net/minecraft/world/inventory/AbstractContainerMenu
-  slots Lnet/minecraft/core/NonNullList;
-  containerId I
-net/minecraft/world/inventory/Slot
-  index I
-  getItem ()Lnet/minecraft/world/item/ItemStack;
-net/minecraft/client/multiplayer/MultiPlayerGameMode
-  handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V
-net/minecraft/world/inventory/ClickType
-  CLONE Lnet/minecraft/world/inventory/ClickType;
-
 # Vigil's picture through the game's interface (game/modern/picture.rs), VigilPicture and VigilToasts
 net/minecraft/client/Minecraft
   toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
@@ -412,15 +394,6 @@ com/mojang/blaze3d/platform/cursor/CursorTypes
   POINTING_HAND Lcom/mojang/blaze3d/platform/cursor/CursorType;
   IBEAM Lcom/mojang/blaze3d/platform/cursor/CursorType;
   RESIZE_EW Lcom/mojang/blaze3d/platform/cursor/CursorType;
-# The shop's chest that hears clicks (game/modern/shop.rs), VigilShopScreen
-net/minecraft/client/gui/screens/Screen
-  getTitle ()Lnet/minecraft/network/chat/Component;
-net/minecraft/client/gui/screens/inventory/ContainerScreen
-  <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V
-net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
-  slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V
-net/minecraft/world/entity/player/Player
-  getInventory ()Lnet/minecraft/world/entity/player/Inventory;
 # The game draws less often while nobody is there; what Vigil's menu keeps to itself it does not see
 net/minecraft/client/Minecraft
   getFramerateLimitTracker ()Lcom/mojang/blaze3d/platform/FramerateLimitTracker;

@@ -67,7 +67,6 @@ net/minecraft/client/KeyboardHandler gfi net/minecraft/class_309
   getClipboard ()Ljava/lang/String; a method_1460
   setClipboard (Ljava/lang/String;)V a method_1455
 net/minecraft/client/Minecraft gfj net/minecraft/class_310
-  gameMode Lnet/minecraft/client/multiplayer/MultiPlayerGameMode; q field_1761
   gameRenderer Lnet/minecraft/client/renderer/GameRenderer; i field_1773
   getConnection ()Lnet/minecraft/client/multiplayer/ClientPacketListener; R method_1562
   getCurrentServer ()Lnet/minecraft/client/multiplayer/ServerData; X method_1558
@@ -138,19 +137,12 @@ net/minecraft/client/gui/screens/ChatScreen gqy net/minecraft/class_408
 net/minecraft/client/gui/screens/PauseScreen grx net/minecraft/class_433
 net/minecraft/client/gui/screens/Screen gsb net/minecraft/class_437
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
-  getTitle ()Lnet/minecraft/network/chat/Component; q method_25440
   isPauseScreen ()Z ba_ method_25421
   removed ()V aZ_ method_25432
   render (Lnet/minecraft/client/gui/GuiGraphics;IIF)V a method_25394
   renderBackground (Lnet/minecraft/client/gui/GuiGraphics;IIF)V b method_25420
   renderPanorama (Lnet/minecraft/client/gui/GuiGraphics;F)V a method_57728
 net/minecraft/client/gui/screens/TitleScreen gsd net/minecraft/class_442
-net/minecraft/client/gui/screens/inventory/AbstractContainerScreen gti net/minecraft/class_465
-  getMenu ()Lnet/minecraft/world/inventory/AbstractContainerMenu; F method_17577
-  hoveredSlot Lnet/minecraft/world/inventory/Slot; y field_2787
-  slotClicked (Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V a method_2383
-net/minecraft/client/gui/screens/inventory/ContainerScreen gtw net/minecraft/class_476
-  <init> (Lnet/minecraft/world/inventory/ChestMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V <init> <init>
 net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen gvp net/minecraft/class_500
 net/minecraft/client/gui/screens/options/OptionsScreen gwb net/minecraft/class_429
 net/minecraft/client/input/CharacterEvent gyy net/minecraft/class_11905
@@ -171,8 +163,6 @@ net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_63
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard; C method_55823
   sendChat (Ljava/lang/String;)V c method_45729
   sendCommand (Ljava/lang/String;)V d method_45730
-net/minecraft/client/multiplayer/MultiPlayerGameMode hio net/minecraft/class_636
-  handleInventoryMouseClick (IIILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V a method_2906
 net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
   getGameMode ()Lnet/minecraft/world/level/GameType; e method_2958
   getLatency ()I f method_2959
@@ -219,7 +209,6 @@ net/minecraft/core/Holder jd net/minecraft/class_6880
   getRegisteredName ()Ljava/lang/String; g method_55840
   value ()Ljava/lang/Object; a comp_349
 net/minecraft/core/Holder$Reference jd$c net/minecraft/class_6880$class_6883
-net/minecraft/core/NonNullList jm net/minecraft/class_2371
 net/minecraft/core/Registry jq net/minecraft/class_2378
   getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
@@ -363,26 +352,14 @@ net/minecraft/world/entity/ai/attributes/Attributes cis net/minecraft/class_5134
 net/minecraft/world/entity/boss/enderdragon/EndCrystal cyb net/minecraft/class_1511
 net/minecraft/world/entity/player/Abilities ddi net/minecraft/class_1656
   mayfly Z c field_7478
-net/minecraft/world/entity/player/Inventory ddl net/minecraft/class_1661
 net/minecraft/world/entity/player/Player ddm net/minecraft/class_1657
   getAbilities ()Lnet/minecraft/world/entity/player/Abilities; gL method_31549
   getGameProfile ()Lcom/mojang/authlib/GameProfile; gI method_7334
-  getInventory ()Lnet/minecraft/world/entity/player/Inventory; gK method_31548
 net/minecraft/world/entity/player/PlayerSkin ddq net/minecraft/class_8685
   body ()Lnet/minecraft/core/ClientAsset$Texture; a comp_1626
-net/minecraft/world/inventory/AbstractContainerMenu dhi net/minecraft/class_1703
-  containerId I l field_7763
-  slots Lnet/minecraft/core/NonNullList; k field_7761
-net/minecraft/world/inventory/ChestMenu dhs net/minecraft/class_1707
-net/minecraft/world/inventory/ClickType dhu net/minecraft/class_1713
-  CLONE Lnet/minecraft/world/inventory/ClickType; d field_7796
-net/minecraft/world/inventory/Slot dji net/minecraft/class_1735
-  getItem ()Lnet/minecraft/world/item/ItemStack; g method_7677
-  index I d field_7874
 net/minecraft/world/item/BlockItem dkb net/minecraft/class_1747
 net/minecraft/world/item/Item dlp net/minecraft/class_1792
 net/minecraft/world/item/ItemStack dlt net/minecraft/class_1799
-  getHoverName ()Lnet/minecraft/network/chat/Component; y method_7964
   getItem ()Lnet/minecraft/world/item/Item; h method_7909
 net/minecraft/world/item/component/AttackRange dnu net/minecraft/class_12392
   effectiveMaxRange (Lnet/minecraft/world/entity/Entity;)F b method_76739

@@ -235,11 +235,6 @@ fn names_for_files() -> Option<&'static Names> {
 /// What stands above the game's classes that Vigil's own are made from, as far as they use what is declared there. A class of the game that
 /// Vigil asks Java about needs none of it: there Java says what is above it (`Named::above`).
 const ABOVE: &[(&str, &str)] = &[
-    (
-        "net/minecraft/client/gui/screens/inventory/ContainerScreen",
-        "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen",
-    ),
-    ("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "net/minecraft/client/gui/screens/Screen"),
     ("net/minecraft/client/gui/screens/ChatScreen", "net/minecraft/client/gui/screens/Screen"),
     ("net/minecraft/client/gui/inventory/GuiChest", "net/minecraft/client/gui/inventory/GuiContainer"),
     ("net/minecraft/client/gui/inventory/GuiContainer", "net/minecraft/client/gui/GuiScreen"),
@@ -857,7 +852,7 @@ mod tests {
     use crate::game::bytecode::{
         VIGIL_CHAT_SCREEN, VIGIL_CLIENT_PUMP, VIGIL_HITBOX_INSTALLER, VIGIL_INPUT_SCREEN, VIGIL_MENU_OVER_SCREEN,
         VIGIL_MENU_SCREEN, VIGIL_MODERN_SCREEN, VIGIL_NOTES, VIGIL_OLD_CHAT_SCREEN, VIGIL_OLD_INPUT_SCREEN,
-        VIGIL_OLD_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHOP_SCREEN, VIGIL_SHUTDOWN, VIGIL_TOASTS,
+        VIGIL_OLD_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_RENDER_GLOBAL, VIGIL_SHUTDOWN, VIGIL_TOASTS,
     };
     use std::cell::{Cell, RefCell};
     use std::collections::BTreeSet;
@@ -1177,7 +1172,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (295, 295));
+        assert_eq!((count(&vanilla), count(&fabric)), (281, 281));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1222,7 +1217,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [298, 297, 302, 303, 303]);
+        assert_eq!(each.collect::<Vec<_>>(), [284, 283, 288, 288, 288]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
@@ -1269,23 +1264,6 @@ mod tests {
             assert!(
                 methods.contains(line) && uses.contains(&format!("net/minecraft/client/gui/screens/ChatScreen.{line}"))
             );
-        }
-
-        // The shop's chest: the method that every click of a place goes through, in the form that this version has.
-        for naming in Naming::READABLE[1..].iter().copied() {
-            let (_, uses, methods) = parts(&in_their_names(&Names::of(naming), VIGIL_SHOP_SCREEN).unwrap());
-            let widget = "net/minecraft/client/gui/components/inventory/SlotWidget";
-            let slot = if naming.game() < Game::V26_4 { "net/minecraft/world/inventory/Slot" } else { widget };
-            let click = format!("slotClicked (L{slot};IILnet/minecraft/world/inventory/ContainerInput;)V");
-            let chest = "net/minecraft/client/gui/screens/inventory/ContainerScreen";
-            assert!(methods.contains(&click), "{naming:?}: {methods:?}");
-            assert!(uses.contains(&format!("{chest}.{click}")), "{naming:?}: {uses:?}");
-            // Nothing in it is missing in this version, or listing its methods would fail (as a mod may do).
-            let widgets = methods.iter().chain(&uses).filter(|m| m.contains("SlotWidget")).count();
-            assert_eq!(widgets == 0, naming.game() < Game::V26_4, "{naming:?}: {methods:?} {uses:?}");
-            for heard in ["mouseClicked", "mouseReleased"] {
-                assert!(methods.iter().any(|m| m.starts_with(heard)), "{naming:?}: {methods:?}");
-            }
         }
 
         // The screen that hears keys and the mouse: every method stands in for one of the game's, under its name.
@@ -1378,7 +1356,7 @@ mod tests {
         // authlib's GameProfile
         "getId", "getProperties",
         "VigilClientPump", "VigilHitboxInstaller", "VigilMenuOverScreen",
-        "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilShopScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
+        "VigilMenuScreen", "VigilModernScreen", "VigilInputScreen", "VigilChatScreen", "VigilRenderGlobal", "VigilShutdown", "copyBfrFields",
         "VigilNotes", "VigilOldInputScreen", "VigilOldChatScreen", "VigilOldShopScreen", "nativeDraw",
         "copyRenderGlobalFields", "nativeAfterRenderEntities", "nativeChat", "nativeClientPump", "nativeInput", "nativeInstallRenderGlobal", "nativeShop", "nativeShutdown",
     ];
@@ -1551,16 +1529,14 @@ mod tests {
 
         // 1.21.11: whatever the table knows by that name and type has the game's name, wherever above it is declared. And no class that it does
         // not have is in them, or listing the methods fails (as a mod may do).
-        for (naming, class) in
-            [Naming::Vanilla12111, Naming::Fabric12111, Naming::NeoForge12111].into_iter().flat_map(|n| {
-                [VIGIL_INPUT_SCREEN, VIGIL_CHAT_SCREEN, VIGIL_SHOP_SCREEN, VIGIL_PICTURE, VIGIL_TOASTS].map(|c| (n, c))
-            })
+        for (naming, class) in [Naming::Vanilla12111, Naming::Fabric12111, Naming::NeoForge12111]
+            .into_iter()
+            .flat_map(|n| [VIGIL_INPUT_SCREEN, VIGIL_CHAT_SCREEN, VIGIL_PICTURE, VIGIL_TOASTS].map(|c| (n, c)))
         {
             let (names, before) = (Names::of(naming), parts(class));
             let theirs = in_their_names(&names, class);
             let (classes, uses, methods) = parts(theirs.as_deref().unwrap_or(class));
             assert!(classes.iter().all(|c| !names.absent.contains(c.as_str())), "{naming:?}: {classes:?}");
-            assert!(!methods.iter().chain(&uses).any(|m| m.contains("SlotWidget")), "{naming:?}: {methods:?} {uses:?}");
             let mut translated = 0;
             for ((_, name), kinds) in names.members.iter().filter(|((_, name), _)| *name != "<init>") {
                 for (kind, theirs) in kinds.iter().filter(|(_, theirs)| theirs != name) {

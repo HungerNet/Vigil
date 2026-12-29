@@ -28,7 +28,9 @@ use crate::marked::Marked;
 use crate::match_summary::Follower;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
-use crate::state::{AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, s, tw, txt, txta};
+use crate::state::{
+    AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, play_sample, s, tw, txt, txta,
+};
 use crate::suspicion::build_briefing;
 use crate::{common, discord_offer, onboarding, overlay_editor, pages, search, suspicion};
 
@@ -126,6 +128,8 @@ pub struct App {
     briefing_due_ms: f64,
     briefing_scene: i32,
     matches: Follower,
+    /// The sound pack of the last frame: another one is heard as soon as it is chosen.
+    sound_pack: Option<i32>,
     /// When the history last asked who was reported.
     reports_asked_at: f64,
     last_scene: i32,
@@ -187,6 +191,7 @@ impl App {
             briefing_due_ms: -1.0,
             briefing_scene: -1,
             matches: Follower::default(),
+            sound_pack: None,
             reports_asked_at: -100.0,
             last_scene: -1,
             pending_tabs: 0,
@@ -540,7 +545,12 @@ impl App {
             play(&self.settings, snd);
         }
         self.ui.end_frame();
-        if let Some(heard) = self.ui.heard.take() {
+        let pack = self.i("ui.soundPack");
+        let chosen = self.sound_pack.replace(pack).is_some_and(|before| before != pack);
+        if chosen && self.shell.open {
+            self.ui.heard = None;
+            play_sample(&self.settings);
+        } else if let Some(heard) = self.ui.heard.take() {
             play(&self.settings, heard);
         }
         self.ui.fonts.collect(&mut self.ui.r);

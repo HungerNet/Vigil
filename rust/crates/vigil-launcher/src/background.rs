@@ -99,6 +99,12 @@ pub fn question_name(pid: u32) -> String {
     guard::object_name("Question", pid)
 }
 
+/// Whether Vigil runs in a game: `found` is what the game says now, whether its Vigil works. A game that is closing says nothing any more a moment
+/// before its process has ended; then what was known holds, or the icon would say "Not connected to this game" in between.
+fn runs_now(ran: bool, found: Option<bool>) -> bool {
+    found.unwrap_or(ran)
+}
+
 #[derive(Debug)]
 pub struct Background {
     env: Env,
@@ -249,17 +255,20 @@ impl Background {
     }
 
     /// What the menu and the icon say.
-    pub fn status(&self) -> String {
+    pub fn status(&mut self) -> String {
+        // The window that asked, or one that the player opened later, may have connected.
+        if let Some((pid, runs, headline)) = &mut self.last
+            && headline == NOT_CONNECTED
+            && self.watch.has(*pid)
+        {
+            *runs = runs_now(*runs, guard::find_running_runtime(*pid).map(|r| !r.failed));
+        }
         match (&self.busy, &self.last, &self.watch.other) {
             (Some(_), _, _) => "Connecting to the game".to_string(),
             _ if self.asking.is_some() => "Asks whether to connect".to_string(),
             _ if self.paused => "Paused".to_string(),
             (_, Some((pid, true, _)), _) if self.watch.has(*pid) => "Running in the game".to_string(),
-            (_, Some((pid, false, headline)), _) if self.watch.has(*pid) => {
-                // The window that asked, or one that the player opened later, may have connected.
-                let runs = headline == NOT_CONNECTED && guard::find_running_runtime(*pid).is_some_and(|r| !r.failed);
-                if runs { "Running in the game".to_string() } else { headline.clone() }
-            }
+            (_, Some((pid, false, headline)), _) if self.watch.has(*pid) => headline.clone(),
             (_, _, Some(v)) => format!("Minecraft {v} is open. Vigil is for {}", score::SUPPORTED_WORDS),
             _ => format!("Waiting for Minecraft {}", score::SUPPORTED_WORDS),
         }
@@ -403,6 +412,14 @@ impl Owner for Icon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_that_closes_was_connected_to_the_end() {
+        assert!(!runs_now(false, None), "not connected");
+        assert!(runs_now(false, Some(true)), "a window has connected");
+        assert!(runs_now(true, None), "it is closing");
+        assert!(!runs_now(true, Some(false)), "its Vigil has failed");
+    }
 
     #[test]
     fn one_waits_and_can_be_ended() {
