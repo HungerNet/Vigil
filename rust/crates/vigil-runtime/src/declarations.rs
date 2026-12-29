@@ -10,6 +10,7 @@ use crate::game::presence;
 use crate::registry::{SettingRange, Settings, Warn};
 use vigil_detection::config::ParamView;
 use vigil_detection::engine::Engine;
+use vigil_detection::engine::clips::Span;
 use vigil_detection::rules::Game;
 use vigil_formats::config::{ParamType, Schema};
 
@@ -17,6 +18,13 @@ pub const VK_RSHIFT: i32 = 0xA1;
 
 pub(crate) fn range(min: f64, max: f64, step: f64, decimals: i32, unit: &'static str) -> SettingRange {
     SettingRange { min, max, step, decimals, unit }
+}
+
+/// The seconds that the evidence replays keep; none when they are off.
+pub fn replays(s: &Settings) -> Option<Span> {
+    let seconds = |key, usual| s.get_number(key, usual);
+    s.get_bool("data.replays", false)
+        .then(|| Span::of_seconds(seconds("data.replayBefore", 10.0), seconds("data.replayAfter", 5.0)))
 }
 
 fn grp(s: &mut Settings, i: usize, group: &str, advanced: bool) -> usize {
@@ -536,8 +544,24 @@ pub fn register_interface_settings(s: &mut Settings) {
         "data.replays",
         "Evidence replays",
         true,
-        "Keeps the seconds around each piece of evidence, so that you can watch them again from above. Only while Vigil runs, in at most \
-         12 MB of memory, and in the profiles that you save or that a past match keeps.",
+        "Keeps the seconds around each piece of evidence, so that you can watch them again, from above or in 3D. Only while Vigil runs, in at most \
+         32 MB of memory, and in the profiles that you save or that a past match keeps.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        "data.replayBefore",
+        "Seconds before evidence",
+        10.0,
+        range(3.0, 30.0, 1.0, 0, " s"),
+        "How much of what came before a piece of evidence its replay shows. Longer replays take more memory, so fewer of them are kept.",
+    );
+    grp(s, i, "Data", false);
+    let i = s.add_float(
+        "data.replayAfter",
+        "Seconds after evidence",
+        5.0,
+        range(1.0, 30.0, 1.0, 0, " s"),
+        "How much of what came after it. While more evidence follows, a replay goes on, for a minute at the most.",
     );
     grp(s, i, "Data", false);
     let i = s.add_bool(

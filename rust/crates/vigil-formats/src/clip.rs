@@ -4,10 +4,11 @@
 use crate::json::{Text, Value};
 use crate::{clip as cut, to_f32};
 
-/// The most ticks of one clip (ten seconds), players in it, hits in it, and clips of one player.
-pub const MAX_TICKS: usize = 200;
+/// The most ticks of one clip (a minute; up to 1.0-alpha.10 ten seconds, and that version reads as much of a longer one), players in it, hits
+/// in it, and clips of one player.
+pub const MAX_TICKS: usize = 1200;
 pub const MAX_PLAYERS: usize = 10;
-pub const MAX_HITS: usize = 64;
+pub const MAX_HITS: usize = 256;
 pub const MAX_CLIPS: usize = 16;
 const MAX_NAME: usize = 64;
 

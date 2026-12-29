@@ -72,6 +72,8 @@ VIEWS = [
     ("player-evidence-details", ["--page", "players", "--player", "Kestrel", "--tab", "evidence", "--option", "details"], []),
     ("replay", [*"--page players --player Kestrel --tab evidence --option replay=35".split()], []),
     ("replay-side", [*"--page players --player Kestrel --tab evidence --option replay=35side".split()], []),
+    ("replay-space", [*"--page players --player Kestrel --tab evidence --option replay=35space".split()], []),
+    ("replay-space-eyes", [*"--page players --player Kestrel --tab evidence --option replay=35suspect".split()], []),
     ("replay-playing", [*"--page players --player Morrow --tab evidence --option replay=35 --frames 90".split()], ["40 key 32"]),
     ("replay-half-screen", [*"--page players --player Kestrel --tab evidence --option replay=35 --size 960x1080".split()], []),
     ("player-behavior", ["--page", "players", "--player", "Kestrel", "--tab", "behavior"], []),

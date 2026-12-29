@@ -358,7 +358,7 @@ impl Core {
             trial_alerts: self.on("alerts.trial"),
             combat: self.combat.rules(),
         });
-        self.host.set_replays(self.on("data.replays"));
+        self.host.set_replays(crate::declarations::replays(&self.settings));
         crate::compatibility::allow(self.on("general.compatibility") && self.on("ui.onboarded"));
         crate::new_version::allow(self.on("mod.looksForUpdates") && self.on("ui.onboarded"));
         crate::new_version::fetch_by_itself(self.on("mod.updatesItself") && !self.host.query_state().in_match);

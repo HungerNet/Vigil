@@ -8,6 +8,7 @@ use crate::parts::engine::{LogLine, RustEngine};
 use crate::parts::engine::{QUERY_ALERTS, QUERY_PLAYERS, QUERY_STATE};
 use std::path::PathBuf;
 use vigil_detection::body::Body;
+use vigil_detection::engine::clips::Span;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
@@ -293,7 +294,7 @@ pub struct EngineHost {
     declaration: String,
     config: EngineConfig,
     rules: Rules,
-    replays: bool,
+    replays: Option<Span>,
     bodies: Vec<(i32, Body)>,
     revision: u64,
     state_rev: u64,
@@ -342,7 +343,7 @@ impl EngineHost {
             declaration: String::new(),
             config,
             rules: Rules::default(),
-            replays: false,
+            replays: None,
             bodies: Vec::new(),
             revision: 1,
             state_rev: 0,
@@ -397,11 +398,11 @@ impl EngineHost {
         self.rules = rules;
     }
 
-    /// Whether the engine keeps the seconds around its evidence, for the evidence replays.
-    pub fn set_replays(&mut self, on: bool) {
-        if self.replays != on {
-            self.replays = on;
-            self.rust.set_replays(on);
+    /// How many seconds around its evidence the engine keeps, for the evidence replays.
+    pub fn set_replays(&mut self, span: Option<Span>) {
+        if self.replays != span {
+            self.replays = span;
+            self.rust.set_replays(span);
         }
     }
 

@@ -1,5 +1,7 @@
-//! The replay of a piece of evidence: the seconds around it from above or from the side, with both players, where they looked, and each hit.
+//! The replay of a piece of evidence: the seconds around it from above, from the side or in 3D ([`space`]), with both players, where they looked, and each hit.
 //! The engine keeps these seconds (`vigil_detection::engine::clips`); this only draws them.
+
+pub mod space;
 
 use vigil_detection::evidence::{Evidence, Text};
 use vigil_detection::session::PlayerRecord;
@@ -42,8 +44,9 @@ pub struct Replay {
     pub playing: bool,
     /// Of [`SPEEDS`].
     pub speed: i32,
-    /// 0 from above, 1 from the side.
+    /// 0 from above, 1 from the side, 2 in 3D.
     pub side: i32,
+    pub camera: space::Camera,
 }
 
 /// For these the height says more than the direction.
@@ -508,7 +511,9 @@ fn open(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
         at: maxf(0.0, at as f32 - LEAD),
         playing: true,
         speed: ctx.state.replay.speed,
-        side: i32::from(side),
+        // (Whoever watched the last one in 3D wants the next one so as well.)
+        side: if ctx.state.replay.side == 2 { 2 } else { i32::from(side) },
+        camera: space::Camera::on(ctx.state.replay.camera.seat),
     };
 }
 
@@ -594,8 +599,8 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
         st.evidence = 0;
         return true;
     }
-    let ways = ["From above".to_string(), "From the side".to_string()];
-    let ways_w = 210.0;
+    let ways = ["From above".to_string(), "From the side".to_string(), "3D".to_string()];
+    let ways_w = 270.0;
     segmented(
         ui,
         hash_id("replay-side"),
@@ -691,13 +696,34 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
     }
 
     let scene = Rect::new(x, area.y + 56.0, w, row_y - 10.0 - area.y - 56.0);
-    draw_scene(ui, clip, view, st.at, scene);
+    if st.side == 2 {
+        in_space(ui, clip, view, st, scene);
+    } else {
+        draw_scene(ui, clip, view, st.at, scene);
+    }
     if between(&clip.actors[0].places, st.at).is_none() {
         let l = format!("{} was out of sight", s(&p.name));
         txta(ui, ty::SMALL, scene.cx(), scene.cy() - 8.0, &l, t.text_muted, Align::Center, scene.w - 20.0);
         draw_icon(&mut ui.r, Icon::Eye, scene.cx() - 10.0, scene.cy() - 34.0, 20.0, t.text_faint, 1.6);
     }
     true
+}
+
+/// The clip in 3D, with whose eyes it is seen through, and how the camera moves.
+fn in_space(ui: &mut Ui, clip: &Clip, view: View, st: &mut Replay, scene: Rect) {
+    let t = ui.th();
+    let row = Rect::new(scene.x, scene.y, minf(300.0, scene.w), 30.0);
+    let mut seat = space::SEATS.iter().position(|(s, _)| *s == st.camera.seat).unwrap_or(0) as i32;
+    let names = space::SEATS.map(|(_, name)| name.to_string());
+    if segmented(ui, hash_id("replay-seat"), row, &names, &mut seat) {
+        st.camera.seat = space::SEATS[seat.clamp(0, 3) as usize].0;
+    }
+    let free = st.camera.seat == space::Seat::Free;
+    let how = if free { "Drag to look, WASD and Q E to fly" } else { "Free: fly on from here" };
+    let how_x = row.r() + 14.0;
+    txta(ui, ty::SMALL, how_x, scene.y + 7.0, how, t.text_faint, Align::Left, maxf(0.0, scene.r() - how_x));
+    let rc = Rect::new(scene.x, scene.y + 38.0, scene.w, scene.h - 38.0);
+    space::draw(ui, clip, view.partner, &mut st.camera, st.at, rc);
 }
 
 #[cfg(test)]

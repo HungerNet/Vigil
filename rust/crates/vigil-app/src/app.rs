@@ -885,10 +885,19 @@ impl App {
         } else if option == "details" {
             st.inspector_details = true;
         } else if let Some(rest) = option.strip_prefix("replay=") {
-            // Which tick; "side" after it: from the side.
+            // Which tick; "side" after it: from the side; "space", "behind", "suspect" or "target": in 3D.
             let (player, evidence) = (st.selected_player.clone(), crate::pages::replay::LATEST);
-            let (at, side) = (num(rest) as f32, i32::from(rest.ends_with("side")));
-            st.replay = crate::pages::replay::Replay { player, evidence, at, side, ..Default::default() };
+            use crate::pages::replay::{Replay, space};
+            let seats = [
+                ("space", space::Seat::Free),
+                ("behind", space::Seat::Behind),
+                ("suspect", space::Seat::Suspect),
+                ("target", space::Seat::Target),
+            ];
+            let seat = seats.iter().find(|(name, _)| rest.ends_with(name)).map(|(_, seat)| *seat);
+            let (at, side) = (num(rest) as f32, if seat.is_some() { 2 } else { i32::from(rest.ends_with("side")) });
+            let camera = space::Camera::on(seat.unwrap_or_default());
+            st.replay = Replay { player, evidence, at, side, camera, ..Default::default() };
         }
     }
 

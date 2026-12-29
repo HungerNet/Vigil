@@ -1196,7 +1196,13 @@ ui.custom.dim	type=2	label=Backdrop dim	group=Theme editor	advanced=0	deferred=0
 	tooltip=How much the game behind Vigil is darkened, or brightened in a light theme.
 	warning=
 data.replays	type=0	label=Evidence replays	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Keeps the seconds around each piece of evidence, so that you can watch them again from above. Only while Vigil runs, in at most 12 MB of memory, and in the profiles that you save or that a past match keeps.
+	tooltip=Keeps the seconds around each piece of evidence, so that you can watch them again, from above or in 3D. Only while Vigil runs, in at most 32 MB of memory, and in the profiles that you save or that a past match keeps.
+	warning=
+data.replayBefore	type=2	label=Seconds before evidence	group=Data	advanced=0	deferred=0	def=10	textDef=	range=3,30,1,0, s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How much of what came before a piece of evidence its replay shows. Longer replays take more memory, so fewer of them are kept.
+	warning=
+data.replayAfter	type=2	label=Seconds after evidence	group=Data	advanced=0	deferred=0	def=5	textDef=	range=1,30,1,0, s	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How much of what came after it. While more evidence follows, a replay goes on, for a minute at the most.
 	warning=
 data.matches	type=0	label=Match history	group=Data	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Remembers your last 500 matches: server, length, and who was detected. They stay on your computer.

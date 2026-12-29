@@ -12,6 +12,7 @@ use super::{Failed, Given, Part, View, at_most, library};
 use crate::sys::wide;
 use std::path::Path;
 use vigil_detection::body::{self, Body};
+use vigil_detection::engine::clips::Span;
 use vigil_detection::rules::Rules;
 use vigil_formats::config::{EngineConfig, Schema};
 use vigil_formats::trace::WorldFrame;
@@ -192,11 +193,11 @@ impl RustEngine {
         self.tell(ops::ENGINE_SET_PATHS, "the file paths", inputs, |e| e.set_paths(history, marks, journal))
     }
 
-    /// Whether the engine keeps the seconds around what it counts ([`vigil_detection::engine::clips`]). Nothing that it finds depends
+    /// How many seconds the engine keeps around what it counts ([`vigil_detection::engine::clips`]). Nothing that it finds depends
     /// on this, so it is not on the tape.
-    pub fn set_replays(&mut self, on: bool) {
+    pub fn set_replays(&mut self, span: Option<Span>) {
         let _ = self.part.enter(|e| {
-            e.engine_mut().set_replays(on);
+            e.engine_mut().set_replays(span);
             Ok(())
         });
     }

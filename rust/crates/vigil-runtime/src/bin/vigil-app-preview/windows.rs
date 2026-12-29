@@ -1137,7 +1137,7 @@ pub fn main() -> ExitCode {
             p.engine.set_config(&config);
             let trial_alerts = p.settings.find("alerts.trial").is_some_and(|s| s.b());
             p.engine.set_rules(Rules { trial_alerts, ..rules });
-            p.engine.set_replays(p.settings.find("data.replays").is_some_and(|s| s.b()));
+            p.engine.set_replays(vigil_runtime::declarations::replays(&p.settings));
         }
         *identity.lock().unwrap_or_else(PoisonError::into_inner) = identity_config(&p.settings);
     };

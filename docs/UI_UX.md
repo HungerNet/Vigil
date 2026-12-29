@@ -124,7 +124,7 @@ automatically on light surfaces to keep contrast.
 
 ## Replays and cards
 
-- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, from above or from the side: where the suspect and the target
+- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, from above, from the side or in 3D (`replay/space.rs`: simple figures on the ground somebody stood on, a camera that flies freely, follows the suspect, or sees through the eyes of either): where the suspect and the target
   stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. One click opens it: "Replay" at a player on the
   Overview (their latest evidence), the play symbol at the strongest evidence of a profile's Summary, "Watch the latest replay" in the search, and "Watch replay" at each
   observation. The buttons say "Replay", because "watch" alone means the watchlist. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read
