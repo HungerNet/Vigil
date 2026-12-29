@@ -49,6 +49,8 @@ pub enum Act {
     NewSession,
     OpenDataFolder,
     ReplayIntro,
+    /// A player, and which of their evidence.
+    Replay(Text, u64),
     MoveOverlay,
     Monitoring(bool),
     AddByName,
@@ -422,6 +424,20 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         r(ACTIONS, Icon::Play, "Replay the introduction".into(), "The first-run tour".into(), Act::ReplayIntro),
         "onboarding tour help tutorial",
     );
+    let watched = e.session().players().iter().filter_map(|p| Some((p, crate::pages::replay::latest(p)?)));
+    if let Some((p, ev)) = watched.max_by(|a, b| a.1.time_ms.total_cmp(&b.1.time_ms)) {
+        add(
+            &mut out,
+            r(
+                ACTIONS,
+                Icon::Play,
+                "Watch the latest replay".into(),
+                format!("{} \u{b7} {}", s(&p.name), s(&ev.summary)),
+                Act::Replay(p.key.clone(), ev.id),
+            ),
+            "evidence clip watch again rewatch video",
+        );
+    }
     {
         let mon = ctx.settings.get_bool("general.monitoring", true);
         add(
@@ -567,6 +583,12 @@ pub fn run(ctx: &mut Ctx<'_>, act: Act) {
             ctx.state.add_open = true;
             ctx.ui.focus = hash_id("picker-field");
             ctx.ui.kb_focus = ctx.ui.focus;
+        }
+        Act::Replay(key, id) => {
+            let e = ctx.e;
+            if let Some(p) = e.session().players().iter().find(|p| p.key == key) {
+                crate::pages::replay::watch(ctx, p, id);
+            }
         }
         Act::Evidence(key, id) => {
             ctx.open_player(&key, ProfileTab::Evidence);

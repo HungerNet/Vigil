@@ -125,7 +125,9 @@ automatically on light surfaces to keep contrast.
 ## Replays and cards
 
 - **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, from above or from the side: where the suspect and the target
-  stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read
+  stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. One click opens it: "Replay" at a player on the
+  Overview (their latest evidence), the play symbol at the strongest evidence of a profile's Summary, "Watch the latest replay" in the search, and "Watch replay" at each
+  observation. The buttons say "Replay", because "watch" alone means the watchlist. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read
   anyway, in 12 MB of memory at most for all players together; no check reads them. A saved or exported profile holds them, too.
 - **Evidence card** (`vigil-app/src/evidence_card.rs`): one click draws a picture of 1280×720 in the user's theme, with the player's name, Vigil's confidence, the strongest evidence, a still of the replay
   and the date. It is saved to `cards`, and on Windows copied as well, to be pasted.

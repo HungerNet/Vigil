@@ -9,14 +9,15 @@ use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::widgets::{
-    ButtonKind, Id, Ui, begin_scroll, button, card, chip_width, empty_state, end_scroll, format_number,
-    hash_bytes_seed, hash_id, mix_id, section_header, segmented,
+    ButtonKind, Id, Ui, begin_scroll, button, button_width, card, chip_width, empty_state, end_scroll, format_number,
+    hash_bytes_seed, hash_id, icon_button, mix_id, section_header, segmented,
 };
 
 use crate::common::{
     HealthLevel, ago_label, beta, beta_checks, check_icon, compute_health, health_color, page_header, page_purpose,
     player_avatar, presence_label, set_beta, sorted_players, sparkline,
 };
+use crate::pages::replay;
 use crate::state::{Ctx, Page, ProfileTab, lh, s, tw, txt, txta};
 use crate::suspicion::{mark_chip, mark_chip_width, marks_of, suspicion_label};
 
@@ -274,6 +275,24 @@ fn player_row(ctx: &mut Ctx<'_>, p: &PlayerRecord, why: &Reason, row: Rect) {
         sparkline(ui, chart, &p.suspicion_history, t1 - 5.0 * 60e3, t1, sev, true);
         rx -= 140.0;
     }
+    // The seconds around the latest evidence, one click away.
+    if let Some(ev) = replay::latest(p) {
+        let wide = row.w >= 760.0;
+        let w = if wide { button_width(ctx.ui, "Replay", true) } else { 30.0 };
+        let b = Rect::new(rx - w, row.cy() - 15.0, w, 30.0);
+        let wid = mix_id(id, 2);
+        let pressed = if wide {
+            button(ctx.ui, wid, b, "Replay", ButtonKind::Secondary, Some(Icon::Play))
+        } else {
+            icon_button(ctx.ui, wid, b, Icon::Play, "", false)
+        };
+        ctx.ui.tooltip(mix_id(id, 3), &b, format!("Watch replay: {}", s(&ev.summary)));
+        if pressed {
+            replay::watch(ctx, p, ev.id);
+        }
+        rx -= w + 14.0;
+    }
+    let ui = &mut *ctx.ui;
 
     // Who, which checks, and why.
     let x = row.x + 68.0;

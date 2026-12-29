@@ -403,6 +403,16 @@ impl AppState {
             }
     }
 
+    /// The Evidence tab of the profile that is on the page, a player's or a saved one's, with this evidence.
+    pub fn show_evidence(&mut self, id: u64) {
+        match self.page {
+            Page::Records | Page::Matches => self.snapshot_tab = ProfileTab::Evidence,
+            _ => self.profile_tab = ProfileTab::Evidence,
+        }
+        self.selected_evidence = id;
+        self.selected_detection = 0;
+    }
+
     pub fn current(&self) -> NavEntry {
         NavEntry {
             page: self.page,

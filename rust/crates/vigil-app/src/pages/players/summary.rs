@@ -1,8 +1,9 @@
 //! The tab Summary: confidence over the session, what drives it, milestones, the strongest evidence.
 
 use crate::common::{ago_label, check_icon, confidence_trend, sparkline, trend_label};
+use crate::pages::replay;
 use crate::plain;
-use crate::state::{Ctx, ProfileTab, lh, s, tw, txt, txta};
+use crate::state::{Ctx, lh, s, tw, txt, txta};
 use std::collections::BTreeMap;
 use vigil_detection::evidence::Evidence;
 use vigil_detection::msvcsort;
@@ -13,7 +14,8 @@ use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::theme::Theme;
 use vigil_ui::widgets::{
-    card, chip, chip_width, format_clock, format_number, hash_id, hash_id_seed, meter, mix_id, section_header,
+    card, chip, chip_width, format_clock, format_number, hash_id, hash_id_seed, icon_button, meter, mix_id,
+    section_header,
 };
 
 #[derive(Clone)]
@@ -292,7 +294,8 @@ fn top_evidence(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let ind = &base.indicators[e.indicator as usize];
         let what = plain::what(base.id, ind.id).unwrap_or(ind.name);
         let summary = s(&e.summary);
-        let w = rc.w - 52.0;
+        let kept = p.clip_at(e.tick).is_some();
+        let w = rc.w - 52.0 - if kept { 32.0 } else { 0.0 };
         let fonts = &mut ctx.ui.fonts;
         let heads = fonts.wrap(&ty::SMALL_STRONG, what, w).len().clamp(1, 2) as f32;
         let lines = fonts.wrap(&ty::SMALL, &summary, w).len().clamp(1, 2) as f32;
@@ -305,20 +308,26 @@ fn top_evidence(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         let rid = mix_id(hash_id("top-ev"), e.id);
         let (clicked, h, _) = ctx.ui.pressable(rid, &row);
         if clicked {
-            ctx.state.profile_tab = ProfileTab::Evidence;
-            ctx.state.selected_evidence = e.id;
-            ctx.state.selected_detection = 0;
+            ctx.state.show_evidence(e.id);
+        }
+        if h {
+            ctx.ui.r.round_rect(row, 9.0, t.surface_hover);
+        }
+        if kept {
+            let b = Rect::new(row.r() - 34.0, row.y + 5.0, 28.0, 28.0);
+            if icon_button(ctx.ui, mix_id(rid, 2), b, Icon::Play, "Watch replay", false) {
+                replay::watch_here(ctx, p, e.id);
+            }
         }
         let ui = &mut *ctx.ui;
-        if h {
-            ui.r.round_rect(row, 9.0, t.surface_hover);
-        }
         ui.r.circle(row.x + 14.0, row.y + 14.0, 4.0, t.severity(e.confidence_after));
         let (r, x) = (&mut ui.r, row.x + 28.0);
         ui.fonts.draw_wrapped(r, &ty::SMALL_STRONG, x, row.y + 6.0, w, what, t.text, 1.0, 2);
         ui.fonts.draw_wrapped(r, &ty::SMALL, x, row.y + 8.0 + heads * line_h, w, &summary, t.text_muted, 1.0, 2);
         let strength = format_number(f64::from(e.weight * e.severity), 2);
-        ui.tooltip(mix_id(rid, 1), &row, format!("{} \u{b7} {} \u{b7} strength {strength}", base.name, ind.name));
+        // (Not under the button, which says what it does itself.)
+        let said = Rect::new(row.x, row.y, row.w - if kept { 36.0 } else { 0.0 }, row.h);
+        ui.tooltip(mix_id(rid, 1), &said, format!("{} \u{b7} {} \u{b7} strength {strength}", base.name, ind.name));
         y += row_h + 2.0;
     }
 }

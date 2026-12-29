@@ -1,7 +1,7 @@
 //! The replay of a piece of evidence: the seconds around it from above or from the side, with both players, where they looked, and each hit.
 //! The engine keeps these seconds (`vigil_detection::engine::clips`); this only draws them.
 
-use vigil_detection::evidence::Text;
+use vigil_detection::evidence::{Evidence, Text};
 use vigil_detection::session::PlayerRecord;
 use vigil_detection::types::{BoxAabb, Vec3, angle_outside_box, look_vector, wrap_degrees};
 use vigil_formats::clip::{Clip, HERE, HURT, Hit, INVISIBLE, ON_GROUND, Place, SNEAKS, SWINGS};
@@ -15,7 +15,7 @@ use vigil_ui::widgets::{
     slider, vk,
 };
 
-use crate::state::{Ctx, s, tw, txt, txta};
+use crate::state::{Ctx, ProfileTab, s, tw, txt, txta};
 
 /// Ticks of one second, how long a hit stays on the picture, and how long a trail is.
 const SECOND: f32 = 20.0;
@@ -489,23 +489,50 @@ fn readings(clip: &Clip, view: View, at: f32) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// "Watch replay" where the seconds around the evidence are kept: opens it, from the best side.
+/// The latest evidence of this player that can be watched.
+pub fn latest(p: &PlayerRecord) -> Option<&Evidence> {
+    if p.clips.is_empty() {
+        return None;
+    }
+    p.evidence.iter().rev().find(|e| p.clip_at(e.tick).is_some())
+}
+
+/// Opens the replay of this evidence, from the best side. The Evidence tab of its player shows it.
+fn open(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    let Some(ev) = p.evidence.iter().find(|e| e.id == evidence) else { return };
+    let Some(at) = p.clip_at(ev.tick).and_then(|c| c.index_of(ev.tick)) else { return };
+    let side = better_from_the_side(ctx.e.checks()[ev.check as usize].base.id);
+    ctx.state.replay = Replay {
+        player: p.key.clone(),
+        evidence,
+        at: maxf(0.0, at as f32 - LEAD),
+        playing: true,
+        speed: ctx.state.replay.speed,
+        side: i32::from(side),
+    };
+}
+
+/// The same from the Summary of the profile that is on the page, which may be a saved one.
+pub fn watch_here(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    ctx.state.show_evidence(evidence);
+    open(ctx, p, evidence);
+}
+
+/// The same from any other place: goes to the player first.
+pub fn watch(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
+    ctx.open_player(&p.key, ProfileTab::Evidence);
+    ctx.state.selected_evidence = evidence;
+    open(ctx, p, evidence);
+}
+
+/// "Watch replay" where the seconds around the evidence are kept.
 pub fn watch_button(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64, x: f32, y: f32) -> Option<f32> {
     let ev = p.evidence.iter().find(|e| e.id == evidence)?;
-    let clip = p.clip_at(ev.tick)?;
-    let at = clip.index_of(ev.tick)? as f32;
+    p.clip_at(ev.tick)?;
     let w = button_width(ctx.ui, "Watch replay", true);
     let rc = Rect::new(x, y, w, 30.0);
     if button(ctx.ui, hash_id("watch-replay"), rc, "Watch replay", ButtonKind::Secondary, Some(Icon::Play)) {
-        let side = better_from_the_side(ctx.e.checks()[ev.check as usize].base.id);
-        ctx.state.replay = Replay {
-            player: p.key.clone(),
-            evidence,
-            at: maxf(0.0, at - LEAD),
-            playing: true,
-            speed: ctx.state.replay.speed,
-            side: i32::from(side),
-        };
+        open(ctx, p, evidence);
     }
     Some(y + 30.0)
 }
@@ -699,6 +726,45 @@ mod tests {
             ],
             hits: vec![Hit { at: 5, by: 0, on: 2, reach: 3.9, allowed: 3.0, ..Hit::default() }],
             ..Clip::default()
+        }
+    }
+
+    /// "Replay" on the Overview: the latest evidence whose seconds are still kept, and no button where there is none.
+    #[test]
+    fn the_latest_that_can_be_watched() {
+        let evidence = |id, tick| Evidence {
+            id,
+            tick,
+            time_ms: tick as f64 * 50.0,
+            check: 0,
+            indicator: 0,
+            weight: 1.0,
+            severity: 1.0,
+            contribution: 0.0,
+            confidence_after: 0.0,
+            summary: Text::new(),
+            detail: Text::new(),
+            target: Text::new(),
+            values: Vec::new(),
+            envelope: Default::default(),
+        };
+        let mut p = PlayerRecord::default();
+        p.evidence.extend([evidence(1, 5), evidence(2, 12), evidence(3, 400)]);
+        assert!(latest(&p).is_none(), "nothing was kept");
+        p.clips.push_back(clip());
+        assert_eq!(latest(&p).map(|e| e.id), Some(2), "the third is in no clip");
+    }
+
+    /// A saved profile stays on its page, and does not lead to the player of now.
+    #[test]
+    fn evidence_opens_in_the_profile_on_the_page() {
+        use crate::state::{AppState, Page};
+        for (page, saved) in [(Page::Players, false), (Page::Records, true), (Page::Matches, true)] {
+            let mut st = AppState { page, selected_detection: 7, ..AppState::default() };
+            st.show_evidence(3);
+            assert_eq!((st.page, st.selected_evidence, st.selected_detection), (page, 3, 0));
+            assert_eq!(st.snapshot_tab == ProfileTab::Evidence, saved);
+            assert_eq!(st.profile_tab == ProfileTab::Evidence, !saved);
         }
     }
 
