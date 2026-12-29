@@ -140,7 +140,7 @@ VIEWS = [
     ("onboarding-mod", ["--onboarding", "4", "--rules", "26.4.1 modern", "--game", "mod vanilla fabric 26.4.1"], []),
     ("discord-offer", ["--page", "overview"], ["0 set ui.discordSeen 0"]),
     ("discord-offer-small", ["--page", "players", "--size", "854x480"], ["0 set ui.discordSeen 0"]),
-    ("settings-discord", ["--page", "settings", "--section", "discord"],
+    ("settings-discord-on", ["--page", "settings", "--section", "discord"],
      ["0 set discord.presence 1"]),
     ("hint-overview", ["--page", "overview"], ["0 set ui.hintsSeen 0"]),
     ("hint-players", ["--page", "players", "--player", "Kestrel"], ["0 set ui.hintsSeen 0"]),
@@ -163,7 +163,7 @@ VIEWS = [
 ] + [
     (f"settings-{s.replace(' & ', '-').replace(' ', '-')}", ["--page", "settings", "--section", s], [])
     for s in ("general", "servers", "players", "alerts", "on screen", "suspect highlight", "sounds",
-              "appearance", "accessibility", "keybinds", "replays", "data", "recordings", "discord", "updates", "advanced", "about")
+              "appearance", "accessibility", "keybinds", "replays", "data", "storage", "recordings", "discord", "updates", "advanced", "about")
 ] + [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
