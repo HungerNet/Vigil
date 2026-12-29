@@ -690,7 +690,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         &Rect::new(bx, by, b1, 32.0),
         format!(
             "Records what Vigil sees: positions, hits, items and the chat. It stays on your computer. It stops by itself after {} minutes or \
-             {} MB; Settings \u{2192} Data changes that.",
+             {} MB; Settings \u{203a} Data changes that.",
             limit("data.recordMinutes"),
             limit("data.recordSize"),
         ),
@@ -1227,7 +1227,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry + 2.0,
             inr.w,
-            "No analytics or telemetry. Online only for the above and what Settings \u{203a} Data has switched on.",
+            "No analytics or telemetry. Online only for the above and what Settings \u{203a} Online & Discord has switched on.",
             t.text_faint,
             3.0,
             0,

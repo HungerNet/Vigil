@@ -104,10 +104,10 @@ WORKFLOWS = {
         click(6, 910, 520)               # the Dusk theme
         + click(14, 1067, 653)           # an accent
         + ["20 move 900 600", "21 wheel -12"]
-        + click(42, 1240, 839)           # the blur slider
+        + click(42, 1240, 850)           # the blur slider
         + ["50 key 37", "52 key 37", "54 key 39 shift"]  # the focused slider by keyboard: steps away from
         #                                        # its ends (a step's size shows), then Shift: 10 steps
-        + click(60, 1230, 743),          # the interface scale (deferred until release)
+        + click(60, 1230, 789),          # the interface scale (deferred until release)
         [("settings.txt", "ui.theme = 6"), ("settings.txt", "ui.scale = 1.5\n"), ("settings.txt", "ui.blur = 2.")],
     ),
     "settings-theme-editor": (
@@ -118,7 +118,7 @@ WORKFLOWS = {
         [("settings.txt", "ui.theme = 9"), ("settings.txt", "ui.custom.hue = 132")],
     ),
     "settings-server-list": (
-        ["--page", "settings", "--section", "general"],
+        ["--page", "settings", "--section", "servers"],
         ["5 move 900 600", "6 wheel -12"]
         + click(40, 1000, 448) + ["46 char Survival.example.net:25565", "50 key 13"]
         + click(60, 809, 448)            # PvP
@@ -126,21 +126,20 @@ WORKFLOWS = {
         [("settings.txt", "servers.smp = 0 text survival.example.net\n"), ("settings.txt", "servers.pvp = 0 text duels.example.net\n")],
     ),
     "settings-alerts": (
-        ["--page", "settings", "--section", "alerts"],
-        click(6, 1218, 745) + click(30, 1107, 896)       # Notification position: Bottom left
-        + click(50, 1250, 649)           # the duration slider
-        + click(58, 1342, 649)           # its value: typed
+        ["--page", "settings", "--section", "on screen"],
+        click(6, 1218, 467) + click(30, 1107, 618)       # Notification position: Bottom left
+        + click(50, 1250, 398)           # the duration slider
+        + click(58, 1342, 398)           # its value: typed
         + ["64 key 8", "65 key 8", "66 key 8", "67 key 8", "68 key 8", "70 char 9.5", "74 key 13"]
-        + click(78, 1328, 831)           # Notification size: Detailed
-        + ["84 move 900 700", "85 wheel -12"]
-        + click(130, 1081, 734),         # Match briefing: Off
+        + click(78, 1328, 544)           # Notification size: Detailed
+        + click(100, 500, 364)            # the tab Alerts
+        + click(130, 1081, 552),         # Match briefing: Off
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
     ),
     "move-overlay": (                    # Both are dragged, then one moved on with the arrow keys; Escape goes back to the settings.
-        ["--page", "settings", "--section", "alerts"],
-        ["5 move 900 700", "6 wheel -12"]
-        + click(50, 1300, 848)
+        ["--page", "settings", "--section", "on screen"],
+        click(50, 1300, 649)
         + ["90 move 1400 50", "92 down 1400 50", "94 move 900 500", "96 move 500 600", "98 up 500 600",
            "102 move 800 100", "104 down 800 100", "106 move 805 700", "108 move 805 960", "110 up 805 960",
            "114 key 9", "118 key 39", "120 key 39 shift", "130 key 27", "150 trace state"],
@@ -151,14 +150,14 @@ WORKFLOWS = {
         ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
         + click(60, 815, 871)            # Reset all advanced settings
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
-        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 8 ")],
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 13 ")],
     ),
     "settings-own-servers": (
-        ["--page", "settings", "--section", "general"],
+        ["--page", "settings", "--section", "servers"],
         ["5 move 900 600", "6 wheel -12"]
-        + click(40, 808, 624) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
-        + click(90, 1335, 382)           # PvP
-        + click(98, 1000, 534) + ["104 char play.example.net:25565", "108 key 13", "112 char 10.0.0.7", "116 key 13"],
+        + click(40, 808, 604) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
+        + click(90, 1335, 606)           # PvP
+        + click(98, 1000, 758) + ["104 char play.example.net:25565", "108 key 13", "112 char 10.0.0.7", "116 key 13"],
         [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
     ),
     "keybind-capture": (
@@ -228,10 +227,10 @@ WORKFLOWS = {
         [("actions.txt", "report Lowhop_: Speed")],
     ),
     "report-command": (                  # a server's own command, typed
-        ["--page", "settings", "--section", "general"],
+        ["--page", "settings", "--section", "servers"],
         ['1 set servers.own|{"profiles":[{"name":"Friends","kind":"smp","addresses":["example.net"]}]}', "5 move 900 600", "6 wheel -12"]
-        + click(40, 900, 562) + ["50 move 900 500", "51 wheel -12"]
-        + click(90, 1303, 420) + click(110, 1000, 464) + ["116 char ticket {player}"],
+        + click(40, 900, 617) + ["50 move 900 500", "51 wheel -12"]
+        + click(90, 1303, 649) + click(110, 1000, 693) + ["116 char ticket {player}"],
         [("settings.txt", '"report":"/ticket <player>"')],
     ),
     "match-summary": (                   # a player is reported, the menu closes, and the server says that the match is over
@@ -291,7 +290,7 @@ WORKFLOWS = {
     ),
     "discord-offer-choose": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
-        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 7 ")],
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 12 ")],
     ),
     "discord-offer-no": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),

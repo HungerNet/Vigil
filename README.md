@@ -153,12 +153,12 @@ public profile service who owns a skin, and the number denicker (needs your own 
 Everything else stays on your computer.
 
 Once a day, Vigil gets the newest [list of what it works with](docs/COMPATIBILITY.md) from this project on GitHub, for the Status page. It sends
-nothing about you, and Settings → Data switches it off.
+nothing about you, and Settings → Online & Discord switches it off.
 
 An installed Vigil can look for a new version every few hours: it fetches one small file from this project's releases on GitHub
 and sends nothing about you. You are asked before, and the menu of Vigil's icon switches it off. On Windows, Vigil then takes the new version
 from the same place once you choose **Update**, but only if it is signed with this project's own key. On Linux and macOS it opens the download page.
-Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Data switches it off. It takes the new version when you choose
+Vigil Mod asks for a small file of the same kind every few hours of play; Settings → Online & Discord switches it off. It takes the new version when you choose
 **Update to …**, or by itself if you switched that on, and starts only one that is signed with the same key.
 
 Everything in full, also what is stored where and how to delete it: [privacy policy](docs/PRIVACY.md).

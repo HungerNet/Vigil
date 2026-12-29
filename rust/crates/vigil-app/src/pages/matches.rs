@@ -22,7 +22,7 @@ use crate::state::{Ctx, Page, ProfileTab, play, s, txt, txta};
 use crate::suspicion::{HaloStyle, mark_chip, marks_of, player_halo, suspicion_label};
 
 /// From one row of the list to the next.
-const ROW: f32 = 58.0;
+pub(super) const ROW: f32 = 58.0;
 
 /// "1 match", "12 matches".
 fn count_of(n: usize, one: &str, many: &str) -> String {
@@ -36,7 +36,7 @@ fn fits(m: &PastMatch, query: &str) -> bool {
 }
 
 /// A row that can be chosen: its ground, as the other lists have it. Whether it was clicked.
-fn row_ground(ctx: &mut Ctx<'_>, id: u64, row: &Rect, selected: bool) -> bool {
+pub(super) fn row_ground(ctx: &mut Ctx<'_>, id: u64, row: &Rect, selected: bool) -> bool {
     let t = ctx.ui.th();
     let (clicked, h, _) = ctx.ui.pressable(id, row);
     let to = if selected { 1.0 } else { f32::from(u8::from(h)) * 0.5 };
@@ -49,7 +49,7 @@ fn row_ground(ctx: &mut Ctx<'_>, id: u64, row: &Rect, selected: bool) -> bool {
 }
 
 /// The arrow keys, while the keyboard is in the list or nowhere: which row they lead to. It is scrolled into sight.
-fn arrows(ui: &mut Ui, rows: &[u64], at: Option<usize>, sid: u64, height: f32) -> Option<usize> {
+pub(super) fn arrows(ui: &mut Ui, rows: &[u64], at: Option<usize>, sid: u64, height: f32) -> Option<usize> {
     if ui.focus != 0 || ui.modal || !(ui.kb_focus == 0 || rows.contains(&ui.kb_focus)) {
         return None;
     }
@@ -477,7 +477,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     if ctx.records.matches.list().is_empty() {
         card(ctx.ui, main, false, -1.0);
         let body = if on {
-            "When a match ends, it appears here: how long it was, whom Vigil flagged, and what it had on them, to watch again later. It stays on this computer."
+            "Matches appear here when they end. They stay on this computer."
         } else {
             "The match history is switched off."
         };

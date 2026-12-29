@@ -183,7 +183,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             view,
             Icon::Target,
             "Nobody stands out",
-            "Vigil watches every player you can see during a game. Whoever does not play like vanilla Minecraft appears here, with the reason.",
+            "Whoever plays suspiciously in your game appears here.",
         );
         return;
     }

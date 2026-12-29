@@ -1,4 +1,4 @@
-//! Settings → General → Your servers: the addresses that Vigil observes on, one to a row, and the profiles for a server with a name of its own.
+//! Settings → Servers: the addresses that Vigil observes on, one to a row, and the profiles for a server with a name of its own.
 
 use vigil_formats::servers::{self, Combat, Kind, Profile, Profiles};
 use vigil_ui::cpp::{maxf, minf};
@@ -184,8 +184,7 @@ fn addresses(ctx: &mut Ctx<'_>, server: &str, x: f32, y: f32, w: f32) -> f32 {
             .is_none();
 
     let (left, inner) = (x + 22.0, w - 44.0);
-    let about = "Vigil observes on these whatever \u{201c}Run outside Hypixel\u{201d} says: on an SMP as soon as you join, on a PvP server \
-                 from the first hit on. example.net also stands for play.example.net.";
+    let about = "SMP: checks run as soon as you join. PvP: from the first hit on. example.net also stands for play.example.net.";
     let ui = &mut *ctx.ui;
     let about_h = ui.fonts.wrap(&ty::SMALL, about, inner).len() as f32 * (lh(ui, ty::SMALL) + 2.0);
     let refused_h = if field.refused.is_empty() { 0.0 } else { 24.0 };
@@ -365,8 +364,7 @@ fn profiles(ctx: &mut Ctx<'_>, server: &str, x: f32, y: f32, w: f32) -> f32 {
     let heights: Vec<f32> = drafts.iter().zip(&missing).map(|(d, m)| height(d, m.is_some(), has_combat)).collect();
     let (left, inner) = (x + 22.0, w - 44.0);
     let ui = &mut *ctx.ui;
-    let about = "For a server that needs more than a list says: a name for Status, several addresses, how people fight there, or how to report a player. Profiles \
-                 come before the list above, the upper one first.";
+    let about = "For a name of its own, several addresses, combat rules or a report command. Profiles come before the list above.";
     let about_h = ui.fonts.wrap(&ty::SMALL, about, inner).len() as f32 * (lh(ui, ty::SMALL) + 2.0);
     let top = 44.0 + about_h + 12.0;
     let gaps = drafts.len() as f32 * 8.0;

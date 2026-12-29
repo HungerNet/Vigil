@@ -27,6 +27,7 @@ pub fn page_title(p: Page) -> &'static str {
         Page::Players => "Players",
         Page::Records => "Records",
         Page::Matches => "Matches",
+        Page::Replays => "Replays",
         Page::Checks => "Checks",
         Page::Utilities => "Utilities",
         Page::Settings => "Settings",
@@ -37,7 +38,7 @@ pub fn page_title(p: Page) -> &'static str {
 pub fn page_section(p: Page) -> &'static str {
     match p {
         Page::Overview => "Monitor",
-        Page::Players | Page::Records | Page::Matches => "Investigate",
+        Page::Players | Page::Records | Page::Matches | Page::Replays => "Investigate",
         Page::Checks | Page::Utilities | Page::Settings => "Configure",
         Page::Status => "System",
     }
@@ -45,14 +46,15 @@ pub fn page_section(p: Page) -> &'static str {
 
 pub fn page_purpose(p: Page) -> &'static str {
     match p {
-        Page::Overview => "What is happening right now.",
-        Page::Players => "Everyone Vigil has observed. Open a profile to investigate.",
-        Page::Records => "Players you confirmed, watch or exempted, and saved profiles. Kept across sessions.",
-        Page::Matches => "Your past matches, who was flagged in them, and how often that happens on each server.",
-        Page::Checks => "What Vigil looks for and how much evidence it needs before it speaks.",
-        Page::Utilities => "Optional helpers and identity tools. Turn on what you like.",
-        Page::Settings => "Alerts, scope, keybinds, appearance and data. Changes save automatically.",
-        Page::Status => "Whether Vigil is running correctly, and what each part is doing.",
+        Page::Overview => "This game, right now.",
+        Page::Players => "Everyone Vigil has seen.",
+        Page::Records => "Players you marked, and saved profiles.",
+        Page::Matches => "Past matches, and who was flagged.",
+        Page::Replays => "Watch the evidence again.",
+        Page::Checks => "What Vigil looks for, and how strictly.",
+        Page::Utilities => "Small helpers. Turn on what you like.",
+        Page::Settings => "Changes are saved right away.",
+        Page::Status => "Whether everything works.",
     }
 }
 
@@ -62,6 +64,7 @@ pub fn page_icon(p: Page) -> Icon {
         Page::Players => Icon::Players,
         Page::Records => Icon::Records,
         Page::Matches => Icon::History,
+        Page::Replays => Icon::Play,
         Page::Checks => Icon::Checks,
         Page::Utilities => Icon::Utilities,
         Page::Settings => Icon::Settings,

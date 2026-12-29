@@ -9,9 +9,9 @@ stays in one folder on your computer, and it asks the internet for four things o
 |---|---|---|---|---|
 | Skin denicker | A nicked player is in your game. Off until you turn it on | The account number that the player's skin names, normally once per player | Mojang (`sessionserver.mojang.com`), the service the game itself uses for skins | The first start and Utilities → Skin denicker |
 | Number denicker | A nicked player's final kill or bed is announced with its number. Off until you turn it on and enter your own Bordic key | That number, and your key | Bordic (`bordic.xyz`) | Utilities → Number denicker |
-| What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Data → Look up what Vigil works with. Vigil then shows the list it came with |
+| What Vigil works with | Once a day while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches [one file](../compatibility.json) of this project, which says how far Vigil was tried in each version of the game | GitHub (`raw.githubusercontent.com`) | The last page of the introduction, or Settings → Online & Discord → Look up what Vigil works with. Vigil then shows the list it came with |
 | Look for a new version | Every few hours while it waits in the background, or when you choose it. Only a Vigil that you installed, and only if you agreed when installing | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update** on Windows, it also fetches the new version from there; elsewhere a click opens the download page in your browser | GitHub (`github.com`) | The menu of Vigil's icon |
-| Look for a new version, Vigil Mod | Every few hours while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update to …**, or have switched on **Update by itself**, it also fetches the new version from there. **Get version …** opens the download page in your browser | GitHub (`github.com`) | The last page of the introduction, or Settings → Data → Tell me about new versions |
+| Look for a new version, Vigil Mod | Every few hours while the game runs, from the end of the introduction on. On until you turn it off | Nothing about you: it fetches a small file from this project's releases. If you then choose **Update to …**, or have switched on **Update by itself**, it also fetches the new version from there. **Get version …** opens the download page in your browser | GitHub (`github.com`) | The last page of the introduction, or Settings → Online & Discord → Tell me about new versions |
 
 Every request goes over HTTPS, names itself "Vigil", carries no cookies and says nothing about you. As with every request on the internet, the other side sees your
 internet address; what it does with it is written in its own policy
@@ -19,7 +19,7 @@ internet address; what it does with it is written in its own policy
 [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)).
 
 **Discord** is the one program on your computer that Vigil tells something, and only if you switch on **Show Vigil on Discord** (the introduction, or
-Settings → Data). Vigil itself sends nothing over the internet for it: it tells the Discord app beside it, which shows it on your profile to whoever can see your
+Settings → Online & Discord). Vigil itself sends nothing over the internet for it: it tells the Discord app beside it, which shows it on your profile to whoever can see your
 activity there, under [Discord's own policy](https://discord.com/privacy).
 
 | Switch | What Discord is told |
@@ -48,7 +48,7 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `history` | Players with something against them: names, sessions, detections, the highest suspicion; and whom you marked, with your notes. The first part is on from the start: Settings → Data → Player history |
 | `history/matches.json`, `matches` | Your past matches: when, how long, on which server and in which mode, and what Vigil had on the players it flagged. At most 500 matches, and the players of the latest ones (100 at most). On from the start: Settings → Data → Match history |
 | `cards` | Evidence cards that you saved: pictures with a player's name and Vigil's evidence |
-| `profiles`, `exports`, `imports` | Player records that you saved, exported or were given. With "Evidence replays" on (Settings → Data), a record also holds the seconds around each piece of evidence: where the players near it stood and looked, with their names |
+| `profiles`, `exports`, `imports` | Player records that you saved, exported or were given. With "Evidence replays" on (Settings → Replays), a record also holds the seconds around each piece of evidence: where the players near it stood and looked, with their names |
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |

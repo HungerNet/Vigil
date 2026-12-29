@@ -67,12 +67,29 @@ pub enum Pack {
     Marimba,
     Dusk,
     Tap,
+    Hush,
+    Ember,
+    Feather,
+    Pebble,
 }
 
 impl Pack {
-    pub const ALL: [Pack; 7] = [Pack::Soft, Pack::Velvet, Pack::Wood, Pack::Felt, Pack::Marimba, Pack::Dusk, Pack::Tap];
+    pub const ALL: [Pack; 11] = [
+        Pack::Soft,
+        Pack::Velvet,
+        Pack::Wood,
+        Pack::Felt,
+        Pack::Marimba,
+        Pack::Dusk,
+        Pack::Tap,
+        Pack::Hush,
+        Pack::Ember,
+        Pack::Feather,
+        Pack::Pebble,
+    ];
     /// As the settings list them.
-    pub const NAMES: [&'static str; 7] = ["Soft", "Velvet", "Wood", "Felt", "Marimba", "Dusk", "Tap"];
+    pub const NAMES: [&'static str; 11] =
+        ["Soft", "Velvet", "Wood", "Felt", "Marimba", "Dusk", "Tap", "Hush", "Ember", "Feather", "Pebble"];
 
     pub fn of(choice: i32) -> Pack {
         Pack::ALL[choice.clamp(0, Pack::ALL.len() as i32 - 1) as usize]
@@ -146,6 +163,46 @@ impl Pack {
                 noise_decay: 480.0,
                 round: round(3000.0, 0.0, 0.75),
                 ..even(&[[1.0, 1.0, 1.0], [2.4, 0.22, 3.0], [4.2, 0.07, 5.0]])
+            },
+            // The quietest: one soft tone and nothing else.
+            Pack::Hush => Timbre {
+                attack: 0.008,
+                pitch: 0.5,
+                decay: 1.5,
+                noise: 0.0,
+                noise_decay: 1.0,
+                round: round(900.0, 0.03, 0.5),
+                ..even(&[[1.0, 1.0, 1.0]])
+            },
+            // Low and warm.
+            Pack::Ember => Timbre {
+                attack: 0.006,
+                pitch: 0.42,
+                decay: 1.1,
+                noise: 0.03,
+                noise_decay: 120.0,
+                round: round(1500.0, 0.12, 0.5),
+                ..even(&[[1.0, 1.0, 1.0], [2.0, 0.14, 1.6], [3.0, 0.03, 3.0]])
+            },
+            // High and light.
+            Pack::Feather => Timbre {
+                attack: 0.007,
+                pitch: 0.9,
+                decay: 1.9,
+                noise: 0.05,
+                noise_decay: 200.0,
+                round: round(1700.0, 0.06, 0.36),
+                ..even(&[[1.0, 1.0, 1.0], [2.0, 0.06, 2.0]])
+            },
+            // Small and round.
+            Pack::Pebble => Timbre {
+                attack: 0.0015,
+                pitch: 0.95,
+                decay: 4.2,
+                noise: 0.08,
+                noise_decay: 500.0,
+                round: round(2400.0, 0.03, 0.42),
+                ..even(&[[1.0, 1.0, 1.0], [1.8, 0.15, 2.5]])
             },
         }
     }
@@ -450,7 +507,7 @@ mod tests {
         let kept = Arc::downgrade(&first);
         drop(first);
         for i in 0..50 {
-            c.next(Sound::Click, Pack::of(i % 7), i as f32 / 50.0, now);
+            c.next(Sound::Click, Pack::of(i % 11), i as f32 / 50.0, now);
         }
         assert!(kept.upgrade().is_none(), "the old ones are gone");
         assert_eq!(c.wavs.iter().flatten().count(), 1);

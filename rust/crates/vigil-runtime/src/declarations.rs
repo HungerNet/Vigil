@@ -96,14 +96,13 @@ fn register_sound_settings(s: &mut Settings) {
         "Interface sounds",
         0,
         names(&["Off", "On"]),
-        "Short, quiet sounds when something happens out of view: a detection notification, the match briefing, a \
-         confirmation or exemption you made, a saved or imported profile, or an error. With click sounds, in the menu too.",
+        "Quiet sounds for alerts, the match briefing, saved profiles and errors.",
     );
-    s.meta(mode).group = "Accessibility".into();
-    let off = "Interface sounds are off; this applies when they are on.";
+    s.meta(mode).group = "Sounds".into();
+    let off = "Applies when interface sounds are on.";
     let below = |s: &mut Settings, i: usize| {
         let m = s.meta(i);
-        m.group = "Accessibility".into();
+        m.group = "Sounds".into();
         m.warning = off.into();
         m.warn_when = Some(Warn::new(move |reg, _| reg.get(mode).i() == 0));
     };
@@ -111,7 +110,7 @@ fn register_sound_settings(s: &mut Settings) {
         "ui.clickSounds",
         "Click sounds",
         true,
-        "Soft clicks in Vigil's menu too: buttons, switches, sliders, and when it opens and closes.",
+        "Buttons, switches and sliders in the menu, and opening and closing it.",
     );
     below(s, i);
     let i = s.add_choice(
@@ -119,7 +118,7 @@ fn register_sound_settings(s: &mut Settings) {
         "Sounds for touches",
         0,
         names(&vigil_ui::sound::Pack::NAMES),
-        "What clicks, switches and sliders sound like, and opening and closing. You hear the new pack as soon as you choose it.",
+        "Clicks, switches, sliders, opening and closing. Choosing one plays it.",
     );
     below(s, i);
     let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
@@ -128,7 +127,7 @@ fn register_sound_settings(s: &mut Settings) {
         "Sounds for alerts",
         0,
         names(&packs),
-        "What alerts and messages sound like. You hear the new pack as soon as you choose it.",
+        "Alerts and messages. Choosing one plays it.",
     );
     below(s, i);
     let i = s.add_float(
@@ -225,12 +224,7 @@ fn register_utility_settings(s: &mut Settings) {
         "Says \u{201c}glhf\u{201d} once when a match begins, not when you join one late.",
     );
     grp(s, i, u, false);
-    let i = s.add_text(
-        "utilities.autoGlhf.message",
-        "Message",
-        b"glhf",
-        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
-    );
+    let i = s.add_text("utilities.autoGlhf.message", "Message", b"glhf", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
         "utilities.autoGlhf.delay",
@@ -250,12 +244,7 @@ fn register_utility_settings(s: &mut Settings) {
         "Says \u{201c}gg\u{201d} once when the server announces the end of a match.",
     );
     grp(s, i, u, false);
-    let i = s.add_text(
-        "utilities.autoGg.message",
-        "Message",
-        b"gg",
-        "What is said. On Hypixel it goes to everybody (/achat), not only to your team.",
-    );
+    let i = s.add_text("utilities.autoGg.message", "Message", b"gg", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
         "utilities.autoGg.delay",
@@ -345,7 +334,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Interface scale",
         1.0,
         range(0.5, 2.0, 0.05, 2, "x"),
-        "Size of the Vigil interface relative to the game window. It grows only as far as the window has room for it.",
+        "Limited by the size of the game window.",
     );
     grp(s, i, "Appearance", false);
     s.meta(i).deferred = true;
@@ -354,7 +343,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Motion",
         0,
         names(&["Full", "Reduced", "Off"]),
-        "Reduced keeps state changes but removes travel and overshoot. Off disables animation.",
+        "Reduced: less movement. Off: no animation.",
     );
     grp(s, i, "Accessibility", false);
     let i = s.add_choice(
@@ -362,8 +351,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Text contrast",
         0,
         names(&["Standard", "Higher"]),
-        "Higher lifts secondary text, captions and borders in every theme, for readability on bright screens or at a \
-         distance.",
+        "Higher makes small text and borders stand out more.",
     );
     grp(s, i, "Accessibility", false);
     let i = s.add_choice(
@@ -371,8 +359,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Keyboard focus ring",
         0,
         names(&["When using the keyboard", "Always"]),
-        "Tab and Shift+Tab move through every control; Enter or Space activates it; arrows adjust sliders, choices \
-         and lists. The ring shows where you are.",
+        "Marks the control you reached with Tab.",
     );
     grp(s, i, "Accessibility", false);
     register_sound_settings(s);
@@ -381,7 +368,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Backdrop blur",
         1.0,
         range(0.0, 3.0, 0.05, 2, ""),
-        "How strongly the game behind Vigil is blurred while the menu is open. Above 1 it also spreads farther, until only colors are left.",
+        "Blur behind the menu. Above 1, only colors are left.",
     );
     grp(s, i, "Appearance", false);
     let i = s.add_float(
@@ -389,18 +376,17 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Notification duration",
         6.0,
         range(2.0, 20.0, 0.5, 1, "s"),
-        "How long on-screen detection notifications stay visible. Critical detections and notifications that \
-         combine several checks stay a little longer.",
+        "Critical ones stay a little longer.",
     );
-    grp(s, i, "Alerts", false);
+    grp(s, i, "On screen", false);
     let i = s.add_choice(
         "ui.toastPosition",
         "Notification position",
         0,
         names(&["Top right", "Top left", "Bottom right", "Bottom left", "Custom"]),
-        "Where detection notifications appear on screen. \u{201c}Custom\u{201d} is the place you dragged them to with \u{201c}Move the overlay\u{201d}.",
+        "\u{201c}Custom\u{201d} is where you dragged them with \u{201c}Move the overlay\u{201d}.",
     );
-    grp(s, i, "Alerts", false);
+    grp(s, i, "On screen", false);
     // Shares of the room that is left: 0 is the left or upper edge, 1 the right or lower one.
     for (key, usual) in [("ui.toastX", 1.0), ("ui.toastY", 0.0), ("ui.cardX", 0.5), ("ui.cardY", 0.0)] {
         let i = s.add_float(
@@ -417,23 +403,22 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Notification size",
         0,
         names(&["Compact", "Detailed"]),
-        "Compact says who, which check and why in two lines. Detailed adds how the confidence changed in the last minute.",
+        "Compact: who, which check and why. Detailed: also the confidence of the last minute.",
     );
-    grp(s, i, "Alerts", false);
+    grp(s, i, "On screen", false);
     let i = s.add_choice(
         "alerts.briefing",
         "Match briefing",
         1,
         names(&["Off", "On screen", "Screen and chat"]),
-        "At the start of a match, lists the players to look out for: confirmed, watched, detected before or nicked.",
+        "Who to look out for when a match starts: confirmed, watched, flagged before or nicked.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_key(
         "ui.menuKey",
         "Open Vigil",
         VK_RSHIFT,
-        "Opens Vigil in a world and over the title screen, pause menu, settings and server list, or a notification's player. \
-         /vigil in chat works too.",
+        "Also opens the player of a notification. /vigil in chat works too.",
     );
     grp(s, i, "Keybinds", false);
     let i = s.add_bool("ui.onboarded", "Introduction seen", false, "Whether the first-run introduction was shown.");
@@ -449,7 +434,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.hintsSeen",
         "Hints seen",
         0,
-        range(0.0, 255.0, 1.0, 0, ""),
+        range(0.0, 511.0, 1.0, 0, ""),
         "The pages whose hint was seen, one bit each.",
     );
     s.meta(i).group = String::new();
@@ -553,32 +538,27 @@ pub fn register_interface_settings(s: &mut Settings) {
         "data.replays",
         "Evidence replays",
         true,
-        "Keeps the seconds around each piece of evidence, so that you can watch them again, from above or in 3D. Only while Vigil runs, in at most \
-         32 MB of memory, and in the profiles that you save or that a past match keeps.",
+        "Keeps the seconds around each piece of evidence to watch again. Uses up to 32 MB of memory.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Replays", false);
     let i = s.add_float(
         "data.replayBefore",
         "Seconds before evidence",
         10.0,
         range(3.0, 30.0, 1.0, 0, " s"),
-        "How much of what came before a piece of evidence its replay shows. Longer replays take more memory, so fewer of them are kept.",
+        "Longer replays take more memory, so fewer are kept.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Replays", false);
     let i = s.add_float(
         "data.replayAfter",
         "Seconds after evidence",
         5.0,
         range(1.0, 30.0, 1.0, 0, " s"),
-        "How much of what came after it. While more evidence follows, a replay goes on, for a minute at the most.",
+        "Goes on while more evidence follows, up to a minute.",
     );
-    grp(s, i, "Data", false);
-    let i = s.add_bool(
-        "data.matches",
-        "Match history",
-        true,
-        "Remembers your last 500 matches: server, length, and who was detected. They stay on your computer.",
-    );
+    grp(s, i, "Replays", false);
+    let i =
+        s.add_bool("data.matches", "Match history", true, "Your last 500 matches: server, length and who was flagged.");
     grp(s, i, "Data", false);
     register_utility_settings(s);
     register_identity_settings(s);
@@ -590,8 +570,7 @@ pub fn register_trial_setting(s: &mut Settings) {
         "alerts.trial",
         "Beta checks",
         false,
-        "Checks marked \u{201c}Beta\u{201d} have limits that are not confirmed yet in this version of Minecraft. Off: they only collect \
-         evidence. On: they alert and highlight as well; expect more false alarms.",
+        "Checks marked \u{201c}Beta\u{201d} alert too. Expect more false alarms.",
     );
     grp(s, i, "Alerts", false);
 }
@@ -611,32 +590,28 @@ pub fn register_mod_settings(s: &mut Settings) {
         WAITS,
         "Wait for the key that opens Vigil",
         false,
-        "Vigil leaves the game untouched until you press that key, for when other programs have to be in the game first. If your list of mods \
-         has a button for Vigil, that starts it too. This counts from the next start of the game.",
+        "Vigil stays out of the game until you press the key. Applies from the next start.",
     );
     grp(s, i, "Start", false);
     let i = s.add_bool(
         "mod.looksForUpdates",
         "Tell me about new versions",
         true,
-        "Every few hours of play, asks GitHub for the newest version of Vigil. Settings \u{203a} About gets it for you. Nothing about you is \
-         sent, and nothing is installed until you say so.",
+        "Asks GitHub every few hours. Nothing is installed until you say so.",
     );
     grp(s, i, "Online", false);
     let i = s.add_bool(
         "mod.updatesItself",
         "Update by itself",
         false,
-        "Gets a new version as soon as Vigil hears of it, outside matches. It starts with your next game, if it is signed by Vigil's owner. If the \
-         game crashes with it twice in a row, the last version that worked starts again.",
+        "Gets new versions between matches and starts them with your next game. If one crashes twice, the last working version comes back.",
     );
     grp(s, i, "Online", false);
     let i = s.add_bool(
         "mod.replacesFile",
         "Replace the file in mods, too",
         false,
-        "Once a new version has worked for a whole game, it also takes the place of the mod's file when the game closes, so that your launcher \
-         shows it. Leave this off in a modpack: some launchers put the old file back, or call the new one damaged.",
+        "Also replaces the file in the mods folder once a new version has worked. Leave this off in a modpack.",
     );
     grp(s, i, "Online", false);
 }
@@ -648,8 +623,7 @@ pub fn register_combat_setting(s: &mut Settings) {
         "Combat rules",
         0,
         names(&["Automatic", "1.8", "Modern"]),
-        "How fights are judged. That depends on the server: with 1.8's rules every click hits fully, with modern ones each \
-         attack is followed by a pause. Automatic finds out by itself; Status says what it found.",
+        "1.8: every click hits fully. Modern: attacks have a cooldown. Automatic finds out by itself.",
     );
     grp(s, i, "Where checks run", false);
 }
@@ -660,18 +634,17 @@ pub fn register_recorder_setting(s: &mut Settings) {
         crate::match_recorder::SETTING,
         "Record my matches",
         false,
-        "Records each Hypixel match as \u{201c}Record this session\u{201d} in Status does. Such recordings show how honest players play, which the \
-         beta checks need. They stay on your computer, in the folder traces, and hold player names and chat.",
+        "Records each Hypixel match, to help improve the beta checks. Stays on this computer; holds player names and chat.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Recordings", false);
     let i = s.add_float(
         crate::match_recorder::ROOM,
         "Room for recorded matches",
         crate::match_recorder::USUAL_ROOM,
         range(256.0, 20480.0, 256.0, 0, " MB"),
-        "When all recorded matches together come near this, the oldest are deleted. Recordings that you started yourself stay.",
+        "The oldest recorded matches are deleted when this is full. Recordings you started yourself stay.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Recordings", false);
 }
 
 /// What Discord may show of the game (`game/presence.rs`). Nothing, until the player wants it.
@@ -680,30 +653,27 @@ fn register_discord_settings(s: &mut Settings) {
         presence::ON,
         "Show Vigil on Discord",
         false,
-        "Your Discord profile shows that you play with Vigil, in which version of Minecraft and for how long, with a button to get Vigil. Whoever can see your activity there \
-         can read it. It never has a player's name. This needs the Discord app on this computer. \
-         If your launcher or another mod shows itself there too, turn that off: Discord may show only one.",
+        "Your Discord profile shows that you play with Vigil, your Minecraft version and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
     );
     grp(s, on, "Discord", false);
     let below = |s: &mut Settings, i: usize| {
         let m = s.meta(i);
         m.group = "Discord".into();
-        m.warning = "Vigil is not shown on Discord; this applies when it is.".into();
+        m.warning = "Applies when Vigil is shown on Discord.".into();
         m.warn_when = Some(Warn::new(move |reg, _| !reg.get(on).b()));
     };
     let i = s.add_bool(
         presence::GAME,
         "Server and game",
         true,
-        "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}, and whether you are in a match. A server that Vigil does not know by \
-         itself is only \u{201c}a server\u{201d}: its address and the name you gave it stay here.",
+        "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}. Servers Vigil does not know are just \u{201c}a server\u{201d}.",
     );
     below(s, i);
     let i = s.add_bool(
         presence::NUMBERS,
         "Numbers of the match",
         false,
-        "Adds how many players Vigil watches in your match, and how many of them it has flagged. Only the numbers.",
+        "How many players Vigil watches in your match, and how many it flagged. No names.",
     );
     below(s, i);
 }
@@ -711,19 +681,14 @@ fn register_discord_settings(s: &mut Settings) {
 /// `Runtime::registerSettings` (with `diagnostics::registerSettings`): `Runtime::initialize` declares it after
 /// the engine's and before the interface's.
 pub fn register_runtime_settings(s: &mut Settings) {
-    let i = s.add_bool(
-        "alerts.chat",
-        "Chat alerts",
-        true,
-        "Print a line in chat when a detection fires. Hover it to read the evidence.",
-    );
+    let i =
+        s.add_bool("alerts.chat", "Chat alerts", true, "A chat line for each detection. Hover it for the evidence.");
     grp(s, i, "Alerts", false);
     let i = s.add_bool(
         "alerts.clickReport",
         "Click to report",
         true,
-        "Clicking a chat alert reports that player with the server's command: /wdr on Hypixel, /report elsewhere, or what the server's \
-         profile says. When off, clicking opens the player in Vigil.",
+        "Clicking a chat alert reports the player: /wdr on Hypixel, /report elsewhere. Off: it opens them in Vigil.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_bool("alerts.sound", "Alert sound", true, "Play a soft chime when a detection fires.");
@@ -732,55 +697,48 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "alerts.toast",
         "On-screen notifications",
         true,
-        "Show a notification card when a detection fires. Pressing the menu key while it is visible opens that player.",
+        "A card for each detection. Press the menu key while it is visible to open that player.",
     );
-    grp(s, i, "Alerts", false);
+    grp(s, i, "On screen", false);
     let i = s.add_float(
         crate::match_recorder::MINUTES,
         "Longest recording",
         crate::match_recorder::USUAL_MINUTES,
         range(10.0, 720.0, 10.0, 0, " min"),
-        "A recording stops by itself after this time, or at the size below, so that a forgotten one does not fill the disk.",
+        "A recording stops after this time.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Recordings", false);
     let i = s.add_float(
         crate::match_recorder::SIZE,
         "Largest recording",
         crate::match_recorder::USUAL_SIZE,
         range(64.0, 8192.0, 64.0, 0, " MB"),
-        "How large the file of one recording may become. One minute takes about 1 to 2 MB; the copy to send is much smaller.",
+        "A recording stops at this size. A minute takes 1 to 2 MB.",
     );
-    grp(s, i, "Data", false);
+    grp(s, i, "Recordings", false);
     let h = "Suspect Highlight";
-    let i = s.add_bool(
-        "highlight.enabled",
-        "Suspect Highlight",
-        true,
-        "Outline players whose suspicion is above the threshold, in the same colors as their halo. Drawn by Vigil; \
-         nametags, teams and the player list are never changed.",
-    );
+    let i = s.add_bool("highlight.enabled", "Suspect Highlight", true, "Outlines suspicious players. Only you see it.");
     grp(s, i, h, false);
     let i = s.add_float(
         "highlight.threshold",
         "Highlight threshold",
         50.0,
         range(10.0, 100.0, 1.0, 0, "%"),
-        "Overall suspicion at which a player is outlined.",
+        "Suspicion from which a player is outlined.",
     );
     grp(s, i, h, false);
     let i = s.add_bool(
         "highlight.confirmed",
         "Highlight confirmed players",
         true,
-        "Outline players you confirmed, in your verdict color, whatever Vigil's confidence.",
+        "Outline players you confirmed, whatever the suspicion.",
     );
     grp(s, i, h, false);
     let i = s.add_bool(
         "highlight.markers",
         "Over-head markers",
         true,
-        "A small marker above highlighted players: the confidence ring and a shape for the tier (\u{25C7} elevated, \
-         \u{25C6} high, \u{25B2} critical) or your verdict.",
+        "A small marker above them: \u{25C7} elevated, \u{25C6} high, \u{25B2} critical, or your verdict.",
     );
     grp(s, i, h, false);
     let i = s.add_int(
@@ -810,18 +768,13 @@ pub fn register_runtime_settings(s: &mut Settings) {
     m.warning = "Other servers use different scoreboards and mechanics; contexts may be misread.".into();
     m.warn_when = Some(Warn::new(|reg, i| reg.get(i).b()));
     const TYPED: &str = "Several addresses with commas between them; example.net also stands for play.example.net.";
-    let i = s.add_text(
-        SMPS,
-        "SMP servers",
-        b"",
-        &format!("Vigil observes here too, from the moment you join: an SMP has no lobbies and no matches. {TYPED}"),
-    );
+    let i = s.add_text(SMPS, "SMP servers", b"", &format!("Checks run from the moment you join. {TYPED}"));
     grp(s, i, "Your servers", false);
     let i = s.add_text(
         PVP_SERVERS,
         "PvP servers",
         b"",
-        &format!("Vigil observes here too. The checks begin with the first hit between two players. {TYPED}"),
+        &format!("Checks begin with the first hit between two players. {TYPED}"),
     );
     grp(s, i, "Your servers", false);
     let i = s.add_text(
@@ -835,8 +788,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "general.compatibility",
         "Look up what Vigil works with",
         true,
-        "Once a day, gets the newest list of the games and clients Vigil was tried in from its project on GitHub. Status shows what it \
-         says about yours. Nothing about you is sent. Without it, Vigil shows the list it came with.",
+        "Gets the list of supported games and clients from GitHub once a day.",
     );
     grp(s, i, "Online", false);
     register_discord_settings(s);

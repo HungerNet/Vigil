@@ -39,11 +39,12 @@ struct RailItem {
     group: Option<&'static str>,
 }
 
-const RAIL: [RailItem; 7] = [
+const RAIL: [RailItem; 8] = [
     RailItem { page: Page::Overview, group: Some("MONITOR") },
     RailItem { page: Page::Players, group: Some("INVESTIGATE") },
     RailItem { page: Page::Records, group: None },
     RailItem { page: Page::Matches, group: None },
+    RailItem { page: Page::Replays, group: None },
     RailItem { page: Page::Checks, group: Some("CONFIGURE") },
     RailItem { page: Page::Utilities, group: None },
     RailItem { page: Page::Settings, group: None },
@@ -733,6 +734,7 @@ impl App {
             Page::Players => pages::players::draw(&mut ctx, content),
             Page::Records => pages::records::draw(&mut ctx, content),
             Page::Matches => pages::matches::draw(&mut ctx, content),
+            Page::Replays => pages::replays::draw(&mut ctx, content),
             Page::Checks => pages::checks::draw(&mut ctx, content),
             Page::Utilities => pages::utilities::draw(&mut ctx, content),
             Page::Settings => pages::settings::draw(&mut ctx, content),
@@ -1208,7 +1210,10 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     txt(ui, ty::WORDMARK, lx + 42.0, ly + 2.0, "VIGIL", t.text);
     txt(ui, ty::CAPTION, lx + 42.0, ly + 19.0, "Detection & analysis", t.text_faint);
 
-    let item_h = 36.0f32;
+    // As much room as they like, or as the card below them leaves in a low window.
+    let headings = 30.0 * RAIL.iter().filter(|it| it.group.is_some()).count() as f32;
+    let step = minf(38.0, (rail.h - 84.0 - headings - 108.0) / RAIL.len() as f32);
+    let item_h = step - 2.0;
     let mut y = rail.y + 84.0;
     let mut positions: Vec<(Page, f32)> = Vec::new();
     for it in &RAIL {
@@ -1218,7 +1223,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
             y += 20.0;
         }
         positions.push((it.page, y));
-        y += item_h + 2.0;
+        y += step;
     }
     let mut target_y = -1.0f32;
     for p in &positions {

@@ -1147,7 +1147,7 @@ pub fn main() -> ExitCode {
     p.set("ui.theme", f64::from(o.theme));
     p.set("ui.accent", f64::from(o.accent));
     p.set("ui.onboarded", if o.onboarding.is_some() { 0.0 } else { 1.0 });
-    p.set("ui.hintsSeen", 255.0);
+    p.set("ui.hintsSeen", 511.0);
     p.set("ui.discordSeen", if o.onboarding.is_some() { 0.0 } else { 1.0 });
     p.set("ui.scale", o.scale);
     // Off by default since 1.0-dev.37; the references were recorded with it on, and show its cards at work.

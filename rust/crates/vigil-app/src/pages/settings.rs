@@ -1,6 +1,5 @@
-//! Everything outside individual checks and utilities — monitoring scope,
-//! alerts, keybinds, Suspect Highlight, exemptions, appearance (themes and the theme editor), accessibility, data, the
-//! advanced settings and about.
+//! Everything outside individual checks and utilities, in tabs under a few headings: what is watched, how the user is told,
+//! the menu itself, and what is kept.
 
 use vigil_detection::marks::MarkKind;
 use vigil_ui::anim::motion;
@@ -25,68 +24,114 @@ use crate::settings::{Setting, SettingType};
 use crate::state::{Ctx, MarkEdit, Page, lh, s, txt, txta};
 
 struct Section {
+    /// What the tabs from this one on are about.
+    over: Option<&'static str>,
     name: &'static str,
     icon: Icon,
     groups: &'static [&'static str],
     blurb: &'static str,
 }
 
-const SECTIONS: [Section; 10] = [
+const SECTIONS: [Section; 15] = [
     Section {
+        over: Some("DETECTION"),
         name: "General",
         icon: Icon::Pulse,
-        groups: &["Monitoring", "Where checks run", "Your servers", "Who is analyzed", "Start"],
-        blurb: "Where Vigil observes.",
+        groups: &["Monitoring", "Where checks run", "Who is analyzed", "Start"],
+        blurb: "When Vigil watches, and whom.",
     },
     Section {
-        name: "Alerts",
-        icon: Icon::Bell,
-        groups: &["Alerts"],
-        blurb: "How detections reach you while you play.",
+        over: None,
+        name: "Servers",
+        icon: Icon::Globe,
+        groups: &["Your servers"],
+        blurb: "Servers other than Hypixel that Vigil watches on.",
     },
     Section {
-        name: "Keybinds",
-        icon: Icon::Keyboard,
-        groups: &[],
-        blurb: "Every shortcut in one place. Click a binding, then press the new key.",
-    },
-    Section {
-        name: "Suspect Highlight",
-        icon: Icon::Target,
-        groups: &["Suspect Highlight"],
-        blurb: "Outline suspicious players in the world, colored by severity.",
-    },
-    Section {
+        over: None,
         name: "Exemptions",
         icon: Icon::Filter,
         groups: &["Exemptions"],
-        blurb: "Players and situations Vigil deliberately does not judge, to avoid false positives.",
+        blurb: "Players and moments that are not judged.",
     },
     Section {
+        over: Some("ALERTS"),
+        name: "Alerts",
+        icon: Icon::Bell,
+        groups: &["Alerts"],
+        blurb: "What you are told, and how.",
+    },
+    Section {
+        over: None,
+        name: "On screen",
+        icon: Icon::Layers,
+        groups: &["On screen"],
+        blurb: "Notifications over the game.",
+    },
+    Section {
+        over: None,
+        name: "Suspect Highlight",
+        icon: Icon::Target,
+        groups: &["Suspect Highlight"],
+        blurb: "Outlines around suspicious players.",
+    },
+    Section {
+        over: None,
+        name: "Sounds",
+        icon: Icon::Bolt,
+        groups: &["Sounds"],
+        blurb: "One pack for touches, another for alerts.",
+    },
+    Section {
+        over: Some("MENU"),
         name: "Appearance",
         icon: Icon::Palette,
         groups: &["Appearance"],
-        blurb: "Themes are complete designs; the editor lets you make your own.",
+        blurb: "Themes, or one of your own.",
     },
     Section {
+        over: None,
         name: "Accessibility",
         icon: Icon::Accessibility,
         groups: &["Accessibility"],
-        blurb: "Keyboard navigation, readability, motion and sound. Everything in Vigil can be used without a mouse.",
+        blurb: "Motion, contrast and keyboard focus.",
     },
     Section {
+        over: None,
+        name: "Keybinds",
+        icon: Icon::Keyboard,
+        groups: &[],
+        blurb: "Click a key, then press the new one.",
+    },
+    Section {
+        over: Some("DATA"),
+        name: "Replays",
+        icon: Icon::Play,
+        groups: &["Replays"],
+        blurb: "How much is kept around each piece of evidence.",
+    },
+    Section {
+        over: None,
         name: "Data",
         icon: Icon::Database,
-        groups: &["Data", "Online", "Discord"],
-        blurb: "What Vigil keeps on disk, what it looks up, and what Discord shows.",
+        groups: &["Data", "Recordings"],
+        blurb: "What Vigil keeps on this computer.",
     },
     Section {
+        over: None,
+        name: "Online & Discord",
+        icon: Icon::Plug,
+        groups: &["Online", "Discord"],
+        blurb: "What Vigil looks up, and what your Discord profile shows.",
+    },
+    Section {
+        over: Some("MORE"),
         name: "Advanced",
         icon: Icon::Settings,
         groups: &[],
-        blurb: "Vigil works well without these. Change one when you know why.",
+        blurb: "Fine tuning. Vigil works well without changing these.",
     },
-    Section { name: "About", icon: Icon::Info, groups: &[], blurb: "" },
+    Section { over: None, name: "About", icon: Icon::Info, groups: &[], blurb: "" },
 ];
 
 pub fn section_count() -> i32 {
@@ -205,7 +250,7 @@ fn advanced(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     }
     let mut h = 0f32;
     for g in &groups {
-        let note = if g == "Hit attribution" { "who hit whom: KillAura, Reach and Velocity use it" } else { "" };
+        let note = if g == "Hit attribution" { "who hit whom" } else { "" };
         let rows = of_group(ctx, g, true);
         h += rows_card(ctx, g, note, &rows, x, y + h, w);
     }
@@ -230,14 +275,7 @@ fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "LOCATION & ACTIONS", "");
     let dir = host::data_directory(ctx.host);
     let ui = &mut *ctx.ui;
-    txt(
-        ui,
-        ty::SMALL,
-        c.x + 22.0,
-        c.y + 44.0,
-        "Vigil keeps its configuration, player history, session journals and logs in",
-        t.text_muted,
-    );
+    txt(ui, ty::SMALL, c.x + 22.0, c.y + 44.0, "Everything Vigil keeps is in", t.text_muted);
     txta(ui, ty::MONO, c.x + 22.0, c.y + 63.0, &dir, t.text, Align::Left, c.w - 80.0);
     if icon_button(
         ui,
@@ -291,7 +329,7 @@ fn overlay_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let bw = button_width(ui, "Move the overlay", true);
     let b = Rect::new(c.r() - 20.0 - bw, c.cy() - 17.0, bw, 34.0);
     txt(ui, ty::BODY_STRONG, c.x + 22.0, c.y + 18.0, "Place on the screen", t.text);
-    let sub = "Drag notifications, match cards and short messages to where you want them.";
+    let sub = "Drag notifications and match cards to where you want them.";
     txta(ui, ty::SMALL, c.x + 22.0, c.y + 40.0, sub, t.text_muted, Align::Left, b.x - c.x - 34.0);
     if button(ui, hash_id("move-overlay"), b, "Move the overlay", ButtonKind::Secondary, Some(Icon::Move)) {
         overlay_editor::open(ctx);
@@ -323,7 +361,7 @@ fn records_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let sub = if marks.read_only() {
         format!("{}.", s(marks.load_note()))
     } else {
-        "Your decisions and saved investigations, stored only on this computer. Checks never read them.".to_string()
+        "Your marks and saved profiles. They stay on this computer.".to_string()
     };
     txta(
         ui,
@@ -381,7 +419,7 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let exempt = ctx.e.marks().search(b"", MarkKind::Exempt as i32);
     let c = Rect::new(x, y, w, 132.0);
     card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "EXEMPT PLAYERS", "listed, never judged");
+    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "EXEMPT PLAYERS", "");
     let mut names = String::new();
     for (i, m) in exempt.iter().take(5).enumerate() {
         if i > 0 {
@@ -408,7 +446,7 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ty::SMALL,
         c.x + 22.0,
         c.y + 66.0,
-        "For friends and party members: listed, but no evidence, alerts or highlight.",
+        "Listed, but no evidence, alerts or highlight.",
         t.text_muted,
         Align::Left,
         c.w - 44.0,
@@ -461,12 +499,12 @@ fn keybinds(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             }
         }
     } else {
-        txt(ctx.ui, ty::CAPTION, c.x + 22.0, gy + 12.0, "All bindings are at their defaults.", t.text_faint);
+        txt(ctx.ui, ty::CAPTION, c.x + 22.0, gy + 12.0, "All at their defaults.", t.text_faint);
     }
     let total = c.h + 14.0;
     let shortcuts: [(&str, &str); 12] = [
         ("Ctrl K  or  /", "Search everything"),
-        ("Ctrl 1 \u{2026} 8", "Go to a page"),
+        ("Ctrl 1 \u{2026} 9", "Go to a page"),
         ("Tab  \u{b7}  Shift Tab", "Move between controls"),
         ("Enter  \u{b7}  Space", "Activate the focused control"),
         ("\u{2190} \u{2192}  \u{b7}  Shift", "Adjust a slider or choice (Shift: 10 steps)"),
@@ -556,8 +594,8 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     }
     yy += 54.0;
     let paras = [
-        "Vigil observes the players around you, measures their behavior against what vanilla Minecraft allows, and reports only what it can explain. Every detection is backed by recorded evidence with the measured values, the limits they were compared against and the reasoning that connects them.",
-        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Data. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
+        "Vigil compares how the players around you play with what vanilla Minecraft allows. Every alert comes with its evidence: what was measured, and the limit.",
+        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Online & Discord. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
         "Typography: Inter, by Rasmus Andersson and the Inter Project Authors, used under the SIL Open Font License 1.1.",
     ];
     let ui = &mut *ctx.ui;
@@ -566,44 +604,62 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     }
 }
 
+/// The sections, one below the other. The list scrolls where the window is low.
+fn tabs(ctx: &mut Ctx<'_>, nav: Rect) {
+    const ITEM: f32 = 28.0;
+    const OVER: f32 = 23.0;
+    let t = ctx.ui.th();
+    let mut places = [0.0f32; SECTIONS.len()];
+    let mut end = 0.0f32;
+    for (place, sec) in places.iter_mut().zip(&SECTIONS) {
+        end += if sec.over.is_some() { OVER } else { 0.0 };
+        *place = end;
+        end += ITEM + 2.0;
+    }
+    let chosen = ctx.state.settings_section;
+    let to = places[chosen as usize];
+    let sid = hash_id("settings-tabs");
+    // One that a search or a link chose is scrolled into sight.
+    let last = ctx.ui.value(hash_id("settings-tab-last"), -1.0);
+    if *last != chosen as f32 {
+        *last = chosen as f32;
+        let st = ctx.ui.scroll_state(sid);
+        st.target = st.target.max(to + ITEM - nav.h + 8.0).min(maxf(0.0, to - OVER));
+    }
+    let off = begin_scroll(ctx.ui, sid, nav);
+    let w = nav.w - 8.0;
+    let (stiff, damp) = (motion::INDICATOR.stiffness, motion::INDICATOR.damping);
+    let ind = nav.y + off + ctx.ui.spring_to(hash_id("set-ind"), to, stiff, damp);
+    ctx.ui.r.round_rect(Rect::new(nav.x, ind, w, ITEM), 8.0, t.accent_soft());
+    for (i, sec) in SECTIONS.iter().enumerate() {
+        let rc = Rect::new(nav.x, nav.y + off + places[i], w, ITEM);
+        let ui = &mut *ctx.ui;
+        if let Some(over) = sec.over {
+            txt(ui, ty::OVERLINE, rc.x + 12.0, rc.y - 16.0, over, t.text_faint.alpha(0.85));
+        }
+        let (clicked, h, _) = ui.pressable(hash_id_seed(sec.name, 1212), &rc);
+        if clicked {
+            ctx.state.settings_section = i as i32;
+        }
+        let sel = ctx.state.settings_section == i as i32;
+        if h && !sel {
+            ui.r.round_rect(rc, 8.0, t.surface_hover.alpha(0.7));
+        }
+        let c = if sel { t.accent } else { t.text_muted };
+        draw_icon(&mut ui.r, sec.icon, rc.x + 12.0, rc.cy() - 8.0, 16.0, c, 1.6);
+        let l = lh(ui, ty::BODY_STRONG);
+        txt(ui, ty::BODY_STRONG, rc.x + 38.0, rc.cy() - l * 0.5, sec.name, if sel { t.text } else { t.text_muted });
+    }
+    end_scroll(ctx.ui, sid, nav, end);
+}
+
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let t = ctx.ui.th();
     let top = page_header(ctx.ui, area, "Settings", page_purpose(Page::Settings));
     let nav = Rect::new(area.x, top, 212.0, area.b() - top);
     ctx.state.settings_section = clampi(ctx.state.settings_section, 0, SECTIONS.len() as i32 - 1);
 
-    let item_h = 36.0f32;
-    let ind = ctx.ui.spring_to(
-        hash_id("set-ind"),
-        nav.y + ctx.state.settings_section as f32 * (item_h + 2.0),
-        motion::INDICATOR.stiffness,
-        motion::INDICATOR.damping,
-    );
-    ctx.ui.r.round_rect(Rect::new(nav.x, ind, nav.w, item_h), 10.0, t.accent_soft());
-    for (i, sec) in SECTIONS.iter().enumerate() {
-        let rc = Rect::new(nav.x, nav.y + i as f32 * (item_h + 2.0), nav.w, item_h);
-        let id = hash_id_seed(sec.name, 1212);
-        let ui = &mut *ctx.ui;
-        let (clicked, h, _) = ui.pressable(id, &rc);
-        if clicked {
-            ctx.state.settings_section = i as i32;
-        }
-        let sel = ctx.state.settings_section == i as i32;
-        if h && !sel {
-            ui.r.round_rect(rc, 10.0, t.surface_hover.alpha(0.7));
-        }
-        draw_icon(
-            &mut ui.r,
-            sec.icon,
-            rc.x + 12.0,
-            rc.cy() - 8.0,
-            16.0,
-            if sel { t.accent } else { t.text_muted },
-            1.6,
-        );
-        let l = lh(ui, ty::BODY_STRONG);
-        txt(ui, ty::BODY_STRONG, rc.x + 38.0, rc.cy() - l * 0.5, sec.name, if sel { t.text } else { t.text_muted });
-    }
+    tabs(ctx, nav);
 
     let sec = &SECTIONS[ctx.state.settings_section as usize];
     let panel = Rect::new(nav.r() + 16.0, top, area.r() - nav.r() - 16.0, area.b() - top);
@@ -640,7 +696,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
     for g in sec.groups {
         y += group_card(ctx, g, panel.x, y, w);
-        if *g == "Alerts" {
+        if *g == "On screen" {
             y += overlay_card(ctx, panel.x, y, w);
         }
         if *g == "Your servers" {

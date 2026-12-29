@@ -37,9 +37,10 @@ pub enum Page {
     Settings = 5,
     Status = 6,
     Matches = 7,
+    Replays = 8,
 }
 
-pub const PAGE_COUNT: i32 = 8;
+pub const PAGE_COUNT: i32 = 9;
 
 impl Page {
     pub fn from_index(i: i32) -> Page {
@@ -51,6 +52,7 @@ impl Page {
             5 => Page::Settings,
             6 => Page::Status,
             7 => Page::Matches,
+            8 => Page::Replays,
             _ => Page::Overview,
         }
     }
@@ -139,6 +141,10 @@ pub struct AppState {
     pub selected_server: String,
     /// The file of the kept profile that is open; empty: none.
     pub match_profile: String,
+
+    // Replays: 0 those of now, 1 the kept ones; and the file of the kept profile that is open.
+    pub replays_tab: i32,
+    pub replays_file: String,
 
     // Checks.
     pub selected_check: i32,
@@ -261,6 +267,8 @@ impl Default for AppState {
             selected_match: 0.0,
             selected_server: String::new(),
             match_profile: String::new(),
+            replays_tab: 0,
+            replays_file: String::new(),
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,
@@ -431,11 +439,19 @@ impl AppState {
         }
     }
 
+    /// What plays on the page Replays does not go on in a profile.
+    fn leave_replays(&mut self) {
+        if self.page == Page::Replays {
+            self.replay.evidence = 0;
+        }
+    }
+
     pub fn navigate(&mut self, p: Page) {
         if p == self.page {
             return;
         }
         self.push_history();
+        self.leave_replays();
         self.nav_direction = if p as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = p;
     }
@@ -445,6 +461,7 @@ impl AppState {
         if self.page != Page::Records || self.selected_record != key {
             self.push_history();
         }
+        self.leave_replays();
         self.nav_direction = if Page::Records as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = Page::Records;
         self.records_tab = tab;
@@ -467,6 +484,7 @@ impl AppState {
 
     pub fn back(&mut self) -> bool {
         let Some(e) = self.history.pop() else { return false };
+        self.leave_replays();
         self.nav_direction = if e.page as i32 >= self.page as i32 { 1 } else { -1 };
         self.page = e.page;
         self.selected_player = e.player;
@@ -477,7 +495,7 @@ impl AppState {
     }
 }
 
-/// A sound with the user's settings (Accessibility → Interface sounds and what is below it).
+/// A sound with the user's settings (Settings → Sounds).
 pub fn play(settings: &Settings, snd: Sound) {
     let on = |key: &str| settings.find(key).is_some_and(|s| s.i() != 0);
     let words = |key: &str| if on(key) { "on" } else { "off" };
