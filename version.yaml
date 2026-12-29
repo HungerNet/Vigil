@@ -4,8 +4,12 @@ description: |
   **Sounds on Windows**
   - Sounds play again on computers where nothing was heard, neither in the menu nor for an alert. There an entry in Windows was missing that stands for the default output. Vigil now opens the output itself when that entry does not work
 
+  **Players' faces**
+  - They are sharp again in newer versions of Minecraft, where they were blurry
+
   **Discord**
-  - The setting "Show Vigil on Discord" now says what can hide Vigil: a status that your launcher shows itself, such as that of Modrinth App. Turn that one off and Vigil appears
+  - New: a button "Get Vigil" under what Discord shows, which opens the downloads. Discord shows it to others, not on your own profile
+  - The setting "Show Vigil on Discord" now says what can hide Vigil: a launcher or another mod that shows itself there too
 
   **Good to know**
   - The checks judge as in 1.0-alpha.9
