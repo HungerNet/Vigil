@@ -366,12 +366,14 @@ impl Gl1 {
     }
 }
 
-/// `glx::createTextureRGBA`: a texture of the program drawn into, as a preview needs one; read without smoothing.
+/// `glx::createTextureRGBA`: a texture of the program drawn into, as a preview needs one. The game reads its own without smoothing; with modern
+/// OpenGL only a sampler object says so, and the texture itself says the opposite.
 pub fn create_texture_rgba(w: i32, h: i32, pixels: &[u8]) -> u32 {
+    let filter = if modern::core_profile() && modern::version() >= 33 { LINEAR } else { NEAREST };
     let tex = gen_texture();
     glBindTexture(TEXTURE_2D, tex);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, NEAREST);
-    glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, NEAREST);
+    glTexParameteri(TEXTURE_2D, TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(TEXTURE_2D, TEXTURE_MAG_FILTER, filter);
     glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_S, CLAMP_TO_EDGE);
     glTexParameteri(TEXTURE_2D, TEXTURE_WRAP_T, CLAMP_TO_EDGE);
     glPixelStorei(UNPACK_ALIGNMENT, 1);
