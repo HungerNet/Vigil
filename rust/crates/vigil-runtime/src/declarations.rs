@@ -621,6 +621,25 @@ pub fn register_combat_setting(s: &mut Settings) {
     grp(s, i, "Where checks run", false);
 }
 
+/// Only in a version whose matches can be watched again in the game.
+pub fn register_film_settings(s: &mut Settings) {
+    let i = s.add_bool(
+        crate::match_recorder::FILMS,
+        "Record whole matches",
+        false,
+        "Watch them again in Minecraft, from the Replays page: blocks, players and items. Stays on this computer.",
+    );
+    grp(s, i, "Replays", false);
+    let i = s.add_float(
+        crate::match_recorder::FILM_ROOM,
+        "Room for whole matches",
+        crate::match_recorder::USUAL_FILM_ROOM,
+        range(64.0, 8192.0, 64.0, 0, " MB"),
+        "The oldest ones are deleted when this is full.",
+    );
+    grp(s, i, "Replays", false);
+}
+
 /// Only in a version in which all checks are in beta.
 pub fn register_recorder_setting(s: &mut Settings) {
     let i = s.add_bool(

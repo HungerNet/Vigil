@@ -32,7 +32,7 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each, and a replay of the seconds around it), Behavior, Identity |
 | **Records** | Marked players, saved profiles, exports and imports |
 | **Matches** | Past matches: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
-| **Replays** | Every replay that is kept: those of this session, and those in the profiles of past matches and in saved ones. The list on the left, the replay on the right |
+| **Replays** | Every replay that is kept: those of this session, and those in the profiles of past matches and in saved ones. The list on the left, the replay on the right. Matches (1.8.9): whole matches, which the game itself plays again |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
 | **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker |
 | **Settings** | Tabs under headings. Detection: General, Servers, Players. Alerts: Alerts, On screen, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Replays, Data, Recordings. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
@@ -125,7 +125,7 @@ automatically on light surfaces to keep contrast.
 
 ## Replays and cards
 
-- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, from above, from the side or in 3D (`replay/space.rs`: simple figures on the ground somebody stood on, a camera that flies freely, follows the suspect, or sees through the eyes of either): where the suspect and the target
+- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, as a top view, a side view or in 3D (`replay/space.rs`: simple figures on the ground somebody stood on, a camera that flies freely, follows the suspect, or sees through the eyes of either): where the suspect and the target
   stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. One click opens it: "Replay" at a player on the
   Overview (their latest evidence), the play symbol at the strongest evidence of a profile's Summary, "Watch the latest replay" in the search, and "Watch replay" at each
   observation. The buttons say "Replay", because "watch" alone means the watchlist. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read

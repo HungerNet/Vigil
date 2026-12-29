@@ -22,13 +22,15 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use vigil_app::compatibility;
-use vigil_app::host::{ActivityKind, FaceTexture, LiveState, RuntimeStatus, SignalStatus, TraceInfo};
+use vigil_app::host::{
+    ActivityKind, FaceTexture, FilmInfo, FilmsInfo, LiveState, RuntimeStatus, SignalStatus, TraceInfo,
+};
 use vigil_detection::rules::{Combat, Game, Rules};
 use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_towards, yaw_towards};
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
-    register_combat_setting, register_engine_settings, register_interface_settings, register_mod_settings,
-    register_runtime_settings, register_trial_setting,
+    register_combat_setting, register_engine_settings, register_film_settings, register_interface_settings,
+    register_mod_settings, register_runtime_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
@@ -536,6 +538,27 @@ impl Host for Preview {
     }
     fn trace_info(&self) -> TraceInfo {
         TraceInfo { supported: true, ..TraceInfo::default() }
+    }
+    fn films(&mut self) -> FilmsInfo {
+        // (Three matches of an evening, where the version can record them.)
+        let of = |n: u64, mode: &str, minutes: f64| FilmInfo {
+            file: format!("match-2026010{n}-200000.vfilm"),
+            server: "Hypixel".into(),
+            mode: mode.into(),
+            when: vigil_runtime::clock::epoch_ms() - (n * n * 1_500_000) as f64,
+            length_ms: minutes * 60_000.0,
+            bytes: n * 7_300_000,
+        };
+        let list = vec![of(1, "BED WARS", 14.2), of(2, "BED WARS", 21.6), of(3, "SKYWARS", 6.4)];
+        FilmsInfo { supported: self.settings.index("data.films").is_some(), leaves: true, list, ..FilmsInfo::default() }
+    }
+    fn watch_film(&mut self, file: &str) -> bool {
+        self.actions.push(format!("watch {file}").into_bytes());
+        true
+    }
+    fn delete_film(&mut self, file: &str) -> bool {
+        self.actions.push(format!("delete {file}").into_bytes());
+        true
     }
     fn set_trace_recording(&mut self, on: bool) -> bool {
         self.actions.push(if on { b"trace on".to_vec() } else { b"trace off".to_vec() });
@@ -1111,6 +1134,8 @@ pub fn main() -> ExitCode {
     }
     if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
         register_combat_setting(&mut p.settings);
+    } else {
+        register_film_settings(&mut p.settings);
     }
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {

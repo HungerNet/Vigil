@@ -145,6 +145,7 @@ pub struct AppState {
     // Replays: 0 those of now, 1 the kept ones; and the file of the kept profile that is open.
     pub replays_tab: i32,
     pub replays_file: String,
+    pub replays_match: String,
 
     // Checks.
     pub selected_check: i32,
@@ -269,6 +270,7 @@ impl Default for AppState {
             match_profile: String::new(),
             replays_tab: 0,
             replays_file: String::new(),
+            replays_match: String::new(),
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,

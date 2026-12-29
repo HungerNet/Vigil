@@ -160,6 +160,16 @@ From 26.1.2 on the loaders may load the mod in every version; in one that Vigil 
 
 **Licence.** Minecraft is not free software, and a mod runs as one program with it. An [additional permission](../ADDITIONAL_PERMISSION.md) allows it, as long as every contributor agrees to it.
 
+## Whole matches
+
+For 1.8.9 Vigil records a match as a film (`vigil-formats/src/film.rs`) and shows it with a server of its own (`vigil-runtime/src/film`), which the game joins like any other. So the game draws everything, with
+the player's own textures, and Vigil needs no renderer. The server listens on 127.0.0.1 only, and nobody is judged on it.
+
+* **Recording** (`game/film_recorder.rs`): the game's thread reads 12 of the 17 × 17 columns around the player each tick, and what is near half of the players; a section comes as one array and is compared with the last
+  one. Another thread packs and writes. In a flat test world this took 0.2 ms a tick and at most 0.8 ms.
+* **What is not in it:** chests' contents, signs' texts, dropped items, projectiles, sounds and chat, and whatever is farther away than 8 columns.
+* **Newer versions** have another protocol and other blocks: each needs a server and a recorder of its own.
+
 ## Secrets
 
 Recordings are made to be looked at by others. Traces (`*.vtrace`) hold what a player's game could see, and "Make a copy to send" leaves names, chat and addresses out. Tapes (`*.vtape`), for finding faults in

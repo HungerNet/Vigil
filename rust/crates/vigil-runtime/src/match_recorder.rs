@@ -7,6 +7,11 @@ pub const SETTING: &str = "data.recordMatches";
 
 /// A match is over when it has not been going on for so long (ms): changing the world within one takes a moment.
 const OVER_AFTER: f64 = 10_000.0;
+/// Whether matches are kept to be watched in the game again, and how much room they get together (MB).
+pub const FILMS: &str = "data.films";
+pub const FILM_ROOM: &str = "data.filmRoom";
+pub const USUAL_FILM_ROOM: f64 = 512.0;
+
 /// How long and how large one recording may become, whoever began it (minutes, MB), and how much all recorded matches together (MB).
 /// Without any limit a forgotten one would fill the disk.
 pub const MINUTES: &str = "data.recordMinutes";
@@ -60,9 +65,15 @@ pub fn name(stamp: &str) -> String {
     format!("match-{stamp}.vtrace")
 }
 
-fn is_one(file: &Path) -> bool {
+/// The same for a match that can be watched again (`film`).
+pub fn film_name(stamp: &str) -> String {
+    format!("match-{stamp}.vfilm")
+}
+
+pub fn is_one(file: &Path) -> bool {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
-    name.strip_prefix("match-").and_then(|n| n.strip_suffix(".vtrace")).is_some_and(|stamp| {
+    let stamp = name.strip_prefix("match-").and_then(|n| n.strip_suffix(".vtrace").or(n.strip_suffix(".vfilm")));
+    stamp.is_some_and(|stamp| {
         stamp.len() == 15 && stamp.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'-' } else { b.is_ascii_digit() })
     })
 }

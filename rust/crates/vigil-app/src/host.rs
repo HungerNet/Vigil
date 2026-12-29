@@ -31,6 +31,7 @@ pub enum Query {
     ActivityCount = 31,
     LiveState = 32,
     Reported = 33,
+    Films = 34,
 }
 
 /// The actions (`VIGIL_RS_UI_A_*`).
@@ -46,6 +47,8 @@ pub enum Action {
     SetTrace = 13,
     Log = 14,
     CopyTrace = 15,
+    WatchFilm = 16,
+    DeleteFilm = 17,
     IdentityRequest = 20,
     ActivityAdd = 21,
 }
@@ -282,6 +285,33 @@ pub struct TraceInfo {
     pub bytes: u64,
     pub stop_reason: String,
     pub copy: CopyState,
+}
+
+/// A whole match that can be watched in the game again.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FilmInfo {
+    pub file: String,
+    pub server: String,
+    pub mode: String,
+    /// When it began, and how long it is (ms).
+    pub when: f64,
+    pub length_ms: f64,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FilmsInfo {
+    /// Whether this version of the game can record and show them.
+    pub supported: bool,
+    pub recording: bool,
+    /// One is being opened: the game joins it in a moment.
+    pub opening: bool,
+    /// The game is on a server, which it leaves to watch one.
+    pub leaves: bool,
+    /// Why the last one did not open.
+    pub problem: String,
+    /// The newest first.
+    pub list: Vec<FilmInfo>,
 }
 
 /// `identity::SkinKind`.
@@ -759,6 +789,33 @@ pub fn new_session(h: &mut dyn Host) {
 /// made.
 pub fn copy_trace(h: &mut dyn Host, names: bool) -> bool {
     h.action(Action::CopyTrace, &[], if names { 1.0 } else { 0.0 }) != 0
+}
+
+pub fn films(h: &mut dyn Host) -> FilmsInfo {
+    decode(&h.query(Query::Films, &[]), |r| {
+        let (supported, recording, opening, leaves) = (r.bool()?, r.bool()?, r.bool()?, r.bool()?);
+        let problem = r.string()?;
+        let list = (0..r.count()?).map(|_| {
+            Ok(FilmInfo {
+                file: r.string()?,
+                server: r.string()?,
+                mode: r.string()?,
+                when: r.f64()?,
+                length_ms: r.f64()?,
+                bytes: r.u64()?,
+            })
+        });
+        Ok(FilmsInfo { supported, recording, opening, leaves, problem, list: list.collect::<Result<_, Bad>>()? })
+    })
+}
+
+/// The game leaves where it is, and joins this match.
+pub fn watch_film(h: &mut dyn Host, file: &str) -> bool {
+    h.action(Action::WatchFilm, file.as_bytes(), 0.0) != 0
+}
+
+pub fn delete_film(h: &mut dyn Host, file: &str) -> bool {
+    h.action(Action::DeleteFilm, file.as_bytes(), 0.0) != 0
 }
 
 pub fn set_trace_recording(h: &mut dyn Host, on: bool) -> bool {

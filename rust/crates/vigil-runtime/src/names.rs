@@ -666,6 +666,9 @@ impl<J: Jni> Jni for Named<J> {
     fn new_int_array(&self, numbers: &[i32]) -> Obj {
         self.0.new_int_array(numbers)
     }
+    fn get_chars(&self, arr: Obj, into: &mut [u16]) -> bool {
+        self.0.get_chars(arr, into)
+    }
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
         self.0.register_natives(cls, methods)
     }
@@ -1351,6 +1354,7 @@ mod tests {
     /// Java's, its libraries' and Vigil's own.
     #[rustfmt::skip]
     const NOT_THE_GAMES: &[&str] = &[
+        "getSignature",
         "addShutdownHook", "currentThread", "fromString", "get", "getAllStackTraces", "getClass", "getClassLoader", "getContextClassLoader", "getRuntime",
         "hasNext", "iterator", "keySet", "loadClass", "next", "setContextClassLoader", "size", "toArray", "toString", "values",
         // authlib's GameProfile

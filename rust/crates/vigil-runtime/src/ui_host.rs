@@ -7,7 +7,7 @@ use crate::{log, secrets, utilities};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use vigil_app::compatibility::{Loader, Place};
-use vigil_app::host::{ActivityKind, CopyState, FaceTexture, RuntimeStatus, TraceInfo};
+use vigil_app::host::{ActivityKind, CopyState, FaceTexture, FilmsInfo, RuntimeStatus, TraceInfo};
 use vigil_app::wire::{Reader, Writer};
 use vigil_services::service::Profile;
 
@@ -66,6 +66,17 @@ pub trait Host {
     fn set_trace_recording(&mut self, on: bool) -> bool;
     /// Begins a copy of the last recording to give away, with the players' names or without.
     fn copy_trace(&mut self, names: bool) -> bool;
+    /// The matches that can be watched in the game again.
+    fn films(&mut self) -> FilmsInfo {
+        FilmsInfo::default()
+    }
+    /// Joins one of them, by its file's name.
+    fn watch_film(&mut self, _file: &str) -> bool {
+        false
+    }
+    fn delete_film(&mut self, _file: &str) -> bool {
+        false
+    }
 }
 
 /// What the interface's callbacks reach (`RustUi::Impl::answer` and `perform`).
@@ -314,6 +325,15 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
                 w.bytes(name).f64(*at);
             }
         }
+        34 => {
+            let f = h.films();
+            w.bool(f.supported).bool(f.recording).bool(f.opening).bool(f.leaves).bytes(f.problem.as_bytes());
+            w.count(f.list.len());
+            for one in &f.list {
+                w.bytes(one.file.as_bytes()).bytes(one.server.as_bytes()).bytes(one.mode.as_bytes());
+                w.f64(one.when).f64(one.length_ms).u64(one.bytes);
+            }
+        }
         _ => return Vec::new(),
     }
     w.finish()
@@ -365,6 +385,8 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             1
         }
         15 => i32::from(h.copy_trace(number != 0.0)),
+        16 => i32::from(h.watch_film(&String::from_utf8_lossy(arg))),
+        17 => i32::from(h.delete_film(&String::from_utf8_lossy(arg))),
         20 => {
             h.services().request_skin_lookup(arg);
             1

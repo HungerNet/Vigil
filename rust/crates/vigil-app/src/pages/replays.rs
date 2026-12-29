@@ -3,18 +3,21 @@
 
 use vigil_detection::evidence::{Evidence, Text};
 use vigil_detection::session::PlayerRecord;
-use vigil_ui::cpp::{clampf, maxf};
+use vigil_ui::cpp::{clampf, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::sound::Sound;
 use vigil_ui::widgets::{
-    ButtonKind, begin_scroll, button, button_width, card, empty_state, end_scroll, hash_bytes, hash_id, hash_id_seed,
-    segmented,
+    ButtonKind, begin_scroll, button, button_width, card, empty_state, end_scroll, format_clock, hash_bytes, hash_id,
+    hash_id_seed, segmented,
 };
 
 use crate::common::{ago_label, epoch_ago_label, page_header, page_purpose, player_avatar};
-use crate::pages::matches::{ROW, arrows, row_ground};
+use crate::evidence_card::date_text;
+use crate::host::{FilmInfo, FilmsInfo};
+use crate::matches::mode_name;
+use crate::pages::matches::{ROW, arrows, figures, row_ground};
 use crate::pages::replay;
 use crate::pages::settings::section_by_name;
 use crate::records::OF_A_MATCH;
@@ -185,13 +188,23 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let rail = Rect::new(area.x, top, clampf(area.w * 0.32, 230.0, 300.0), area.b() - top);
     let main = Rect::new(rail.r() + 14.0, top, area.r() - rail.r() - 14.0, area.b() - top);
     card(ctx.ui, rail, false, -1.0);
-    let tabs = ["This session", "Kept"].map(String::from);
+    let films = crate::host::films(ctx.host);
+    let mut tabs = ["This session", "Kept"].map(String::from).to_vec();
+    if films.supported {
+        tabs.push("Matches".into());
+    } else {
+        ctx.state.replays_tab = ctx.state.replays_tab.min(1);
+    }
     let bar = Rect::new(rail.x + 14.0, rail.y + 14.0, rail.w - 28.0, 28.0);
     if segmented(ctx.ui, hash_id("replays-tabs"), bar, &tabs, &mut ctx.state.replays_tab) {
         ctx.state.replay.evidence = 0;
     }
     let view = Rect::new(rail.x + 6.0, rail.y + 52.0, rail.w - 12.0, rail.h - 58.0);
-    if ctx.state.replays_tab == 0 { now(ctx, view, main) } else { of_the_disk(ctx, view, main) }
+    match ctx.state.replays_tab {
+        0 => now(ctx, view, main),
+        1 => of_the_disk(ctx, view, main),
+        _ => matches_to_watch(ctx, &films, view, main),
+    }
 }
 
 fn now(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
@@ -210,14 +223,7 @@ fn now(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
             );
             return;
         }
-        nothing(ctx, main, "Replays are off", "");
-        let label = "Turn on replays";
-        let bw = button_width(ctx.ui, label, false);
-        let rc = Rect::new(main.cx() - bw * 0.5, main.b() - 56.0, bw, 34.0);
-        if button(ctx.ui, hash_id("replays-on"), rc, label, ButtonKind::Primary, None) {
-            ctx.settings.set_key(ctx.host, "data.replays", 1.0);
-            play(ctx.settings, Sound::Confirm);
-        }
+        off(ctx, main, "Replays are off", "", "Turn on replays", "data.replays");
         return;
     }
     if let Some(i) = list_of_now(ctx, &all, view) {
@@ -272,6 +278,126 @@ fn of_the_disk(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
         }
     }
     ctx.records.put_back(snap);
+}
+
+/// Nothing to see here, for a setting is off: a button turns it on.
+fn off(ctx: &mut Ctx<'_>, main: Rect, title: &str, body: &str, label: &str, key: &str) {
+    nothing(ctx, main, title, body);
+    let bw = button_width(ctx.ui, label, false);
+    let rc = Rect::new(main.cx() - bw * 0.5, main.b() - 56.0, bw, 34.0);
+    if button(ctx.ui, hash_id_seed("replays-on", hash_id(key)), rc, label, ButtonKind::Primary, None) {
+        ctx.settings.set_key(ctx.host, key, 1.0);
+        play(ctx.settings, Sound::Confirm);
+    }
+}
+
+/// The server's name, where it is known, and this.
+fn of_server(f: &FilmInfo, what: &str) -> String {
+    if f.server.is_empty() { what.to_string() } else { format!("{} \u{b7} {what}", f.server) }
+}
+
+/// The recorded matches, which the game itself plays again.
+fn matches_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, view: Rect, main: Rect) {
+    if films.list.is_empty() {
+        empty_state(ctx.ui, view, Icon::Play, "No matches yet", "");
+        if films.recording {
+            nothing(ctx, main, "Recording this match", "It appears here when it ends.");
+        } else if ctx.settings.get_bool("data.films", false) {
+            nothing(ctx, main, "No matches yet", "Your next match is recorded.");
+        } else {
+            let body = "Record whole matches and walk around in them again, in Minecraft.";
+            off(ctx, main, "Matches are not recorded", body, "Record whole matches", "data.films");
+        }
+        return;
+    }
+    let at = films.list.iter().position(|f| f.file == ctx.state.replays_match).unwrap_or(0);
+    let sid = hash_id("replays-matches");
+    let ids: Vec<u64> = films.list.iter().map(|f| hash_id_seed("replay-match", hash_id(&f.file))).collect();
+    let mut chosen = arrows(ctx.ui, &ids, Some(at), sid, view.h);
+    let off = begin_scroll(ctx.ui, sid, view);
+    for (i, f) in films.list.iter().enumerate() {
+        let row = Rect::new(view.x, view.y + off + 2.0 + ROW * i as f32, view.w, 56.0);
+        if row.b() < view.y || row.y > view.b() {
+            continue;
+        }
+        if row_ground(ctx, ids[i], &row, at == i) {
+            chosen = Some(i);
+        }
+        let about = of_server(f, &format_clock(f.length_ms / 1000.0));
+        lines(ctx, row.x + 18.0, &row, &mode_name(&f.mode), &about, &epoch_ago_label(f.when));
+    }
+    end_scroll(ctx.ui, sid, view, 2.0 + ROW * films.list.len() as f32 + 6.0);
+    let at = chosen.unwrap_or(at);
+    ctx.state.replays_match.clone_from(&films.list[at].file);
+    match_to_watch(ctx, films, &films.list[at], main);
+}
+
+/// A button that wants a second click within three seconds. Whether it was clicked then. Without a width it is as wide as its label.
+fn twice(ctx: &mut Ctx<'_>, id: u64, mut rc: Rect, labels: [&str; 2], kinds: [ButtonKind; 2], icon: Icon) -> bool {
+    let armed_id = hash_id_seed("replays-armed", id);
+    let armed = ctx.ui.time - f64::from(*ctx.ui.value(armed_id, -100.0)) < 3.0;
+    let n = usize::from(armed);
+    if rc.w == 0.0 {
+        rc.w = button_width(ctx.ui, labels[n], true);
+    }
+    if !button(ctx.ui, id, rc, labels[n], kinds[n], Some(icon)) {
+        return false;
+    }
+    let now = ctx.ui.time as f32;
+    *ctx.ui.value(armed_id, -100.0) = if armed { -100.0 } else { now };
+    armed
+}
+
+fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect) {
+    let t = ctx.ui.th();
+    card(ctx.ui, main, false, -1.0);
+    let (x, w) = (main.x + 22.0, main.w - 44.0);
+    txta(ctx.ui, ty::HEADING, x, main.y + 14.0, &mode_name(&f.mode), t.text, Align::Left, w);
+    let sub = of_server(f, &date_text(f.when));
+    txta(ctx.ui, ty::SMALL, x, main.y + 48.0, &sub, t.text_muted, Align::Left, w);
+    let cells = [
+        ("Length", format_clock(f.length_ms / 1000.0), t.text),
+        ("Size", format!("{:.1} MB", f.bytes as f64 / f64::from(1 << 20)), t.text),
+    ];
+    figures(ctx.ui, Rect::new(x, main.y + 82.0, minf(w, 260.0), 40.0), &cells);
+
+    let y = main.y + 146.0;
+    let key = hash_id(&f.file);
+    let id = hash_id_seed("replays-watch", key);
+    let both = ["Watch in Minecraft", "Leave and watch"];
+    let bw = both.iter().map(|l| button_width(ctx.ui, l, true)).fold(0.0, maxf);
+    let rc = Rect::new(x, y, bw, 34.0);
+    let primary = ButtonKind::Primary;
+    let watch = if films.opening {
+        ctx.ui.disabled = true;
+        button(ctx.ui, id, rc, "Opening\u{2026}", primary, Some(Icon::Play));
+        ctx.ui.disabled = false;
+        false
+    } else if films.leaves {
+        twice(ctx, id, rc, both, [primary; 2], Icon::Play)
+    } else {
+        button(ctx.ui, id, rc, both[0], primary, Some(Icon::Play))
+    };
+    if watch {
+        crate::host::watch_film(ctx.host, &f.file);
+        play(ctx.settings, Sound::Confirm);
+    }
+    let labels = ["Delete", "Click again to delete"];
+    let rc = Rect::new(x + bw + 10.0, y, 0.0, 34.0);
+    let kinds = [ButtonKind::Ghost, ButtonKind::Danger];
+    if twice(ctx, hash_id_seed("replays-delete", key), rc, labels, kinds, Icon::Trash) {
+        crate::host::delete_film(ctx.host, &f.file);
+        ctx.state.replays_match.clear();
+        return;
+    }
+    let (line, color) = if !films.problem.is_empty() {
+        (format!("It did not open: {}", films.problem), t.sev_alert)
+    } else if films.leaves {
+        ("You leave the server you are on.".to_string(), t.text_muted)
+    } else {
+        return;
+    };
+    txta(ctx.ui, ty::SMALL, x, y + 46.0, &line, color, Align::Left, w);
 }
 
 /// The open replay; its button leads to the profile.

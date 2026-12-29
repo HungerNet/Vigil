@@ -859,6 +859,8 @@ impl App {
         };
         if let Some(rest) = option.strip_prefix("check=") {
             st.selected_check = num(rest);
+        } else if let Some(rest) = option.strip_prefix("replays-tab=") {
+            st.replays_tab = num(rest).clamp(0, 2);
         } else if let Some(rest) = option.strip_prefix("utility-tab=") {
             st.utility_tab = num(rest).clamp(0, 1);
         } else if let Some(rest) = option.strip_prefix("scope=") {

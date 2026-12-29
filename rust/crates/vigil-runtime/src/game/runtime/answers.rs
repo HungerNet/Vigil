@@ -12,7 +12,9 @@ use crate::registry::Settings;
 use crate::services::{DriverState, ServicesDriver};
 use crate::ui_host::{Host, build_id, version};
 use std::path::PathBuf;
-use vigil_app::host::{EngineInfo, FaceTexture, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo};
+use vigil_app::host::{
+    EngineInfo, FaceTexture, FilmsInfo, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
+};
 
 fn host_state_of(e: EngineState) -> HostState {
     match e {
@@ -176,6 +178,16 @@ impl Host for Core {
             stop_reason: self.trace.stop_reason().to_owned(),
             copy: self.copy.state(),
         }
+    }
+
+    fn films(&mut self) -> FilmsInfo {
+        self.films_info()
+    }
+    fn watch_film(&mut self, file: &str) -> bool {
+        self.open_film(file)
+    }
+    fn delete_film(&mut self, file: &str) -> bool {
+        self.delete_a_film(file)
     }
 
     fn copy_trace(&mut self, names: bool) -> bool {

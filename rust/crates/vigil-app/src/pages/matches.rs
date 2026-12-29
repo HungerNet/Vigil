@@ -205,7 +205,7 @@ fn list(ctx: &mut Ctx<'_>, rc: Rect) {
 }
 
 /// Numbers beside each other, each under its name.
-fn figures(ui: &mut Ui, rc: Rect, cells: &[(&str, String, Color)]) {
+pub fn figures(ui: &mut Ui, rc: Rect, cells: &[(&str, String, Color)]) {
     let t = ui.th();
     let w = rc.w / cells.len() as f32;
     for (i, (label, value, c)) in cells.iter().enumerate() {

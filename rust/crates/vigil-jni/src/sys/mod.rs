@@ -339,6 +339,16 @@ impl Jni for RawJni {
             Obj(self.settled(array))
         }
     }
+    fn get_chars(&self, arr: Obj, into: &mut [u16]) -> bool {
+        let Ok(count) = i32::try_from(into.len()) else { return false };
+        if self.get_array_length(arr) < count {
+            return false;
+        }
+        let f = jfn!(self.env, idx::GetCharArrayRegion, fn(usize, i32, i32, *mut u16) -> ());
+        // SAFETY: see the impl note; the array has as many characters, and there is room for them.
+        unsafe { f(self.env, arr.0, 0, count, into.as_mut_ptr()) };
+        !self.exception_check()
+    }
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
         let f = jfn!(self.env, idx::DefineClass, fn(*const c_char, usize, *const u8, i32) -> usize);
         // SAFETY: see the impl note; the bytes outlive the call.

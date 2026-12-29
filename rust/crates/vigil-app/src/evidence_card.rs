@@ -156,7 +156,7 @@ fn contents(ui: &mut Ui, e: &Engine, p: &PlayerRecord, version: &str, epoch_ms: 
         let hit = clip.hits.iter().filter(|h| h.by == 0 && h.at.abs_diff(at) <= 3).min_by_key(|h| h.at.abs_diff(at));
         let when = hit.map_or(at, |h| h.at) as f32;
         draw_scene(ui, clip, View::of(clip, &ev.target, side), when, scene);
-        let line = if side { "The moment, seen from the side" } else { "The moment, seen from above" };
+        let line = if side { "Side view of the moment" } else { "Top view of the moment" };
         txta(ui, ty::CAPTION, scene.cx(), scene.b() + 6.0, line, t.text_faint, Align::Center, scene.w);
     }
 

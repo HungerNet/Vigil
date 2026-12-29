@@ -101,6 +101,7 @@ net/minecraft/client/gui/inventory/GuiContainer ayl net/minecraft/class_409
   theSlot Lnet/minecraft/inventory/Slot; u field_147006_u field_5095
 net/minecraft/client/multiplayer/ChunkProviderClient bcz net/minecraft/class_476
   worldObj Lnet/minecraft/world/World; e field_73235_d field_1645
+net/minecraft/client/multiplayer/GuiConnecting awz net/minecraft/class_472
 net/minecraft/client/multiplayer/PlayerControllerMP bda net/minecraft/class_477
   windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack; a func_78753_a method_1224
 net/minecraft/client/multiplayer/ServerData bde net/minecraft/class_485
@@ -279,6 +280,8 @@ net/minecraft/inventory/Slot yg net/minecraft/class_1026
   slotNumber I e field_75222_d field_4152
 net/minecraft/item/Item zw net/minecraft/class_1069
   getIdFromItem (Lnet/minecraft/item/Item;)I b func_150891_b method_6364
+net/minecraft/item/ItemArmor yj net/minecraft/class_1028
+  getColor (Lnet/minecraft/item/ItemStack;)I b func_82814_b method_4599
 net/minecraft/item/ItemArmor$ArmorMaterial yj$a net/minecraft/class_1028$class_1029
   getName ()Ljava/lang/String; c func_179242_c method_11266
 net/minecraft/item/ItemBlock yo net/minecraft/class_1096
@@ -287,6 +290,8 @@ net/minecraft/item/ItemStack zx net/minecraft/class_1071
   getChatComponent ()Lnet/minecraft/util/IChatComponent; C func_151000_E method_6371
   getDisplayName ()Ljava/lang/String; q func_82833_r method_4623
   getItem ()Lnet/minecraft/item/Item; b func_77973_b method_3421
+  getItemDamage ()I h func_77952_i method_3439
+  isItemEnchanted ()Z w func_77948_v method_3452
 net/minecraft/network/ServerStatusResponse$MinecraftProtocolVersionIdentifier js$c net/minecraft/class_2081$class_2085
   getName ()Ljava/lang/String; a func_151303_a method_8085
 net/minecraft/network/play/client/C02PacketUseEntity in net/minecraft/class_2061
@@ -483,9 +488,11 @@ net/minecraft/world/NextTickListEntry adw net/minecraft/class_1165
   getBlock ()Lnet/minecraft/block/Block; a func_151351_a method_6417
   position Lnet/minecraft/util/BlockPos; a field_180282_a field_9223
 net/minecraft/world/World adm net/minecraft/class_1150
+  getChunkFromChunkCoords (II)Lnet/minecraft/world/chunk/Chunk; a func_72964_e method_3688
   getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard; Z func_96441_U method_4711
   loadedEntityList Ljava/util/List; f field_72996_f field_4541
   playerEntities Ljava/util/List; j field_73010_i field_4544
+  sendQuittingDisconnectingPacket ()V H func_72882_A method_3577
 net/minecraft/world/WorldProvider anm net/minecraft/class_1208
   worldObj Lnet/minecraft/world/World; b field_76579_a field_4785
 net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_1157
@@ -493,8 +500,10 @@ net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_
 net/minecraft/world/chunk/Chunk amy net/minecraft/class_1196
   getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; g func_177435_g method_9154
   isEmpty ()Z f func_76621_g method_3914
+  storageArrays [Lnet/minecraft/world/chunk/storage/ExtendedBlockStorage; d field_76652_q field_4740
   worldObj Lnet/minecraft/world/World; i field_76637_e field_4728
 net/minecraft/world/chunk/storage/ExtendedBlockStorage amz net/minecraft/class_1197
+  data [C d field_177488_d field_9955
   isEmpty ()Z a func_76663_a method_3925
 net/minecraft/world/gen/ChunkProviderFlat anv net/minecraft/class_1213
   worldObj Lnet/minecraft/world/World; a field_73163_a field_4794

@@ -145,7 +145,11 @@ impl<W: Write> Writer<W> {
             text(&mut piece, t);
         }
         number(&mut piece, head.started_epoch_ms);
-        Ok(Writer { out, piece, written: MAGIC.len() as u64, waiting: 0, ticks: 0, actors: BTreeMap::new() })
+        let written = MAGIC.len() as u64;
+        let mut w = Writer { out, piece, written, waiting: 0, ticks: 0, actors: BTreeMap::new() };
+        // (By itself, so that a list of films reads little of each.)
+        w.pack()?;
+        Ok(w)
     }
 
     /// In the file so far.

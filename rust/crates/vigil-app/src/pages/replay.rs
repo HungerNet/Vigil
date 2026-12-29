@@ -609,7 +609,7 @@ pub fn draw(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) -> bool {
         st.evidence = 0;
         return true;
     }
-    let ways = ["Above".to_string(), "Side".to_string(), "3D".to_string()];
+    let ways = ["Top view".to_string(), "Side view".to_string(), "3D".to_string()];
     let ways_w = 210.0;
     segmented(
         ui,
