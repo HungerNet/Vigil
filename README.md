@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.12-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.13-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -142,8 +142,8 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
 - **Your past matches:** how long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
   Fast Buy (1.8.9), Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
-- **Status:** a live view of every part of Vigil, plus a diagnostics report and trace recording for
-  bug reports.
+- **Help:** something is wrong, or Vigil missed a cheater? Choose what to send; Vigil puts it into one file and begins the email. You send it.
+- **Status:** a live view of every part of Vigil, plus a diagnostics report for bug reports.
 - **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation, notifications and cards wherever you drag them,
   an interface from half to twice the size, higher-contrast text, motion settings, and optional quiet sounds and clicks in five packs.
 

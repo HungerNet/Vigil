@@ -4,6 +4,9 @@ inputs:
   version:
     description: This build's version
     required: true
+  tests:
+    description: "'false': the tests have passed for this source"
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -18,6 +21,7 @@ runs:
         rustup toolchain install
         rustup target add aarch64-apple-darwin x86_64-apple-darwin
     - name: Tests
+      if: inputs.tests != 'false'
       working-directory: rust
       shell: bash -e {0}
       run: |

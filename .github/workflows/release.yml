@@ -3,7 +3,7 @@
 # artifacts Validate built and checked.
 #
 #   tested     looks for the run of Validate that has already built and tested this source (on dev): its files are published, and nothing is
-#              tested twice
+#              tested twice. One that is still at it is waited for
 #   validate   the full Validate workflow (workflow_call): lint, metadata, build, tests, self-check. Only when there is no such run
 #   gate       decides whether to publish: version.yaml `run: true`, and the tag does not exist yet
 #              (a published version is never overwritten with different binaries)
@@ -33,7 +33,7 @@ jobs:
   tested:
     name: Tested already?
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 120
     outputs:
       # Empty: no such run.
       run_id: ${{ steps.find.outputs.run_id }}
@@ -55,7 +55,7 @@ jobs:
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/tested_run.py --github-output "$GITHUB_OUTPUT"
+        run: python3 .github/tested_run.py --wait 110 --github-output "$GITHUB_OUTPUT"
 
   validate:
     name: Validate

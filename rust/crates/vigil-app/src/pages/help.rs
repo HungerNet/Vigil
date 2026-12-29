@@ -16,16 +16,20 @@ use crate::pages::status::build_diagnostics_report;
 use crate::state::{Ctx, Page, Then, txt, txta};
 
 /// Who reads it.
-const ADDRESS: &str = "me@ifamished.com";
+const ADDRESS: &str = "support@vigilclient.com";
 /// Most mailboxes take no more than this with one email.
 const MOST_BYTES: u64 = 20 << 20;
 
 /// What can go into the file: its part, its name, and what is in it.
-const PARTS: [(i32, &str, &str); 4] = [
+const PARTS: [(i32, &str, &str); 8] = [
     (part::REPORT, "Report", "Versions, settings and errors. No names."),
     (part::LOGS, "Logs", "What Vigil did, with players' names."),
-    (part::DETECTIONS, "Detections", "Whom Vigil flagged and why, with names. The last 20 sessions."),
+    (part::DETECTIONS, "Detections", "Whom Vigil flagged and why, with names."),
     (part::RECORDINGS, "Recordings", "All that you made. No chat."),
+    (part::RECORDS, "Records", "Players, your notes, past matches, profiles and evidence cards."),
+    (part::SETTINGS, "Settings", "All but your Bordic key."),
+    (part::MATCHES, "Matches", "All that you recorded to watch again, with names, and the chat if you record it."),
+    (part::TAPES, "Tapes", "Everything between Vigil and the game, with names and chat."),
 ];
 
 /// `text` as it stands in a link.
@@ -103,7 +107,20 @@ fn send_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         go_on(ctx, file);
     }
     let working = matches!(ti.copy, CopyState::Working(_));
-    let parts: Vec<_> = PARTS.iter().filter(|p| ti.supported || p.0 != part::RECORDINGS).collect();
+    let has_match = !host::films(ctx.host).list.is_empty();
+    if ctx.state.help_tape.is_none() {
+        let tapes = std::path::Path::new(&host::data_directory(ctx.host)).join("tapes");
+        let mut files = std::fs::read_dir(tapes).into_iter().flatten().flatten();
+        ctx.state.help_tape = Some(files.any(|f| f.path().extension().is_some_and(|e| e == "vtape")));
+    }
+    let has_tape = ctx.state.help_tape == Some(true);
+    let there = |part: i32| match part {
+        part::RECORDINGS => ti.supported,
+        part::MATCHES => has_match,
+        part::TAPES => has_tape,
+        _ => true,
+    };
+    let parts: Vec<_> = PARTS.iter().filter(|p| there(p.0)).collect();
     let (says, news) = words(ctx, &ti.copy);
     let color = if news { t.sev_clear } else { t.text_muted };
     let says_h = ctx.ui.fonts.wrap(&ty::SMALL, &says, w - 40.0).len() as f32 * (ty::SMALL.size + 6.0);
@@ -140,13 +157,15 @@ fn send_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let every = press(
         ctx,
         "help-all",
-        if chosen == all { "Choose none" } else { "Choose all" },
+        if chosen == all { "Choose nothing" } else { "Choose everything" },
         ButtonKind::Ghost,
         Icon::Check,
     );
     let address = press(ctx, "help-address", "Copy address", ButtonKind::Ghost, Icon::Copy);
     if every {
         ctx.state.help_parts = if chosen == all { 0 } else { all };
+        // (Without names, nobody could say who in a recording is whom in the logs.)
+        ctx.state.copy_names = chosen != all;
     }
     if address {
         vigil_ui::sys::copy_to_clipboard(ADDRESS.as_bytes());
@@ -328,7 +347,7 @@ mod tests {
     fn the_email_says_how_to_attach_the_file() {
         let link = email("1.0", "1.21.11", true);
         assert!(link.starts_with(
-            "mailto:me@ifamished.com?subject=Vigil%201.0%2C%20Minecraft%201.21.11&body=What%20happened%3F%0D%0A"
+            "mailto:support@vigilclient.com?subject=Vigil%201.0%2C%20Minecraft%201.21.11&body=What%20happened%3F%0D%0A"
         ));
         assert!(link.contains("Ctrl%2BV") && link.is_ascii() && !link.contains(' '));
         assert!(!email("1.0", "1.8.9", false).contains("Ctrl"));

@@ -251,8 +251,8 @@ WORKFLOWS = {
     ),
     "help": (                            # everything is chosen, and an email is wanted
         ["--page", "help"],
-        click(10, 818, 503) + click(30, 526, 503),   # Choose all, Write email
-        [("actions.txt", "package 15")],
+        click(10, 845, 648) + click(30, 526, 648),   # Choose everything, Write email
+        [("actions.txt", "package 447")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.

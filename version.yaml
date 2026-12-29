@@ -1,16 +1,15 @@
 run: true
-version: '1.0-alpha.12'
+version: '1.0-alpha.13'
 description: |
-  **Vigil says when it is not checking**
-  - Outside Hypixel the checks are off until you turn them on. Vigil now says so in the chat and on the Overview, with a button that turns them on for every server
-
   **Help**
-  - New page: something is wrong, or Vigil missed a cheater? Choose what to send, and Vigil puts it into one file and begins an email to us. On Windows, paste the file with Ctrl+V; elsewhere, attach it from the folder that opens
-  - Nothing is sent before you send the email. Logs and detections have players' names in them, recordings only if you want that
-  - Record this session is on this page now
+  - Choose everything: one file with all that Vigil keeps, also your records, settings and recorded matches. Your Bordic key stays out
+  - Emails go to support@vigilclient.com now
+
+  **Files**
+  - New matches and recordings have names that say when they were made, such as `Vigil match 2026-12-29 18.40.05.vfilm`. Older ones work as before
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.11
+  - The checks judge as in 1.0-alpha.12
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
@@ -21,9 +20,9 @@ description: |
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.12-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.12-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.12-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.12.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.13-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.13-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.13-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.13.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.12.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.13.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
