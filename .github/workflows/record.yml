@@ -1,0 +1,36 @@
+# Only on this branch: records what needs Windows, and hands it over as an artifact. The branch goes away afterwards.
+name: Record references
+on:
+  push:
+    branches: [claude/record-references]
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - working-directory: rust
+        run: rustup toolchain install
+      - run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_BUILD_RUST=ON
+      - run: cmake --build build --config Release --parallel
+      - name: Tapes
+        continue-on-error: true
+        shell: pwsh
+        run: python tools/ci/runtime_parity.py record --dll build/Release/Vigil.dll --host build/Release/VigilProbeHost.dll --harness build/cargo/release/vigil-runtime-harness.exe --work tapes --jobs 2
+      - name: Lobby in every variant
+        continue-on-error: true
+        shell: pwsh
+        run: python tools/ci/runtime_parity.py probe --dll build/Release/Vigil.dll --host build/Release/VigilProbeHost.dll --harness build/cargo/release/vigil-runtime-harness.exe --work probe --jobs 2 --script lobby
+      - name: Hand over
+        if: always()
+        shell: bash
+        run: |
+          git config user.name recorder && git config user.email recorder@users.noreply.github.com
+          git add -A tests/fixtures/runtime-reference tests/fixtures/ui-reference/pages.json
+          git commit -m "Temporary: the references as recorded on Windows" && git push origin HEAD:claude/record-references
