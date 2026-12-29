@@ -99,7 +99,10 @@ fn run(id: &str) {
             }
             (None, None) => Duration::MAX,
             (Some(activity), Some(there)) => match there.show(Some(activity)) {
-                Ok(None) => BETWEEN,
+                Ok(None) => {
+                    say(&mut told, "discord: it accepted the activity".into());
+                    BETWEEN
+                }
                 Ok(Some(why)) => {
                     say(&mut told, format!("discord: not shown ({why})"));
                     BETWEEN
@@ -282,13 +285,17 @@ struct Pipe(std::fs::File);
 #[cfg(windows)]
 impl Pipe {
     fn find() -> io::Result<Pipe> {
-        (0..NAMES)
-            .find_map(|n| {
-                let name = format!(r"\\.\pipe\discord-ipc-{n}");
-                std::fs::OpenOptions::new().read(true).write(true).open(name).ok()
-            })
-            .map(Pipe)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Discord is not running"))
+        let mut why = io::Error::new(io::ErrorKind::NotFound, "Discord is not running");
+        for n in 0..NAMES {
+            let name = format!(r"\\.\pipe\discord-ipc-{n}");
+            match std::fs::OpenOptions::new().read(true).write(true).open(name) {
+                Ok(pipe) => return Ok(Pipe(pipe)),
+                // It is there, but does not let Vigil in: it runs as administrator, or has no place free.
+                Err(e) if e.kind() != io::ErrorKind::NotFound => why = e,
+                Err(_) => {}
+            }
+        }
+        Err(why)
     }
 }
 

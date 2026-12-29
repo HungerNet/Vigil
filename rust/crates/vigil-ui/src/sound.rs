@@ -43,13 +43,14 @@ impl Sound {
         self as usize >= Sound::Click as usize
     }
 
-    /// How loud it is at the most: what is heard often is quiet.
+    /// How loud it is at the most: what is heard often is quieter. It is heard beside a game, and half of it is the default: up to 1.0-alpha.8
+    /// a click was at 0.15, and nobody heard it.
     fn level(self) -> f32 {
         match self {
-            Sound::Click | Sound::On | Sound::Off => 0.15,
-            Sound::Tick => 0.07,
-            Sound::Open | Sound::Close => 0.18,
-            _ => 0.35,
+            Sound::Click | Sound::On | Sound::Off => 0.5,
+            Sound::Tick => 0.25,
+            Sound::Open | Sound::Close => 0.55,
+            _ => 0.8,
         }
     }
 }
