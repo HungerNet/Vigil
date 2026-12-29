@@ -30,7 +30,8 @@ from pathlib import Path
 
 # What the C++ platform's DLL (1.0-dev.35) imported from.
 LIBRARIES = {"api-ms-win-core-synch-l1-2-0.dll", "bcryptprimitives.dll", "gdi32.dll", "kernel32.dll", "ntdll.dll", "ole32.dll",
-             "opengl32.dll", "shell32.dll", "user32.dll", "winhttp.dll", "winmm.dll"}
+             "opengl32.dll", "shell32.dll", "user32.dll", "winhttp.dll", "winmm.dll",
+             "ws2_32.dll"}  # (the last one: the server on this computer that shows a recorded match)
 
 
 # ── shape ────────────────────────────────────────────────────────────────────────────────────

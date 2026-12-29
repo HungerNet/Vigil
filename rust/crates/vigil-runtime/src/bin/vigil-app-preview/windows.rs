@@ -545,7 +545,7 @@ impl Host for Preview {
             file: format!("match-2026010{n}-200000.vfilm"),
             server: "Hypixel".into(),
             mode: mode.into(),
-            when: vigil_runtime::clock::epoch_ms() - (n * n * 1_500_000) as f64,
+            when: vigil_app::common::epoch_now_ms() - (n * n * 1_500_000) as f64,
             length_ms: minutes * 60_000.0,
             bytes: n * 7_300_000,
         };
