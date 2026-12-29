@@ -36,6 +36,7 @@ pub mod profile;
 pub mod servers;
 pub mod sha256;
 pub mod share;
+pub mod storage;
 pub mod trace;
 pub mod version;
 pub mod zip;

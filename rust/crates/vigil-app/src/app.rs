@@ -6,6 +6,7 @@
 use vigil_detection::engine::Engine;
 use vigil_detection::evidence::Text;
 use vigil_detection::rules::Game;
+use vigil_formats::storage;
 use vigil_ui::anim::{ease, motion, motion_level, set_motion_level};
 use vigil_ui::cpp::{clampf, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -366,6 +367,8 @@ impl App {
             self.initialize(h);
         }
         self.settings.sync(h);
+        let text = |key: &str| self.settings.find(key).map_or(String::new(), |st| st.text.clone());
+        self.records.follow_places(&text(storage::CARDS.0), &text(storage::EXPORTS.0));
         let mut standby = None;
         let e: &Engine = match engine {
             Some(e) => e,

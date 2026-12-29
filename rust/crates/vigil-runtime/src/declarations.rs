@@ -630,6 +630,20 @@ pub fn register_film_settings(s: &mut Settings) {
         "Watch them again in Minecraft, from the Replays page: blocks, players and items. Stays on this computer.",
     );
     grp(s, i, "Replays", false);
+    let i = s.add_bool(
+        crate::match_recorder::FILM_SMPS,
+        "Record on SMPs, too",
+        false,
+        "Everything you see there, in parts of half an hour. SMPs are the ones under Servers.",
+    );
+    grp(s, i, "Replays", false);
+    let i = s.add_bool(
+        crate::match_recorder::FILM_CHAT,
+        "Record the chat",
+        false,
+        "Private messages too, so think before you share one.",
+    );
+    grp(s, i, "Replays", false);
     let i = s.add_float(
         crate::match_recorder::FILM_ROOM,
         "Room for whole matches",
@@ -638,6 +652,17 @@ pub fn register_film_settings(s: &mut Settings) {
         "The oldest ones are deleted when this is full.",
     );
     grp(s, i, "Replays", false);
+}
+
+/// Where the larger files go. `films`: whether this version has whole matches.
+pub fn register_storage_settings(s: &mut Settings, films: bool) {
+    use vigil_formats::storage::{CARDS, EXPORTS, FILMS, TRACES};
+    let all =
+        [(FILMS, "Whole matches"), (TRACES, "Recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
+    for ((key, _), label) in all.into_iter().filter(|a| films || a.0 != FILMS) {
+        let i = s.add_text(key, label, b"", "");
+        grp(s, i, "Storage", false);
+    }
 }
 
 /// Only in a version in which all checks are in beta.

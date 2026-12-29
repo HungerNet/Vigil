@@ -150,7 +150,7 @@ WORKFLOWS = {
         ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
         + click(60, 815, 871)            # Reset all advanced settings
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
-        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 15 ")],
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 16 ")],
     ),
     "settings-own-servers": (
         ["--page", "settings", "--section", "servers"],
@@ -290,7 +290,7 @@ WORKFLOWS = {
     ),
     "discord-offer-choose": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
-        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 13 ")],
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 14 ")],
     ),
     "discord-offer-no": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),

@@ -32,7 +32,7 @@ struct Section {
     blurb: &'static str,
 }
 
-const SECTIONS: [Section; 17] = [
+const SECTIONS: [Section; 18] = [
     Section {
         over: Some("DETECTION"),
         name: "General",
@@ -116,6 +116,13 @@ const SECTIONS: [Section; 17] = [
         icon: Icon::Database,
         groups: &["Data"],
         blurb: "What Vigil keeps on this computer.",
+    },
+    Section {
+        over: None,
+        name: "Storage",
+        icon: Icon::Folder,
+        groups: &["Storage"],
+        blurb: "Where large files go. Paste a folder, for example on another drive.",
     },
     Section {
         over: None,
@@ -280,6 +287,79 @@ fn advanced(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         h += 44.0;
     }
     h
+}
+
+/// Where the files of each kind go now, and a button that brings the old ones along.
+fn storage_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    use std::sync::Mutex;
+    use vigil_formats::storage;
+    /// What there is to say of the move; `None`: none was made.
+    static MOVE: Mutex<Option<String>> = Mutex::new(None);
+    const MOVING: &str = "Moving\u{2026}";
+    let t = ctx.ui.th();
+    let data = std::path::PathBuf::from(host::data_directory(ctx.host));
+    let mut kinds = Vec::new();
+    for (key, folder) in storage::ALL {
+        let Some(st) = ctx.settings.find(key) else { continue };
+        kinds.push((folder, st.label.clone(), st.text.clone(), storage::seen(&data, &st.text, folder)));
+    }
+    let elsewhere = kinds.iter().any(|k| !k.2.trim().is_empty() && k.3.as_ref().is_some_and(|p| p.1));
+    let c = Rect::new(x, y, w, 50.0 + kinds.len() as f32 * 46.0 + if elsewhere { 46.0 } else { 4.0 });
+    card(ctx.ui, c, false, -1.0);
+    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "SAVED IN", "");
+    let mut ly = c.y + 44.0;
+    for (folder, label, _, place) in &kinds {
+        let (path, found) = place.clone().unwrap_or((data.join(folder), true));
+        let path = path.to_string_lossy().into_owned();
+        let right = c.r() - 56.0;
+        txt(ctx.ui, ty::SMALL, c.x + 22.0, ly, label, t.text_muted);
+        if !found {
+            let why = "Folder not found, so they go here for now";
+            txta(ctx.ui, ty::SMALL, right, ly, why, t.sev_notice, Align::Right, 0.0);
+        }
+        txta(ctx.ui, ty::MONO, c.x + 22.0, ly + 19.0, &path, t.text, Align::Left, right - c.x - 30.0);
+        let rc = Rect::new(c.r() - 48.0, ly + 5.0, 28.0, 28.0);
+        if icon_button(ctx.ui, hash_id_seed("open-storage", hash_id(folder)), rc, Icon::Folder, "Open", false) {
+            let _ = std::fs::create_dir_all(&path);
+            host::open_folder(ctx.host, &path);
+        }
+        ly += 46.0;
+    }
+    if elsewhere {
+        let said = MOVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let label = "Move older files there";
+        let bw = button_width(ctx.ui, label, true);
+        ctx.ui.disabled = said.as_deref() == Some(MOVING);
+        let rc = Rect::new(c.x + 22.0, ly, bw, 32.0);
+        let clicked = button(ctx.ui, hash_id("move-storage"), rc, label, ButtonKind::Secondary, Some(Icon::Folder));
+        ctx.ui.disabled = false;
+        if let Some(said) = &said {
+            txta(ctx.ui, ty::SMALL, rc.r() + 14.0, ly + 8.0, said, t.text_muted, Align::Left, c.r() - rc.r() - 30.0);
+        }
+        if clicked {
+            let tell = |what: String| *MOVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(what);
+            tell(MOVING.into());
+            let work = move || {
+                let (mut moved, mut stayed) = (0, 0);
+                for (folder, _, chosen, _) in &kinds {
+                    let (to, found) = storage::place(&data, chosen, folder);
+                    if found && to != data.join(folder) {
+                        let (m, s) = storage::move_all(&data.join(folder), &to);
+                        (moved, stayed) = (moved + m, stayed + s);
+                    }
+                }
+                let files = |n: usize| if n == 1 { "1 file".to_string() } else { format!("{n} files") };
+                tell(match stayed {
+                    0 => format!("Moved {}.", files(moved)),
+                    n => format!("Moved {}. {} could not be moved yet.", files(moved), files(n)),
+                });
+            };
+            if std::thread::Builder::new().name("vigil-move".into()).spawn(work).is_err() {
+                tell("That did not work.".into());
+            }
+        }
+    }
+    c.h + 14.0
 }
 
 fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
@@ -724,6 +804,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         y += records_card(ctx, panel.x, y, w);
         data_actions(ctx, panel.x, y, w);
         y += 156.0;
+    }
+    if name == "Storage" {
+        y += storage_card(ctx, panel.x, y, w);
     }
     scroll_to_flash(ctx.ui, sid, panel, panel.y + off);
     end_scroll(ctx.ui, sid, panel, y - (panel.y + off));

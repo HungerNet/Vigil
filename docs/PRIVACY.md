@@ -52,17 +52,19 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `sessions` | Every detection and its evidence, with player names. On from the start: Settings → Data → Session journal |
 | `compatibility.json` | The newest list of what Vigil works with. Nothing about you |
 | `logs` | What Vigil did, with the names in its alerts. A file starts again at 4 MB; the one before is kept |
-| `films` | Whole matches to watch again in Minecraft, only if you switched on Settings → Replays → Record whole matches (Minecraft 1.8.9; up to 512 MB unless you set another limit, then the oldest go). They hold the blocks around you, the players' names, skins, positions and items, Vigil's evidence and the server's address, but no chat. To show one, Vigil runs a small server that only this computer can reach |
+| `films` | Whole matches to watch again in Minecraft, only if you switched on Settings → Replays → Record whole matches (Minecraft 1.8.9; up to 512 MB unless you set another limit, then the oldest go). They hold the blocks around you, the players' names, skins, positions and items, Vigil's evidence, the server's address, items on the ground, mobs and what signs say. The chat, with your private messages, only if you switch on "Record the chat". On SMPs only if you switch on "Record on SMPs, too". To show one, Vigil runs a small server that only this computer can reach |
 | `traces`, `tapes` | Recordings (Status → Record this session) for finding faults and for setting the checks right, only when you start them, or of each match if you switched on Settings → Data → Record my matches (Minecraft 1.21.11 and later; up to 1 GB unless you set another limit, then the oldest go). **They hold player names, chat and the server's address**, never your Bordic key or how you sign in. "Make a copy to send" writes a copy without them to `traces/to send`, with a list of who is who beside it that is for you alone. Only if you switch on "Player names in the copy" before, which is off again after each start of the game, the players' names stay in it (never the chat, the server's address or the numbers of their accounts). Vigil sends none of these files |
 | `mod` | The Vigil library that the mod loads into the game, and a newer version of the mod that it has fetched. Nothing about you |
 | `Vigil-Inject.jar` | Vigil Inject's file on Linux; on macOS it is in `~/Library/Vigil`. Nothing about you |
 | `diagnostics` | Reports that you saved. They hold no player names |
 
+Whole matches, recordings, evidence cards and exported profiles can go to other folders: Settings → Storage. There they are in a folder `Vigil`.
+
 Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
 
 ## How to delete it
 
-Close the game and delete the folder. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
+Close the game and delete the folder, and the `Vigil` folders in the places you chose under Settings → Storage: nothing else deletes those. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
 "Delete settings, records and history too". The Vigil mod is removed by deleting its file from the folder `mods`. On Linux and macOS, if you wrote Vigil's line
 `-javaagent:…` into your launcher, take that out first: without the file the game does not start. Files that you put into `imports` yourself stay.
 

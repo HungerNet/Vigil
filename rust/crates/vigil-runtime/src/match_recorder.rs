@@ -10,6 +10,9 @@ const OVER_AFTER: f64 = 10_000.0;
 /// Whether matches are kept to be watched in the game again, and how much room they get together (MB).
 pub const FILMS: &str = "data.films";
 pub const FILM_ROOM: &str = "data.filmRoom";
+/// On an SMP too; and what is said in the chat.
+pub const FILM_SMPS: &str = "data.filmSmps";
+pub const FILM_CHAT: &str = "data.filmChat";
 pub const USUAL_FILM_ROOM: f64 = 512.0;
 
 /// How long and how large one recording may become, whoever began it (minutes, MB), and how much all recorded matches together (MB).

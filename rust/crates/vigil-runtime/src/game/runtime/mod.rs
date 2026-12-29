@@ -44,7 +44,8 @@ use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::copy_to_send::CopyToSend;
 use crate::declarations::{
     register_combat_setting, register_engine_settings, register_film_settings, register_interface_settings,
-    register_mod_settings, register_recorder_setting, register_runtime_settings, register_trial_setting,
+    register_mod_settings, register_recorder_setting, register_runtime_settings, register_storage_settings,
+    register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
@@ -113,6 +114,9 @@ pub struct Core {
     last_trace_path: String,
     recorder: MatchRecorder,
     films: Films,
+    /// The recording that goes to the user's folder when it is whole, and the ones on their way.
+    trace_to_move: Option<PathBuf>,
+    trace_moves: Vec<std::sync::mpsc::Receiver<PathBuf>>,
     /// The engine's settings as the recording has them; `None` before its first frame.
     trace_settings: Option<EngineConfig>,
     extras: Extras,
@@ -265,6 +269,8 @@ impl Core {
             last_trace_path: String::new(),
             recorder: MatchRecorder::default(),
             films: Films::default(),
+            trace_to_move: None,
+            trace_moves: Vec::new(),
             trace_settings: None,
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
@@ -476,6 +482,7 @@ impl Runtime {
         } else {
             register_film_settings(&mut c.settings);
         }
+        register_storage_settings(&mut c.settings, !crate::names::is_modern());
         register_interface_settings(&mut c.settings);
         if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
@@ -608,6 +615,7 @@ impl Runtime {
             logf(b"runtime", format!("server profile: {}", c.servers.name()));
         }
         c.join_a_film(env, mc);
+        c.move_traces();
         let allowed = !c.in_a_film() && (c.hypixel || c.servers.are_wanted() || c.on("general.anyServer"));
         if allowed {
             c.context.poll(env, mc, now);
@@ -781,7 +789,8 @@ impl Runtime {
             c.trace.stop("the game closed");
             logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
         }
-        c.end_film();
+        c.finish_films();
+        c.finish_traces();
         c.sync_settings();
         c.host.shutdown();
         c.copy.stop();

@@ -154,7 +154,7 @@ fn needs(key: &str) -> &'static [&'static str] {
         "alerts.clickReport" => &["alerts.chat"],
         "data.replayBefore" | "data.replayAfter" => &["data.replays"],
         "data.recordRoom" => &["data.recordMatches"],
-        "data.filmRoom" => &["data.films"],
+        "data.filmRoom" | "data.filmSmps" | "data.filmChat" => &["data.films"],
         "discord.game" | "discord.numbers" => &["discord.presence"],
         "mod.updatesItself" => &["mod.looksForUpdates"],
         "identity.autoLookup" => &["identity.skinDenick"],
@@ -252,15 +252,18 @@ pub fn setting_row(
 
     let Parts { text_top, text_w, label_w, control_w, control } = parts(ui, &s, w);
 
+    let label_x = x + 10.0;
+    // (A folder's row says nothing below its name.)
+    let alone = s.ty == SettingType::Text && s.tooltip.is_empty();
+    let label_y = if alone { y + control.unwrap_or(row_h * 0.5) - 9.0 } else { y + 11.0 };
     // Modified marker.
     let modified = !s.is_default();
     let mv = ui.anim(mix_id(id, 10), if modified { 1.0 } else { 0.0 }, motion::REVEAL);
     if mv > 0.01 {
-        ui.r.circle(x - 1.0, y + 19.0, 2.6 * mv, t.accent);
+        ui.r.circle(x - 1.0, label_y + 8.0, 2.6 * mv, t.accent);
     }
 
-    let label_x = x + 10.0;
-    let lw = txta(ui, ty::BODY_STRONG, label_x, y + 11.0, &s.label, t.text, Align::Left, label_w - BESIDE_NAME + 1.0);
+    let lw = txta(ui, ty::BODY_STRONG, label_x, label_y, &s.label, t.text, Align::Left, label_w - BESIDE_NAME + 1.0);
     if ui.fonts.wrap(&ty::SMALL, &s.tooltip, text_w).len() > DESCRIPTION_LINES {
         info_icon(ui, mix_id(id, 11), label_x + lw + 7.0, y + 11.5, s.tooltip.clone());
     }
@@ -364,19 +367,21 @@ pub fn setting_row(
             let mut text = s.text.clone();
             let secret = s.key.contains("Key") || s.key.contains("key");
             let masked = secret && ui.focus != mix_id(id, 6);
+            let folder = s.key.starts_with("storage.");
             if text_field(
                 ui,
                 mix_id(id, 6),
                 Rect::new(cx, cy - 15.0, control_w, 30.0),
                 &mut text,
-                "Not set",
+                if folder { "Vigil's own folder" } else { "Not set" },
                 match s.key.as_str() {
                     "utilities.autoGlhf.message" | "utilities.autoGg.message" => Icon::Chat,
                     _ if secret => Icon::Keyboard,
+                    _ if folder => Icon::Folder,
                     _ => Icon::Search,
                 },
                 masked,
-                96,
+                if folder { 400 } else { 96 },
             ) {
                 settings.set_text(h, i, &text);
                 edited = true;

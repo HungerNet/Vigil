@@ -29,6 +29,14 @@ const LOOKS: u8 = 7;
 const SWINGS: u8 = 8;
 const HURT: u8 = 9;
 const MARK: u8 = 10;
+const THING: u8 = 11;
+const THING_MOVES: u8 = 12;
+const THING_GOES: u8 = 13;
+const SAID: u8 = 14;
+const SIGN: u8 = 15;
+/// What was gathered is written after so many ticks, however little it is: a game can crash.
+const LATEST: u32 = 400;
+const MOST_THINGS: usize = 100_000;
 
 /// What is true of a player ([`Look::flags`]).
 pub const SNEAKS: u8 = 1;
@@ -125,6 +133,22 @@ fn text(out: &mut Vec<u8>, t: &[u8]) {
     out.extend(t);
 }
 
+/// Something that is no player: what lies on the ground or flies about, and mobs. `kind` is the number that the game has for it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Thing {
+    pub kind: u8,
+    /// Which item lies there.
+    pub item: Item,
+}
+
+fn put_item(out: &mut Vec<u8>, item: &Item) {
+    signed(out, i64::from(item.id));
+    if item.id > 0 {
+        signed(out, i64::from(item.data));
+        number(out, item.color.map_or(0, |c| u64::from(c & 0xFF_FFFF) + 1) << 1 | u64::from(item.shines));
+    }
+}
+
 /// Writes a film; what it knows of each player is what it wrote of them last.
 #[derive(Debug)]
 pub struct Writer<W: Write> {
@@ -134,7 +158,9 @@ pub struct Writer<W: Write> {
     /// Ticks that are not written yet.
     waiting: u32,
     ticks: u32,
+    packed_at: u32,
     actors: BTreeMap<i32, (Place, Look)>,
+    things: BTreeMap<i32, Place>,
 }
 
 impl<W: Write> Writer<W> {
@@ -146,7 +172,16 @@ impl<W: Write> Writer<W> {
         }
         number(&mut piece, head.started_epoch_ms);
         let written = MAGIC.len() as u64;
-        let mut w = Writer { out, piece, written, waiting: 0, ticks: 0, actors: BTreeMap::new() };
+        let mut w = Writer {
+            out,
+            piece,
+            written,
+            waiting: 0,
+            ticks: 0,
+            packed_at: 0,
+            actors: BTreeMap::new(),
+            things: BTreeMap::new(),
+        };
         // (By itself, so that a list of films reads little of each.)
         w.pack()?;
         Ok(w)
@@ -164,15 +199,23 @@ impl<W: Write> Writer<W> {
     pub fn tick(&mut self, n: u32) -> io::Result<()> {
         self.waiting += n;
         self.ticks += n;
-        if self.piece.len() >= PIECE { self.pack() } else { Ok(()) }
+        if self.piece.len() < PIECE && self.ticks - self.packed_at < LATEST {
+            return Ok(());
+        }
+        self.write_waiting();
+        self.pack()
     }
 
-    fn begin(&mut self, kind: u8) -> &mut Vec<u8> {
+    fn write_waiting(&mut self) {
         if self.waiting > 0 {
             self.piece.push(TICKS);
             number(&mut self.piece, u64::from(self.waiting));
             self.waiting = 0;
         }
+    }
+
+    fn begin(&mut self, kind: u8) -> &mut Vec<u8> {
+        self.write_waiting();
         self.piece.push(kind);
         &mut self.piece
     }
@@ -242,13 +285,7 @@ impl<W: Write> Writer<W> {
             let out = self.begin(LOOKS);
             signed(out, i64::from(id));
             out.push(look.flags);
-            for item in look.items {
-                signed(out, i64::from(item.id));
-                if item.id > 0 {
-                    signed(out, i64::from(item.data));
-                    number(out, item.color.map_or(0, |c| u64::from(c & 0xFF_FFFF) + 1) << 1 | u64::from(item.shines));
-                }
-            }
+            look.items.iter().for_each(|item| put_item(out, item));
         }
         self.actors.insert(id, (place, look));
     }
@@ -267,8 +304,46 @@ impl<W: Write> Writer<W> {
         text(out, what);
     }
 
+    /// Where a thing is now; the first time, what it is too.
+    pub fn thing(&mut self, id: i32, thing: Thing, place: Place) {
+        let was = self.things.insert(id, place);
+        if was == Some(place) {
+            return;
+        }
+        let out = self.begin(if was.is_some() { THING_MOVES } else { THING });
+        signed(out, i64::from(id));
+        if was.is_none() {
+            out.push(thing.kind);
+            put_item(out, &thing.item);
+        }
+        let was = was.unwrap_or_default();
+        for k in 0..3 {
+            signed(out, i64::from(place.at[k]) - i64::from(was.at[k]));
+        }
+        signed(out, i64::from(place.yaw) - i64::from(was.yaw));
+    }
+
+    pub fn thing_goes(&mut self, id: i32) {
+        if self.things.remove(&id).is_some() {
+            signed(self.begin(THING_GOES), i64::from(id));
+        }
+    }
+
+    /// A line of the chat.
+    pub fn said(&mut self, line: &[u8]) {
+        text(self.begin(SAID), line);
+    }
+
+    /// What a sign says.
+    pub fn sign(&mut self, at: [i32; 3], lines: &[Vec<u8>; 4]) {
+        let out = self.begin(SIGN);
+        at.iter().for_each(|v| signed(out, i64::from(*v)));
+        lines.iter().for_each(|l| text(out, l));
+    }
+
     fn pack(&mut self) -> io::Result<()> {
         // (A section can be longer than what is gathered at once; a piece never ends within a record.)
+        self.packed_at = self.ticks;
         let full = std::mem::take(&mut self.piece);
         if full.is_empty() {
             return Ok(());
@@ -278,16 +353,12 @@ impl<W: Write> Writer<W> {
         self.out.write_all(&(full.len() as u32).to_le_bytes())?;
         self.out.write_all(&packed)?;
         self.written += 8 + packed.len() as u64;
-        Ok(())
+        self.out.flush()
     }
 
     pub fn end(mut self) -> io::Result<W> {
-        if self.waiting > 0 {
-            self.piece.push(TICKS);
-            number(&mut self.piece, u64::from(self.waiting));
-        }
+        self.write_waiting();
         self.pack()?;
-        self.out.flush()?;
         Ok(self.out)
     }
 }
@@ -372,6 +443,32 @@ pub struct Change {
     pub block: u16,
 }
 
+/// A thing from when it came to when it went, and where it was.
+#[derive(Clone, Debug, Default)]
+pub struct ThingSeen {
+    pub thing: Thing,
+    pub from: u32,
+    pub to: u32,
+    pub places: Vec<(u32, Place)>,
+}
+
+impl ThingSeen {
+    pub fn here(&self, tick: u32) -> bool {
+        (self.from..self.to).contains(&tick)
+    }
+    pub fn place(&self, tick: u32) -> Place {
+        latest(&self.places, tick).map_or_else(Place::default, |i| self.places[i].1)
+    }
+}
+
+/// What a sign says from a tick on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sign {
+    pub tick: u32,
+    pub at: [i32; 3],
+    pub lines: [Vec<u8>; 4],
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Film {
     pub head: Head,
@@ -381,6 +478,9 @@ pub struct Film {
     pub changes: Vec<Change>,
     pub actors: Vec<Actor>,
     pub marks: Vec<Mark>,
+    pub things: Vec<ThingSeen>,
+    pub said: Vec<(u32, Vec<u8>)>,
+    pub signs: Vec<Sign>,
 }
 
 pub type World = BTreeMap<Spot, Box<Section>>;
@@ -418,6 +518,16 @@ impl<'a> Bytes<'a> {
         let n = usize::try_from(self.number()?).ok()?;
         Some(self.take(n)?.to_vec())
     }
+    fn item(&mut self) -> Option<Item> {
+        let mut item = Item { id: self.whole()?, ..Item::default() };
+        if item.id > 0 {
+            item.data = self.whole()?;
+            let more = self.number()?;
+            item.shines = more & 1 != 0;
+            item.color = u32::try_from(more >> 1).ok()?.checked_sub(1);
+        }
+        Some(item)
+    }
     fn spot(&mut self) -> Option<Spot> {
         let near = |v: i32| (-2_000_000..2_000_000).contains(&v).then_some(v);
         Some((near(self.whole()?)?, near(self.whole()?)?, self.byte().filter(|y| *y < 32)?))
@@ -430,6 +540,9 @@ struct Reading {
     film: Film,
     /// Which actor each number is now.
     ids: BTreeMap<i32, usize>,
+    things: BTreeMap<i32, usize>,
+    /// The blocks that are others than in `film.world` by now.
+    changed: BTreeMap<(Spot, u16), u16>,
 }
 
 impl Reading {
@@ -452,13 +565,29 @@ impl Reading {
                 if f.world.len() >= MOST_SECTIONS {
                     return None;
                 }
-                f.world.entry(spot).or_insert(s);
+                // (Whoever comes back to where they were sees it anew.)
+                match f.world.get(&spot) {
+                    None => {
+                        f.world.insert(spot, s);
+                    }
+                    Some(first) => {
+                        for at in 0..4096u16 {
+                            let was = self.changed.get(&(spot, at)).copied().unwrap_or(first[at as usize]);
+                            let block = s[at as usize];
+                            if was != block {
+                                self.changed.insert((spot, at), block);
+                                f.changes.push(Change { tick: now, spot, at, block });
+                            }
+                        }
+                    }
+                }
             }
             CHANGES => {
                 let spot = b.spot()?;
                 for _ in 0..b.number()?.min(4096) {
                     let at = u16::try_from(b.number()?).ok().filter(|at| *at < 4096)?;
                     let block = u16::try_from(b.number()?).ok()?;
+                    self.changed.insert((spot, at), block);
                     f.changes.push(Change { tick: now, spot, at, block });
                 }
             }
@@ -480,6 +609,32 @@ impl Reading {
                 let gone = self.ids.remove(&b.whole()?)?;
                 f.actors[gone].to = now;
             }
+            kind @ (THING | THING_MOVES) => {
+                let id = b.whole()?;
+                if kind == THING {
+                    if f.things.len() >= MOST_THINGS {
+                        return None;
+                    }
+                    let thing = Thing { kind: b.byte()?, item: b.item()? };
+                    self.things.insert(id, f.things.len());
+                    f.things.push(ThingSeen { thing, from: now, to: u32::MAX, places: Vec::new() });
+                }
+                let seen = &mut f.things[*self.things.get(&id)?];
+                let was = seen.places.last().map_or_else(Place::default, |p| p.1);
+                let mut step = |v: i32| i32::try_from(b.signed()?.checked_add(i64::from(v))?).ok();
+                let at = [step(was.at[0])?, step(was.at[1])?, step(was.at[2])?];
+                seen.places.push((now, Place { at, yaw: step(was.yaw)?, pitch: 0 }));
+            }
+            THING_GOES => {
+                let gone = self.things.remove(&b.whole()?)?;
+                f.things[gone].to = now;
+            }
+            SAID => f.said.push((now, b.text()?)),
+            SIGN => {
+                let at = [b.whole()?, b.whole()?, b.whole()?];
+                let lines = [b.text()?, b.text()?, b.text()?, b.text()?];
+                f.signs.push(Sign { tick: now, at, lines });
+            }
             kind => {
                 let which = *self.ids.get(&b.whole()?)?;
                 let a = &mut f.actors[which];
@@ -494,13 +649,7 @@ impl Reading {
                         let flags = b.byte()?;
                         let mut items = [Item::default(); 5];
                         for item in &mut items {
-                            item.id = b.whole()?;
-                            if item.id > 0 {
-                                item.data = b.whole()?;
-                                let more = b.number()?;
-                                item.shines = more & 1 != 0;
-                                item.color = u32::try_from(more >> 1).ok()?.checked_sub(1);
-                            }
+                            *item = b.item()?;
                         }
                         a.looks.push((now, Look { flags, items }));
                     }
@@ -541,6 +690,7 @@ pub fn read(bytes: &[u8]) -> Option<Film> {
     let mut film = r.film;
     let end = film.ticks + 1;
     film.actors.iter_mut().for_each(|a| a.to = a.to.min(end));
+    film.things.iter_mut().for_each(|a| a.to = a.to.min(end));
     (!film.head.game.is_empty()).then_some(film)
 }
 
@@ -617,6 +767,17 @@ mod tests {
                 w.mark(12, "Hit from 3.9 blocks".as_bytes());
             }
         }
+        w.thing(90, Thing { kind: 1, item: Item { id: 264, ..Item::default() } }, place(3.0));
+        w.tick(1).unwrap();
+        w.thing(90, Thing::default(), place(3.0));
+        w.thing(90, Thing::default(), place(4.0));
+        w.said(b"gg");
+        w.sign([-3, 60, 40], &[b"Shop".to_vec(), Vec::new(), Vec::new(), b"<-".to_vec()]);
+        w.thing_goes(90);
+        // Somebody comes back there: one more block is another one now.
+        let mut again = ground.clone();
+        (again[300], again[0], again[7]) = (560, 0, 16);
+        w.section((-1, 2, 3), &again);
         w.goes(12);
         w.tick(20).unwrap();
         w.end().unwrap()
@@ -627,9 +788,9 @@ mod tests {
         let bytes = film();
         assert!(bytes.len() < 2000, "{}", bytes.len());
         let f = read(&bytes).unwrap();
-        assert_eq!((f.ticks, f.actors.len(), f.marks[0].tick, f.head.mode.as_slice()), (120, 1, 40, &b"BED WARS"[..]));
+        assert_eq!((f.ticks, f.actors.len(), f.marks[0].tick, f.head.mode.as_slice()), (121, 1, 40, &b"BED WARS"[..]));
         let a = &f.actors[0];
-        assert_eq!((a.here(0), a.here(99), a.here(100)), (true, true, false));
+        assert_eq!((a.here(0), a.here(100), a.here(101)), (true, true, false));
         assert_eq!(a.place(10.0), place(2.5));
         assert_eq!(a.place(10.5).at[0], 2625, "between two ticks");
         assert_eq!((a.look(50), a.look(51)), (look(0), look(SNEAKS)));
@@ -637,6 +798,13 @@ mod tests {
         assert!(a.acts_between(40, 41).is_empty());
         let block = |tick, at: usize| f.world_at(tick)[&(-1, 2, 3)][at];
         assert_eq!((block(39, 300), block(40, 300), block(39, 0), block(40, 0)), (0, 560, 384, 0));
+        assert_eq!((block(100, 7), block(101, 7), block(101, 300), block(101, 0)), (384, 16, 560, 0), "seen again");
+        assert_eq!(f.changes.len(), 3);
+        let t = &f.things[0];
+        assert_eq!((t.thing.kind, t.thing.item.id, t.from, t.to), (1, 264, 100, 101));
+        assert_eq!((t.places.len(), t.place(101).at), (2, place(4.0).at));
+        assert_eq!(f.said, [(101, b"gg".to_vec())]);
+        assert_eq!((f.signs[0].at, &f.signs[0].lines[3][..]), ([-3, 60, 40], &b"<-"[..]));
         assert_eq!(head(&bytes).as_ref(), Some(&f.head));
     }
 
@@ -649,6 +817,17 @@ mod tests {
     }
 
     /// Whatever a file holds: no panic, and what was whole stays.
+    /// Not told to end, for the game crashed: up to the last seconds everything is there.
+    #[test]
+    fn a_film_without_an_end() {
+        let mut w = Writer::new(Vec::new(), &Head { game: "1.8.9".into(), ..Head::default() }).unwrap();
+        w.section((0, 0, 0), &[16; 4096]);
+        for _ in 0..450 {
+            w.tick(1).unwrap();
+        }
+        assert_eq!(read(&w.out).unwrap().ticks, 400);
+    }
+
     #[test]
     fn damaged_films() {
         let bytes = film();

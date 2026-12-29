@@ -1,17 +1,21 @@
 //! One viewer: joins, flies about in the film, and has its controls in the hand.
 
 use super::wire::{self, PROTOCOL, Packet, Read, column, forget_column};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read as _, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
-use vigil_formats::film::{self, Act, Actor, Film, Item, Look, Place, World};
+use vigil_formats::film::{self, Act, Actor, Film, Item, Look, Place, Sign, ThingSeen, World};
 
 const VIEWER: i32 = 1;
 /// The actors' numbers in the game begin here.
 const FIRST: i32 = 1000;
+/// And those of everything else here.
+const THINGS: i32 = 100_000;
+/// Farther from the viewer things are not shown (blocks).
+const THINGS_NEAR: f64 = 96.0;
 /// How far from the viewer the world is there (columns), and how far it goes again.
 const NEAR: i32 = 10;
 const FAR: i32 = 13;
@@ -35,6 +39,38 @@ const LATER: i16 = 8;
 /// The window with the players' heads.
 const WINDOW: u8 = 1;
 const HEADS: usize = 54;
+
+const DROPPED: u8 = 1;
+
+/// The number that the protocol has for something that is no mob, by the one that the game has for it.
+fn object(kind: u8) -> Option<u8> {
+    Some(match kind {
+        DROPPED => 2,
+        10 => 60, // an arrow
+        11 => 61, // a snowball
+        12 => 63, // fireballs
+        13 => 64,
+        14 => 65,  // a pearl
+        15 => 72,  // an eye of ender
+        16 => 73,  // a potion
+        17 => 75,  // a bottle of experience
+        19 => 66,  // a wither's skull
+        20 => 50,  // TNT
+        22 => 76,  // a rocket
+        41 => 1,   // a boat
+        42 => 10,  // a minecart
+        200 => 51, // a crystal
+        _ => return None,
+    })
+}
+
+fn is_a_mob(kind: u8) -> bool {
+    (50..=120).contains(&kind)
+}
+
+fn flies(kind: u8) -> bool {
+    (10..=22).contains(&kind)
+}
 
 fn ended() -> io::Error {
     io::Error::from(io::ErrorKind::UnexpectedEof)
@@ -83,6 +119,8 @@ struct Session<'f> {
     sent: BTreeSet<(i32, i32)>,
     /// What each actor is shown as; `None`: not at all.
     shown: Vec<Option<(Place, Look)>>,
+    /// Which things are shown, and where.
+    things: BTreeMap<usize, Place>,
     /// Whose eyes the viewer sees through.
     through: Option<usize>,
     at: [f64; 3],
@@ -105,6 +143,7 @@ impl<'f> Session<'f> {
             columns: film.world.keys().map(|(x, z, _)| (*x, *z)).collect(),
             sent: BTreeSet::new(),
             shown: vec![None; film.actors.len()],
+            things: BTreeMap::new(),
             through: None,
             at: [0.0, 100.0, 0.0],
             hand: PAUSE,
@@ -227,6 +266,9 @@ impl<'f> Session<'f> {
             }
             if self.playing {
                 self.play()?;
+            } else {
+                // (What flies would fall while the time stands still.)
+                self.hold_things()?;
             }
             self.bring_columns()?;
             self.tell_time(steps % 40 == 0)?;
@@ -255,8 +297,16 @@ impl<'f> Session<'f> {
         let now = self.now as u32;
         self.change_blocks(was, now)?;
         self.show(Some(was))?;
+        self.show_things()?;
         let film = self.film;
-        for m in film.marks.iter().filter(|m| (was + 1..=now).contains(&m.tick)) {
+        let new = |t: u32| (was + 1..=now).contains(&t);
+        for sign in film.signs.iter().filter(|s| new(s.tick)) {
+            self.write_sign(sign)?;
+        }
+        for (_, line) in film.said.iter().filter(|s| new(s.0)) {
+            self.say(&[b"\xC2\xA78", &line[..]].concat())?;
+        }
+        for m in film.marks.iter().filter(|m| new(m.tick)) {
             let name = &film.actors[m.actor].who.name;
             let line = [b"\xC2\xA7e", &clock(m.tick)[..], b" \xC2\xA7c", name, b" \xC2\xA77", &m.what].concat();
             self.say(&line)?;
@@ -312,6 +362,8 @@ impl<'f> Session<'f> {
             self.hide(i)?;
         }
         self.show(None)?;
+        self.forget_things()?;
+        self.show_things()?;
         if let Some(i) = self.through {
             if self.shown[i].is_some() {
                 self.send(Packet::new(0x43).var(FIRST + i as i32))?;
@@ -330,7 +382,104 @@ impl<'f> Session<'f> {
         let air = [0; 4096];
         let p = if there.is_empty() { column(x, z, &[(0, &air)]) } else { column(x, z, &there) };
         self.sent.insert((x, z));
+        self.send(p)?;
+        let (film, now) = (self.film, self.now as u32);
+        let mut here: BTreeMap<[i32; 3], &Sign> = BTreeMap::new();
+        for sign in film.signs.iter().filter(|s| s.tick <= now && (s.at[0] >> 4, s.at[2] >> 4) == (x, z)) {
+            here.insert(sign.at, sign);
+        }
+        here.into_values().try_for_each(|sign| self.write_sign(sign))
+    }
+
+    fn write_sign(&mut self, sign: &Sign) -> io::Result<()> {
+        let [x, y, z] = sign.at;
+        let column = (x >> 4, z >> 4);
+        // (The game complains in the chat where there is no sign.)
+        let block =
+            u8::try_from(y >> 4).ok().and_then(|part| self.world.get(&(column.0, column.1, part))).map(|part| {
+                let at = (y & 15) << 8 | (z & 15) << 4 | x & 15;
+                part[at as usize] >> 4
+            });
+        if !self.sent.contains(&column) || !matches!(block, Some(63 | 68)) {
+            return Ok(());
+        }
+        let p = sign.lines.iter().fold(Packet::new(0x33).block(sign.at), |p, line| p.says(line));
         self.send(p)
+    }
+
+    // ── Things and mobs ────────────────────────────────────────────────────────────────────────
+
+    fn show_things(&mut self) -> io::Result<()> {
+        let (film, now, at) = (self.film, self.now as u32, self.at);
+        let near = |p: &Place| p.pos().iter().zip(at).all(|(a, b)| (a - b).abs() < THINGS_NEAR);
+        for (i, t) in film.things.iter().enumerate() {
+            // (They are in the order in which they came.)
+            if t.from > now {
+                break;
+            }
+            let place = if t.here(now) { t.place(now) } else { Place::default() };
+            if !t.here(now) || !near(&place) {
+                if self.things.remove(&i).is_some() {
+                    self.send(Packet::new(0x13).var(1).var(THINGS + i as i32))?;
+                }
+                continue;
+            }
+            match self.things.insert(i, place) {
+                None => {
+                    if !self.spawn_thing(i, t, place)? {
+                        self.things.remove(&i);
+                    }
+                }
+                Some(before) if before != place => self.move_thing(i, place)?,
+                Some(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn forget_things(&mut self) -> io::Result<()> {
+        for i in std::mem::take(&mut self.things).into_keys() {
+            self.send(Packet::new(0x13).var(1).var(THINGS + i as i32))?;
+        }
+        Ok(())
+    }
+
+    fn hold_things(&mut self) -> io::Result<()> {
+        let flying: Vec<_> =
+            self.things.iter().map(|(i, p)| (*i, *p)).filter(|(i, _)| flies(self.film.things[*i].thing.kind)).collect();
+        flying.into_iter().try_for_each(|(i, place)| self.move_thing(i, place))
+    }
+
+    fn move_thing(&mut self, i: usize, place: Place) -> io::Result<()> {
+        let yaw = f64::from(place.yaw) / 100.0;
+        let id = THINGS + i as i32;
+        self.send(Packet::new(0x18).var(id).at(place.pos()).angle(yaw).angle(0.0).yes(false))?;
+        if is_a_mob(self.film.things[i].thing.kind) { self.send(Packet::new(0x19).var(id).angle(yaw)) } else { Ok(()) }
+    }
+
+    /// No: the game cannot be shown one of these.
+    fn spawn_thing(&mut self, i: usize, t: &ThingSeen, place: Place) -> io::Result<bool> {
+        let (id, yaw) = (THINGS + i as i32, f64::from(place.yaw) / 100.0);
+        // (How it flies, for an arrow points that way: in 1/8000 of a block a tick.)
+        let next = t.places.iter().find(|p| p.0 > self.now as u32);
+        let speed = next.map_or([0i16; 3], |(tick, next)| {
+            let ticks = f64::from(*tick - self.now as u32);
+            let (a, b) = (place.pos(), next.pos());
+            [0, 1, 2].map(|k| ((b[k] - a[k]) / ticks * 8000.0).clamp(-31_200.0, 31_200.0) as i16)
+        });
+        let fast = |p: Packet| speed.iter().fold(p, |p, v| p.short(*v));
+        if is_a_mob(t.thing.kind) {
+            let p = Packet::new(0x0F).var(id).byte(t.thing.kind).at(place.pos()).angle(yaw).angle(0.0).angle(yaw);
+            self.send(fast(p).byte(127))?;
+            return Ok(true);
+        }
+        let Some(kind) = object(t.thing.kind) else { return Ok(false) };
+        self.send(fast(Packet::new(0x0E).var(id).byte(kind).at(place.pos()).angle(0.0).angle(yaw).int(1)))?;
+        if t.thing.kind == DROPPED {
+            // Which item it is: the entity's tenth value, an item (5).
+            self.send(Packet::new(0x1C).var(id).byte(5 << 5 | 10).item(&t.thing.item, b"", &[]).byte(127))?;
+        }
+        Ok(true)
     }
 
     /// Those near the viewer that are missing, the nearest first; and the far ones go.

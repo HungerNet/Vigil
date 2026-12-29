@@ -3,6 +3,7 @@
 
 use vigil_detection::clock::{stamp_compact, stamp_log};
 use vigil_detection::matchtracker::game_phase_name;
+use vigil_formats::storage;
 use vigil_ui::anim::{ease, motion_level};
 use vigil_ui::cpp::maxf;
 use vigil_ui::font::{Align, type_ as ty};
@@ -719,7 +720,9 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     bx += b2 + 8.0;
     let at = Rect::new(bx, by + 1.0, 30.0, 30.0);
     if icon_button(ctx.ui, hash_id("record-folder"), at, Icon::Folder, "Open the folder with the recordings", false) {
-        let mut dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("traces");
+        let chosen = ctx.settings.find(storage::TRACES.0).map_or(String::new(), |s| s.text.clone());
+        let mut dir =
+            storage::place(std::path::Path::new(&host::data_directory(ctx.host)), &chosen, storage::TRACES.1).0;
         if let CopyState::Done(copy) = &ti.copy {
             dir = std::path::Path::new(copy).parent().map_or(dir, std::path::Path::to_path_buf);
         }

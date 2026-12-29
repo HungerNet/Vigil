@@ -30,7 +30,7 @@ use vigil_detection::types::{GameContext, PlayerFrame, Vec3, WorldFrame, pitch_t
 use vigil_formats::json::format_g;
 use vigil_runtime::declarations::{
     register_combat_setting, register_engine_settings, register_film_settings, register_interface_settings,
-    register_mod_settings, register_runtime_settings, register_trial_setting,
+    register_mod_settings, register_runtime_settings, register_storage_settings, register_trial_setting,
 };
 use vigil_runtime::host::{EngineHost, EngineState, HostFiles, HostOptions};
 use vigil_runtime::host_parity::fnv;
@@ -1137,6 +1137,8 @@ pub fn main() -> ExitCode {
     } else {
         register_film_settings(&mut p.settings);
     }
+    let films = p.settings.index("data.films").is_some();
+    register_storage_settings(&mut p.settings, films);
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {
         register_mod_settings(&mut p.settings);

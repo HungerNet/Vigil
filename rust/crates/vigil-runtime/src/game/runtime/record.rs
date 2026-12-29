@@ -1,10 +1,15 @@
 //! Recordings of what the game shows: the ones asked for, and the matches that are recorded by themselves.
 
+use super::super::film_recorder::wait_for;
 use super::{Core, logf};
 use crate::clock;
 use crate::match_recorder::{self, Order};
 use crate::ui_host::{build_id, version};
+use std::path::Path;
+use std::sync::mpsc::{TryRecvError, channel};
+use std::thread::JoinHandle;
 use vigil_detection::rules::{Combat, Game};
+use vigil_formats::storage;
 use vigil_formats::trace::TraceHeader;
 
 impl Core {
@@ -17,7 +22,17 @@ impl Core {
         match self.recorder.follow(self.on(match_recorder::SETTING), in_match, self.trace.active(), now) {
             Some(Order::Start) => {
                 let room = self.settings.get_number(match_recorder::ROOM, match_recorder::USUAL_ROOM);
-                match_recorder::make_room(&self.data_dir.join("traces"), (room as u64) << 20);
+                let (own, chosen) = (self.data_dir.join("traces"), self.chosen(storage::TRACES));
+                if chosen.trim().is_empty() {
+                    match_recorder::make_room(&own, (room as u64) << 20);
+                } else {
+                    let data = self.data_dir.clone();
+                    let tidy = move || {
+                        let folders = storage::places(&data, &chosen, storage::TRACES.1);
+                        folders.iter().for_each(|f| match_recorder::make_room(f, (room as u64) << 20));
+                    };
+                    let _ = std::thread::Builder::new().name("vigil-make-room".into()).spawn(tidy);
+                }
                 self.record_to(&match_recorder::name(&stamp()));
             }
             Some(Order::Stop) => self.stop_recording("the match is over"),
@@ -30,6 +45,53 @@ impl Core {
             self.trace.stop(why);
             let (f, b) = (self.trace.frames(), self.trace.bytes());
             logf(b"runtime", format!("trace recording stopped: {f} frames, {b} bytes"));
+        }
+    }
+
+    /// A recording is written in Vigil's own folder, where the disk never sleeps, and goes to the user's when it is whole.
+    pub(super) fn move_traces(&mut self) {
+        if self.trace_to_move.is_some() && !self.trace.active() {
+            self.move_the_trace();
+        }
+        let last = &mut self.last_trace_path;
+        self.trace_moves.retain(|moved| match moved.try_recv() {
+            Ok(to) => {
+                if Path::new(last).file_name() == to.file_name() {
+                    *last = to.to_string_lossy().into_owned();
+                }
+                false
+            }
+            Err(e) => e == TryRecvError::Empty,
+        });
+    }
+
+    fn move_the_trace(&mut self) -> Option<JoinHandle<()>> {
+        let file = self.trace_to_move.take()?;
+        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::TRACES));
+        let (tell, moved) = channel();
+        self.trace_moves.push(moved);
+        let work = move || {
+            let (folder, found) = storage::place(&data, &chosen, storage::TRACES.1);
+            match found.then(|| storage::move_to(&file, &folder)) {
+                Some(Ok(to)) => {
+                    logf(b"runtime", format!("the recording is in {}", to.display()));
+                    let _ = tell.send(to);
+                }
+                Some(Err(why)) => logf(b"runtime", format!("the recording stays in {}: {why}", file.display())),
+                None => logf(
+                    b"runtime",
+                    format!("the chosen folder was not found; the recording stays in {}", file.display()),
+                ),
+            }
+        };
+        std::thread::Builder::new().name("vigil-move".into()).spawn(work).ok()
+    }
+
+    /// The game closes, and waits for that.
+    pub(super) fn finish_traces(&mut self) {
+        // (What is only half there when it has to stop is still whole here.)
+        if let Some(thread) = self.move_the_trace() {
+            wait_for(thread);
         }
     }
 
@@ -56,6 +118,7 @@ impl Core {
             return false;
         }
         logf(b"runtime", format!("trace recording started: {path}"));
+        self.trace_to_move = (!self.chosen(storage::TRACES).trim().is_empty()).then(|| path.clone().into());
         self.last_trace_path = path;
         self.trace_settings = None;
         self.extras.begin();

@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use vigil_app::host::{
     EngineInfo, FaceTexture, FilmsInfo, HostState, RuntimeStatus, ServicesInfo, SignalStatus, TraceInfo,
 };
+use vigil_formats::storage;
 
 fn host_state_of(e: EngineState) -> HostState {
     match e {
@@ -192,7 +193,10 @@ impl Host for Core {
 
     fn copy_trace(&mut self, names: bool) -> bool {
         let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
-        let Some(last) = last.or_else(|| crate::copy_to_send::newest(&self.data_dir.join("traces"))) else {
+        let Some(last) = last.or_else(|| {
+            let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+            folders.iter().find_map(|f| crate::copy_to_send::newest(f))
+        }) else {
             return false;
         };
         !self.trace.active() && self.copy.start(&last, names)

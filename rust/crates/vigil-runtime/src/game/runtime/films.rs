@@ -1,8 +1,9 @@
 //! Whole matches: recorded while they are played, and played again by the server on this computer (`crate::film`), which the game then joins.
 
 use super::super::class_finder::find_class;
-use super::super::film_recorder::FilmRecorder;
+use super::super::film_recorder::{self, FilmRecorder, Open, Went};
 use super::super::mc::display_screen;
+use super::super::minecraft_util::read_minecraft_server_host;
 use super::record::stamp;
 use super::{Core, logf};
 use crate::clock;
@@ -12,10 +13,13 @@ use crate::match_recorder::{self, MatchRecorder, Order};
 use crate::names;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::UNIX_EPOCH;
 use vigil_app::host::{FilmInfo, FilmsInfo};
 use vigil_formats::film::{self, Head};
+use vigil_formats::servers::Kind;
+use vigil_formats::storage;
 use vigil_formats::trace::WorldFrame;
 use vigil_jni::jni::{Arg, Jni, Obj, jni_failed};
 
@@ -23,18 +27,21 @@ use vigil_jni::jni::{Arg, Jni, Obj, jni_failed};
 const HEAD: u64 = 4096;
 /// The list is read from the disk again after this time (ms).
 const LIST_FOR: f64 = 3000.0;
+/// A match is one film up to this length; on an SMP, which has no end, each has half an hour (ticks).
+const LONGEST: u32 = 3 * 60 * 60 * 20;
+const PART_OF_AN_SMP: u32 = 30 * 60 * 20;
 
 #[derive(Debug, Default)]
 pub(super) struct Films {
     matches: MatchRecorder,
     recorder: FilmRecorder,
-    /// The film that is written.
-    file: PathBuf,
     /// The one that is being opened, on a thread of its own.
     opening: Option<Receiver<Result<Server, String>>>,
     server: Option<Server>,
     problem: String,
     list: Vec<FilmInfo>,
+    /// The list that is being read from the disk.
+    listing: Option<Receiver<Vec<FilmInfo>>>,
     listed_at: Option<f64>,
 }
 
@@ -75,63 +82,127 @@ fn about(file: &Path) -> Option<FilmInfo> {
     })
 }
 
+fn is_open(open: &Open, file: &Path) -> bool {
+    open.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|f| f == file)
+}
+
+/// The newest first; of two with one name, the one in the first folder.
+fn list(folders: &[PathBuf], open: &Open) -> Vec<FilmInfo> {
+    let mut all: Vec<FilmInfo> = Vec::new();
+    for file in folders.iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten().flatten().map(|f| f.path()) {
+        if !is_open(open, &file)
+            && let Some(film) = about(&file)
+            && !all.iter().any(|f| f.file == film.file)
+        {
+            all.push(film);
+        }
+    }
+    all.sort_by(|a, b| b.file.cmp(&a.file));
+    all
+}
+
+fn find(data: &Path, chosen: &str, name: &str) -> Option<PathBuf> {
+    if name.contains(['/', '\\']) || !match_recorder::is_one(Path::new(name)) {
+        return None;
+    }
+    storage::places(data, chosen, storage::FILMS.1).into_iter().map(|f| f.join(name)).find(|f| f.is_file())
+}
+
 impl Core {
-    fn films_folder(&self) -> PathBuf {
-        self.data_dir.join("films")
+    /// Where the user wants this kind of files; empty: in Vigil's own folder.
+    pub(super) fn chosen(&self, kind: (&str, &str)) -> String {
+        self.settings.find(kind.0).map_or_else(String::new, |s| String::from_utf8_lossy(&s.text).into_owned())
     }
 
-    /// One of the films, by its name. (Nothing else in the folder, and nothing outside it.)
+    /// One of the films, by its name. (Nothing else in the folders, and nothing outside them.) This asks the disk.
     fn film_called(&self, name: &str) -> Option<PathBuf> {
-        let file = self.films_folder().join(name);
-        (!name.contains(['/', '\\']) && match_recorder::is_one(&file) && file.is_file()).then_some(file)
+        find(&self.data_dir, &self.chosen(storage::FILMS), name)
     }
 
-    /// Records the match that is going on, if that is wanted.
+    /// Records what is played, if that is wanted: matches, and on an SMP everything.
     pub(super) fn record_film(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
         if names::is_modern() {
             return;
         }
-        let wanted = self.on(match_recorder::FILMS) && !self.in_a_film();
-        let in_match = self.host.query_state().in_match;
-        match self.films.matches.follow(wanted, in_match, self.films.recorder.active(), now) {
-            Some(Order::Start) => self.begin_film(env),
+        let (mut smp, wanted, plays) = self.is_for_a_film();
+        match self.films.matches.follow(wanted, plays, self.films.recorder.active(), now) {
+            Some(Order::Start) => {
+                // (The address is read every two seconds only, and may still be the one of the server before.)
+                let class = env.get_object_class(mc);
+                self.server_host = read_minecraft_server_host(env, mc, class).unwrap_or_default();
+                env.delete_local_ref(class);
+                jni_failed(env);
+                self.servers.follow(&self.settings, &self.server_host);
+                let (is_smp, wanted, plays) = self.is_for_a_film();
+                if !(wanted && plays) {
+                    self.films.matches = MatchRecorder::default();
+                    return;
+                }
+                smp = is_smp;
+                self.begin_film(env, smp);
+            }
             Some(Order::Stop) => self.end_film(),
             None => {}
         }
-        if self.films.recorder.active() && !self.films.recorder.tick(env, mc, frame) {
-            self.end_film();
+        if !self.films.recorder.active() {
+            return;
+        }
+        match self.films.recorder.tick(env, mc, frame, self.on(match_recorder::FILM_CHAT)) {
+            Went::On => {}
+            // (What follows is a film of its own: the oldest go first when there is no more room.)
+            Went::Full => self.begin_film(env, smp),
+            // (Its thread has said why.)
+            Went::Failed => self.films.listed_at = None,
         }
     }
 
-    fn begin_film(&mut self, env: &dyn Jni) {
-        let folder = self.films_folder();
+    /// Whether this is an SMP, and whether films are wanted here, and whether something is played that is one.
+    fn is_for_a_film(&mut self) -> (bool, bool, bool) {
+        let smp = self.servers.kind() == Kind::Smp && !self.hypixel;
+        let plays = if smp { self.on(match_recorder::FILM_SMPS) } else { self.host.query_state().in_match };
+        (smp, self.on(match_recorder::FILMS) && !self.in_a_film(), plays)
+    }
+
+    fn begin_film(&mut self, env: &dyn Jni, smp: bool) {
+        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::FILMS));
         let room = self.settings.get_number(match_recorder::FILM_ROOM, match_recorder::USUAL_FILM_ROOM);
-        match_recorder::make_room(&folder, (room as u64) << 20);
-        let file = folder.join(match_recorder::film_name(&stamp()));
-        let server = if self.hypixel { b"Hypixel".to_vec() } else { self.server_host.clone() };
-        let head = Head {
-            game: names::game().version().into(),
-            server,
-            mode: self.context.of_this_world().1.to_vec(),
-            started_epoch_ms: clock::epoch_ms() as u64,
+        let folder = move || {
+            let (folder, found) = storage::place(&data, &chosen, storage::FILMS.1);
+            if !found {
+                logf(b"film", format!("the chosen folder was not found; recording to {}", folder.display()));
+            }
+            match_recorder::make_room(&folder, (room as u64) << 20);
+            folder
         };
-        match self.films.recorder.begin(env, &file, &head) {
-            Ok(()) => logf(b"film", format!("recording {}", file.display())),
-            Err(why) => logf(b"film", format!("the match is not recorded: {why}")),
+        let server = match (self.hypixel, smp) {
+            (true, _) => b"Hypixel".to_vec(),
+            (_, true) => self.servers.name().as_bytes().to_vec(),
+            _ => self.server_host.clone(),
+        };
+        let mode = if smp { b"Survival".to_vec() } else { self.context.of_this_world().1.to_vec() };
+        let head =
+            Head { game: names::game().version().into(), server, mode, started_epoch_ms: clock::epoch_ms() as u64 };
+        let longest = if smp { PART_OF_AN_SMP } else { LONGEST };
+        let name = match_recorder::film_name(&stamp());
+        let order = film_recorder::Order { folder: Box::new(folder), name, head, longest };
+        match self.films.recorder.begin(env, order) {
+            Ok(()) => logf(b"film", "recording".into()),
+            Err(why) => logf(b"film", format!("nothing is recorded: {why}")),
         }
-        self.films.file = file;
     }
 
     pub(super) fn end_film(&mut self) {
-        if let Some((anything, about)) = self.films.recorder.end() {
-            logf(b"film", format!("recorded: {about}"));
-            if !anything {
-                let _ = std::fs::remove_file(&self.films.file);
-            }
+        if let Some(about) = self.films.recorder.end() {
+            logf(b"film", about);
             self.films.listed_at = None;
             // (Back in the match after the connection was lost: the rest of it is another film.)
             self.films.matches = MatchRecorder::default();
         }
+    }
+
+    /// The game closes: what was recorded is written to its end.
+    pub(super) fn finish_films(&mut self) {
+        self.films.recorder.finish();
     }
 
     // ── Watching ───────────────────────────────────────────────────────────────────────────────
@@ -148,13 +219,21 @@ impl Core {
         let now = super::now_ms();
         if self.films.listed_at.is_none_or(|at| now - at > LIST_FOR) {
             self.films.listed_at = Some(now);
-            let files = std::fs::read_dir(self.films_folder()).into_iter().flatten().flatten().map(|f| f.path());
-            // (The one that is written now can be watched when it is whole.)
-            let running = self.films.recorder.active().then(|| self.films.file.clone());
-            let mut list: Vec<FilmInfo> =
-                files.filter(|f| running.as_ref() != Some(f)).filter_map(|f| about(&f)).collect();
-            list.sort_by(|a, b| b.file.cmp(&a.file));
-            self.films.list = list;
+            // (Those that are written now can be watched when they are whole.)
+            let open = self.films.recorder.open().clone();
+            let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::FILMS));
+            let (tell, listed) = channel();
+            let thread = std::thread::Builder::new().name("vigil-film-list".into());
+            let work = move || tell.send(list(&storage::places(&data, &chosen, storage::FILMS.1), &open));
+            // (Of one that hangs on a drive, there is no second.)
+            if self.films.listing.is_none() && thread.spawn(work).is_ok() {
+                self.films.listing = Some(listed);
+            }
+        }
+        match self.films.listing.as_ref().map(Receiver::try_recv) {
+            Some(Ok(list)) => (self.films.list, self.films.listing) = (list, None),
+            Some(Err(TryRecvError::Disconnected)) => self.films.listing = None,
+            _ => {}
         }
         FilmsInfo {
             supported: !names::is_modern(),
@@ -167,23 +246,33 @@ impl Core {
     }
 
     pub(super) fn delete_a_film(&mut self, name: &str) -> bool {
-        let running = self.films.recorder.active().then(|| self.films.file.clone());
-        let Some(file) = self.film_called(name).filter(|f| running.as_ref() != Some(f)) else { return false };
-        self.films.listed_at = None;
-        std::fs::remove_file(file).is_ok()
+        let Some(file) = self.film_called(name).filter(|f| !is_open(self.films.recorder.open(), f)) else {
+            return false;
+        };
+        let gone = std::fs::remove_file(file).is_ok();
+        if gone {
+            self.films.list.retain(|f| f.file != name);
+        }
+        gone
     }
 
     /// Reads the film and starts its server; the game joins it with a later tick.
     pub(super) fn open_film(&mut self, name: &str) -> bool {
-        let Some(file) = self.film_called(name).filter(|_| self.films.opening.is_none() && !names::is_modern()) else {
+        if self.films.opening.is_some() || names::is_modern() {
             return false;
-        };
+        }
+        let (data, chosen, name) = (self.data_dir.clone(), self.chosen(storage::FILMS), name.to_string());
         self.films.problem.clear();
         // (The port is free again for the next one.)
         self.films.server = None;
         let (tell, opened) = channel();
         let thread = std::thread::Builder::new().name("vigil-film-open".into());
-        if thread.spawn(move || tell.send(open(&file))).is_ok() {
+        if thread
+            .spawn(move || {
+                tell.send(find(&data, &chosen, &name).ok_or("the file is gone".into()).and_then(|f| open(&f)))
+            })
+            .is_ok()
+        {
             self.films.opening = Some(opened);
         }
         self.films.opening.is_some()
