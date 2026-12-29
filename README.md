@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.11-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.12-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -122,7 +122,7 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
   computer, and the oldest go first when they take too much room. Recordings of honest play are what takes a check out of beta.
-- **Help improve the checks:** Status → "Record this session", then "Make a copy to send". The copy holds no chat, and no names unless you switch
+- **Help improve the checks:** Help → "Record this session", then "Make a copy to send". The copy holds no chat, and no names unless you switch
   them on. Vigil sends nothing itself: attach the zip file to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated, by the
   numbers in it. A copy with names is for somebody you trust, not for a public page.
 - **Confidence you can read at a glance:** every player wears a halo — a ring that fills and grows

@@ -564,6 +564,10 @@ impl Host for Preview {
         self.actions.push(if on { b"trace on".to_vec() } else { b"trace off".to_vec() });
         false
     }
+    fn package(&mut self, parts: i32, _: &[u8]) -> bool {
+        self.actions.push(format!("package {parts}").into_bytes());
+        false
+    }
     fn copy_trace(&mut self, names: bool) -> bool {
         self.actions.push(if names { b"copy a trace with names".to_vec() } else { b"copy a trace".to_vec() });
         false

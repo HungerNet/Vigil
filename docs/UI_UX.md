@@ -37,6 +37,7 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker |
 | **Settings** | Tabs under headings. Detection: General, Servers, Players. Alerts: Alerts, On screen, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Replays, Data, Storage, Recordings. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
 | **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
+| **Help** | Something is wrong, or a cheater was missed: what is needed goes into one file and an email is begun; recording a session, and a copy of it |
 
 ## The first start
 

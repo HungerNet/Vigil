@@ -214,6 +214,11 @@ impl Core {
     // ── Watching ───────────────────────────────────────────────────────────────────────────────
 
     /// Whether the game is in one now: nobody is judged there.
+    /// Whether the user wants the checks on this server.
+    pub(super) fn may_check(&self) -> bool {
+        self.hypixel || self.servers.are_wanted() || self.on("general.anyServer")
+    }
+
     pub(super) fn in_a_film(&self) -> bool {
         let Some(server) = &self.films.server else { return false };
         let here = String::from_utf8_lossy(&self.server_host);

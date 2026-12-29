@@ -121,13 +121,16 @@ fn hint_of(p: Page) -> &'static str {
         Page::Checks => "Too many alerts? Choose Relaxed. Too few? Choose Strict.",
         Page::Utilities => "Each one can have a key that switches it on or off while you play.",
         Page::Settings => "Looking for something? Press Ctrl K anywhere and type.",
-        Page::Status => "If something does not work, Save report collects what is needed to fix it.",
+        Page::Status => "Something is wrong? Help packs what is needed to fix it.",
+        // (It explains itself; and the setting has room for the first nine pages.)
+        Page::Help => "",
     }
 }
 
 /// The hint's height at the end of the page, 0 when it was seen. The page gets the rest.
 pub fn hint_height(ctx: &mut Ctx<'_>, page: Page) -> f32 {
-    let seen = ctx.settings.find("ui.hintsSeen").is_none_or(|s| s.i() & (1 << page as i32) != 0);
+    let seen =
+        hint_of(page).is_empty() || ctx.settings.find("ui.hintsSeen").is_none_or(|s| s.i() & (1 << page as i32) != 0);
     let id = hash_id_seed("page-hint", page as u64);
     let shown = ctx.ui.anim(id, if seen || ctx.state.onboarding_open { 0.0 } else { 1.0 }, motion::REVEAL);
     if shown < 0.01 { 0.0 } else { 58.0 * shown }

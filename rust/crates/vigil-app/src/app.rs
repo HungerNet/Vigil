@@ -40,7 +40,7 @@ struct RailItem {
     group: Option<&'static str>,
 }
 
-const RAIL: [RailItem; 8] = [
+const RAIL: [RailItem; 9] = [
     RailItem { page: Page::Overview, group: Some("MONITOR") },
     RailItem { page: Page::Players, group: Some("INVESTIGATE") },
     RailItem { page: Page::Records, group: None },
@@ -49,6 +49,7 @@ const RAIL: [RailItem; 8] = [
     RailItem { page: Page::Checks, group: Some("CONFIGURE") },
     RailItem { page: Page::Utilities, group: None },
     RailItem { page: Page::Settings, group: None },
+    RailItem { page: Page::Help, group: None },
 ];
 
 /// The menu's open/close animation state.
@@ -742,6 +743,7 @@ impl App {
             Page::Utilities => pages::utilities::draw(&mut ctx, content),
             Page::Settings => pages::settings::draw(&mut ctx, content),
             Page::Status => pages::status::draw(&mut ctx, content),
+            Page::Help => pages::help::draw(&mut ctx, content),
         }
         ctx.ui.r.pop_offset();
         ctx.ui.r.pop_alpha();
@@ -1436,7 +1438,8 @@ fn handle_keys(ctx: &mut Ctx<'_>) {
             ctx.ui.move_focus(if shift { -1 } else { 1 });
         }
     }
-    for i in 0..PAGE_COUNT {
+    // (The keys 1 to 9.)
+    for i in 0..PAGE_COUNT.min(9) {
         if let Some((ctrl, _)) = ctx.ui.consume_key(i32::from(b'1') + i) {
             if ctrl && !ctx.state.search_open && !ctx.state.onboarding_open {
                 ctx.navigate(Page::from_index(i));

@@ -1,3 +1,4 @@
 ready
 chat [Vigil] Active. Press Right Shift or type /vigil to open Vigil.
+chat [Vigil] Not checking on this server. Open Vigil to turn it on.
 done

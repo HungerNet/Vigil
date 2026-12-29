@@ -243,11 +243,16 @@ WORKFLOWS = {
     "status": (
         ["--page", "status"],
         ["2 move 900 700", "3 wheel -3"]
-        + click(40, 1183, 828)           # Open folder
+        + click(40, 1183, 670)           # Open folder
         + ["46 move 900 700", "47 wheel -12"]
         + click(84, 1145, 283)           # Save report
         + click(92, 1020, 283),          # Copy report
         [("actions.txt", "open "), ("clipboard.txt", "Vigil diagnostics report"), ("clipboard.txt", "[Game & hooks]")],
+    ),
+    "help": (                            # everything is chosen, and an email is wanted
+        ["--page", "help"],
+        click(10, 818, 503) + click(30, 526, 503),   # Choose all, Write email
+        [("actions.txt", "package 15")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.

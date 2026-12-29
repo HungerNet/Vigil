@@ -123,6 +123,8 @@ pub struct Core {
     extras_1_8_9: super::extras::Extras,
     throws: Throws,
     copy: CopyToSend,
+    /// The chat has said that the checks do not run on a server.
+    told_no_checks: bool,
     pending_world_change: bool,
     sampler: Players,
     highlight: Highlight,
@@ -276,6 +278,7 @@ impl Core {
             extras_1_8_9: super::extras::Extras::default(),
             throws: Throws::default(),
             copy: CopyToSend::default(),
+            told_no_checks: false,
             pending_world_change: false,
             sampler: Players::default(),
             highlight: Highlight::default(),
@@ -615,7 +618,7 @@ impl Runtime {
         }
         c.join_a_film(env, mc);
         c.move_traces();
-        let allowed = !c.in_a_film() && (c.hypixel || c.servers.are_wanted() || c.on("general.anyServer"));
+        let allowed = !c.in_a_film() && c.may_check();
         if allowed {
             c.context.poll(env, mc, now);
         }
@@ -737,6 +740,18 @@ impl Runtime {
                 "\u{a7}7 or type \u{a7}f/vigil\u{a7}7 to open Vigil.".as_bytes(),
             ]);
             print_chat(env, mc, &line);
+        }
+        // Once after each start: who plays elsewhere only would wait for alerts that never come.
+        if !c.told_no_checks
+            && !allowed
+            && sampled
+            && !c.server_host.is_empty()
+            && !c.in_a_film()
+            && c.on("general.monitoring")
+        {
+            c.told_no_checks = true;
+            let line = "\u{a7}eNot checking on this server. \u{a7}7Open Vigil to turn it on.";
+            print_chat(env, mc, &cat(&[&chat_prefix(), line.as_bytes()]));
         }
         c.dispatch_alerts(env, mc);
         c.tell_discord(now);
