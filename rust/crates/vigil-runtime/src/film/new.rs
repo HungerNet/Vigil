@@ -1,10 +1,16 @@
-//! 26.3, with the numbers of [`Numbers`].
+//! 1.21.11 and later, with the numbers of [`Numbers`]. What is also written in another way there, the protocol's number tells ([`V26_1_2`]).
 
 use super::numbers::Numbers;
 use super::voice::{Comes, Control, Heard, Link, VIEWER, Voice, WINDOW};
 use super::wire::{Packet, Read, varint};
 use std::io;
 use vigil_formats::film::{self, Act, Head, Item, Look, Place, Section, Sign, Thing};
+
+/// The protocols of these versions; 1.21.11 has the one before them.
+pub const V26_1_2: u64 = 775;
+const V26_2: u64 = 776;
+const V26_3: u64 = 777;
+const V26_4: u64 = 778;
 
 /// What flies, and points where it flies.
 const ARROWS: [&str; 3] = ["arrow", "spectral_arrow", "trident"];
@@ -157,7 +163,13 @@ impl Voice for New {
 
     fn enter(&self, link: &mut Link<'_>, name: &[u8], uuid: [u8; 16]) -> io::Result<()> {
         let n = &self.n;
-        link.send(Packet::new(2).bytes(&uuid).text(name).var(0).bytes(&uuid))?;
+        let hello = Packet::new(2).bytes(&uuid).text(name).var(0);
+        link.send(match n.protocol {
+            // (Neither encrypted nor compressed.)
+            V26_4.. => hello.bytes(&uuid).byte(0),
+            V26_2.. => hello.bytes(&uuid),
+            _ => hello,
+        })?;
         link.wait_for(3)?;
         // What is in the game's own files does not have to be told: only its names, in the order of their numbers.
         let known = Packet::new(n.packet("c", "select_known_packs")).var(1);
@@ -184,15 +196,36 @@ impl Voice for New {
         let world = self.world.as_bytes();
         let login = self.p("login").int(VIEWER).yes(false).var(1).text(world).var(1).var(10).var(10);
         let login = login.yes(false).yes(true).yes(false);
-        let login = login.var(self.n.place("dimension_type", self.world)).text(world).long(0);
-        // Adventure: nothing breaks. No mode before that, no strange world, flat, nobody died, no portal, the sea. (Chat that is not signed would be complained about.)
-        let login = login.var(2).var(0).yes(false).yes(true).yes(false).var(0).var(63).yes(false).yes(true);
-        let clocks = self.n.synced.iter().find(|s| s.0 == "world_clock").map_or(0, |s| s.1.len());
-        let time = self.p("set_time").long(0).var(clocks as i32);
-        let team = self.team(0).line(b"").line(b"").line(b"").var(0).var(1).yes(false).byte(2).var(1).text(name);
+        let login = login.var(self.n.place("dimension_type", self.world)).text(world);
+        // Adventure: nothing breaks; and no mode before that. A seed, no strange world.
+        let protocol = self.n.protocol;
+        let login = match protocol {
+            V26_4.. => login.var(2).var(0),
+            V26_3.. => login.long(0).var(2).var(0).yes(false),
+            _ => login.long(0).byte(2).byte(255).yes(false),
+        };
+        // Flat, nobody died, no portal, the sea.
+        let login = login.yes(true).yes(false).var(0).var(63);
+        // The accounts are not checked; and chat that is not signed would be complained about.
+        let login = if protocol >= V26_2 { login.yes(false) } else { login }.yes(true);
+        let time = if protocol >= V26_1_2 {
+            let clocks = self.n.synced.iter().find(|s| s.0 == "world_clock").map_or(0, |s| s.1.len()) as i32;
+            let time = self.p("set_time").long(0).var(clocks);
+            (0..clocks).fold(time, |p, clock| p.var(clock).var(6000).float(0.0).float(0.0))
+        } else {
+            self.p("set_time").long(0).long(6000).yes(false)
+        };
+        // One team for all: its name, before and after a name; seen always, nobody is pushed, white; who is invisible is seen by the others.
+        let team = self.team(0).line(b"");
+        let team = if protocol >= V26_2 {
+            team.line(b"").line(b"").var(0).var(1).yes(false).byte(2)
+        } else {
+            team.byte(2).var(0).var(1).var(15).line(b"").line(b"")
+        };
+        let team = team.var(1).text(name);
         vec![
             login,
-            (0..clocks as i32).fold(time, |p, clock| p.var(clock).var(6000).float(0.0).float(0.0)),
+            time,
             self.p("player_info_update").byte(1 | 4).var(1).bytes(&uuid).text(name).var(0).var(2),
             team,
             // (The world comes now.)
@@ -258,11 +291,16 @@ impl Voice for New {
         }
         // Light in every section, also in the one below and the one above: of the sky, or where there is none, of lamps.
         let lit = self.high + 2;
-        let mask = ((1u64 << lit) - 1).to_le_bytes();
-        let mask = &mask[..(lit as usize).div_ceil(8)];
+        let mask = (1u64 << lit) - 1;
+        // In bytes from the lowest, or before 26.3 in numbers of eight bytes.
+        let bits = |p: Packet, some: bool| match (some, self.n.protocol) {
+            (false, _) => p.var(0),
+            (true, V26_3..) => p.text(&mask.to_le_bytes()[..(lit as usize).div_ceil(8)]),
+            _ => p.var(1).long(mask as i64),
+        };
         let p = self.p("level_chunk_with_light").int(x).int(z).var(0).text(&data).var(held).bytes(&inside);
-        let (first, second, light) = if self.sky { (mask, &[][..], 0xFF) } else { (&[][..], mask, 0xCC) };
-        let p = p.text(first).text(second).text(second).text(first);
+        let light = if self.sky { 0xFF } else { 0xCC };
+        let p = [self.sky, !self.sky, !self.sky, self.sky].into_iter().fold(p, bits);
         let full = [light; 2048];
         let lights = |p: Packet, yes: bool| {
             let count = if yes { lit } else { 0 };
@@ -340,6 +378,7 @@ impl Voice for New {
     fn acts(&self, id: i32, act: Act) -> Packet {
         match act {
             // (With the hand that they have, and as fast as usual.)
+            Act::Swings if self.n.protocol < V26_3 => self.p("animate").var(id).byte(0),
             Act::Swings => self.p("swing_animation").var(id).var(0).var(self.n.number("number whack")).var(6),
             Act::Hurt => self.p("hurt_animation").var(id).float(0.0),
         }

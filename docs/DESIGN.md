@@ -162,21 +162,21 @@ From 26.1.2 on the loaders may load the mod in every version; in one that Vigil 
 
 ## Whole matches
 
-For 1.8.9 and 26.3 Vigil records a match as a film (`vigil-formats/src/film.rs`) and shows it with a server of its own (`vigil-runtime/src/film`), which the game joins like any other. So the game draws everything, with
+Vigil records a match as a film (`vigil-formats/src/film.rs`) and shows it with a server of its own (`vigil-runtime/src/film`), which the game joins like any other. So the game draws everything, with
 the player's own textures, and Vigil needs no renderer. The server listens on 127.0.0.1 only, and nobody is judged on it.
 
 * **Recording** (`game/film_recorder`, with one pair of `Eyes` for each kind of game): the game's thread reads up to 12 of the 17 × 17 columns around the player each tick (272 × 272 blocks in all, from the bottom to the top), and at once what is near players who
   move their arm; a section comes as one array and is compared with the last one. Each part of the work has a time after which it goes on with the next tick: 0.3 ms for blocks, 0.25 ms for what is no player, 0.08 ms
   for signs. Another thread finds the folder, makes room, packs and writes, so a slow drive never holds the game. In a flat test world this took 0.17 ms a tick, and with 600 items on the ground 0.24 ms.
-* **26.3**: the game writes each section into a buffer, as it would for the network; the game's thread copies that once and compares a checksum, and the film's thread unpacks what is new. Its world is 24 sections deep: what is more than four sections below the player comes
+* **1.21.11 and later**: the game writes each section into a buffer, as it would for the network; the game's thread copies that once and compares a checksum, and the film's thread unpacks what is new. Its world is 24 sections deep: what is more than four sections below the player comes
   when they go down there. In a flat test world this took 0.18 ms a tick; with a ground of random blocks and 600 items, 0.44 ms.
 * **SMPs** (`data.filmSmps`): there is no match there, so everything is recorded, in parts of half an hour. Each part has the whole world around the player in it. What is far away is forgotten while recording and
   compared when it is seen again. A portal ends the film and begins another: the Nether has its blocks at the same places.
 * **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
   chat only with a switch of its own, for it has private messages in it.
-* **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 26.3. The numbers of packets, registries and tags are in `film/26.3.txt`, which
+* **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries and tags are in a table for each version, `film/26.3.txt` and so on, which
   `tools/replay/make_tables.py` makes from Mojang's server. A film is only watched in the version that it was recorded in.
-* **Other versions** (1.21.11, 26.1.2, 26.2, 26.4, 26.4.1) record no matches yet: each needs a table, and a test in the real game.
+* **The next version** needs its table, a look at which of these packets it writes in another way (`new.rs` asks the protocol's number for that), and a test in the real game.
 
 ## Where files go
 

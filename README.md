@@ -137,7 +137,7 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   Save a profile, export it to share, import one you received.
 - **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence in a top view, a side view or 3D: where both players stood and looked, and each hit. And one click makes
   an evidence card, a picture with the name, Vigil's confidence and the strongest evidence, to send to others.
-- **Whole matches (1.8.9 and 26.3):** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs and signs. "Watch in Minecraft" plays one again in the game itself:
+- **Whole matches:** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs and signs. "Watch in Minecraft" plays one again in the game itself:
   fly around, pause, go back, see through a player's eyes, or jump from one piece of evidence to the next.
 - **Your past matches:** how long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,

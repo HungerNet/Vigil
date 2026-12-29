@@ -26,6 +26,8 @@ use vigil_jni::jni::{Jni, Obj, jni_failed};
 const AROUND: i32 = 8;
 /// In a world deeper than 1.8.9's: what lies this many sections below the viewer comes when they go down there.
 const BELOW: i32 = 4;
+/// How many blocks with something in them are passed over at once on the way to the next sign.
+pub(super) const TILES_A_STEP: i32 = 32;
 /// Of them so many each tick: all of them in a little more than a second.
 const COLUMNS_A_TICK: usize = 12;
 /// More parts of the world than this are not kept (8 KB each in memory).

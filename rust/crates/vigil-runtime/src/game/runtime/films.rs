@@ -125,9 +125,6 @@ impl Core {
 
     /// Records what is played, if that is wanted: matches, and on an SMP everything.
     pub(super) fn record_film(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
-        if !names::has_films() {
-            return;
-        }
         let (mut smp, wanted, plays) = self.is_for_a_film();
         match self.films.matches.follow(wanted, plays, self.films.recorder.active(), now) {
             Some(Order::Start) => {
@@ -245,7 +242,7 @@ impl Core {
             _ => {}
         }
         FilmsInfo {
-            supported: names::has_films(),
+            supported: true,
             recording: self.films.recorder.active(),
             opening: self.films.opening.is_some(),
             leaves: self.presence.is_in_world(now) && !self.in_a_film(),
@@ -267,7 +264,7 @@ impl Core {
 
     /// Reads the film and starts its server; the game joins it with a later tick.
     pub(super) fn open_film(&mut self, name: &str) -> bool {
-        if self.films.opening.is_some() || !names::has_films() {
+        if self.films.opening.is_some() {
             return false;
         }
         let (data, chosen, name) = (self.data_dir.clone(), self.chosen(storage::FILMS), name.to_string());

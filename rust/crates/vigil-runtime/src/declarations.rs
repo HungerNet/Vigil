@@ -621,7 +621,7 @@ pub fn register_combat_setting(s: &mut Settings) {
     grp(s, i, "Where checks run", false);
 }
 
-/// Only in a version whose matches can be watched again in the game.
+/// Matches that can be watched again in the game.
 pub fn register_film_settings(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::FILMS,
@@ -654,12 +654,12 @@ pub fn register_film_settings(s: &mut Settings) {
     grp(s, i, "Replays", false);
 }
 
-/// Where the larger files go. `films`: whether this version has whole matches.
-pub fn register_storage_settings(s: &mut Settings, films: bool) {
+/// Where the larger files go.
+pub fn register_storage_settings(s: &mut Settings) {
     use vigil_formats::storage::{CARDS, EXPORTS, FILMS, TRACES};
     let all =
         [(FILMS, "Whole matches"), (TRACES, "Recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
-    for ((key, _), label) in all.into_iter().filter(|a| films || a.0 != FILMS) {
+    for ((key, _), label) in all {
         let i = s.add_text(key, label, b"", "");
         grp(s, i, "Storage", false);
     }

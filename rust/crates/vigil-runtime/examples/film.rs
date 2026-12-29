@@ -66,10 +66,10 @@ fn demo() -> Vec<u8> {
     w.end().expect("in memory")
 }
 
-/// The same for 26.3, with what that has and 1.8.9 has not: depths, gliding, a shield, the numbers of its own blocks and items.
-fn modern_demo() -> Vec<u8> {
+/// The same for a later version, with what that has and 1.8.9 has not: depths, gliding, a shield. `n`: its numbers, as `main` says them.
+fn modern_demo(version: &str, n: &[i32; 18]) -> Vec<u8> {
     let head = Head {
-        game: b"26.3".to_vec(),
+        game: version.into(),
         server: b"My SMP".to_vec(),
         mode: b"Survival".to_vec(),
         low: -4,
@@ -78,7 +78,9 @@ fn modern_demo() -> Vec<u8> {
     let mut w = Writer::new(Vec::new(), &head).expect("in memory");
     // (Far from the middle of the world, as most of what is played.)
     let (cx, cz, x0, z0) = (125, -94, 2000.0, -1504.0);
-    let (grass, stone, chest, sign, stairs, water, wool) = (9, 33_774, 5544, 6908, 5474, 89, 2423);
+    let [grass, stone, chest, sign, stairs, water, wool] = std::array::from_fn(|i| n[i] as u16);
+    let [sword, shield, elytra, boots, leggings, chestplate, helmet, diamond] = std::array::from_fn(|i| n[i + 7]);
+    let [dropped, villager, arrow] = std::array::from_fn(|i| n[i + 15] as u8);
     for (x, z) in (-6..6).flat_map(|x| (-6..6).map(move |z| (x, z))) {
         w.section((cx + x, cz + z, 0), &[stone; 4096]).expect("in memory");
         w.section((cx + x, cz + z, 7), &std::array::from_fn(|i| if i >= 3840 { grass } else { stone }))
@@ -86,7 +88,7 @@ fn modern_demo() -> Vec<u8> {
         let mut s: Section = [0; 4096];
         // Many kinds of blocks, so that every way of packing them occurs.
         for i in 0..(x + 6) as u16 * 24 {
-            s[2048 + usize::from(i)] = 2409 + i;
+            s[2048 + usize::from(i)] = wool + i;
         }
         if (x, z) == (0, 1) {
             (s[0], s[2], s[4], s[6]) = (chest, sign, stairs, water);
@@ -96,9 +98,16 @@ fn modern_demo() -> Vec<u8> {
     w.sign([2002, 64, -1488], &[b"Shop".to_vec(), "Iron \u{b7} 10".into(), Vec::new(), "\u{1F5E1} Gold 3".into()]);
     let item = |id| Item { id, ..Item::default() };
     let worn = |color: u32, chest: i32, off: i32| {
-        let leather = Item { id: chest, color: (chest == 1069).then_some(color), ..Item::default() };
-        let steel = Item { id: 1083, shines: true, ..Item::default() };
-        [item(1050), steel, item(1082), leather, Item { id: 1068, color: Some(color), ..Item::default() }, item(off)]
+        let leather = Item { id: chest, color: (chest == chestplate).then_some(color), ..Item::default() };
+        let steel = Item { id: boots, shines: true, ..Item::default() };
+        [
+            item(sword),
+            steel,
+            item(leggings),
+            leather,
+            Item { id: helmet, color: Some(color), ..Item::default() },
+            item(off),
+        ]
     };
     let names: [&[u8]; 3] = [b"You", b"Morrow", b"Kestrel"];
     for (id, name) in (0..3).zip(names) {
@@ -112,20 +121,20 @@ fn modern_demo() -> Vec<u8> {
         w.is(
             0,
             Place::new([x0 + 8.0 + a.sin() * 3.0, 64.0, z0 + 2.0], a.sin() as f32 * 40.0, 5.0),
-            Look { flags: 0, items: worn(0x33_4CB2, 1069, 0) },
+            Look { flags: 0, items: worn(0x33_4CB2, chestplate, 0) },
         );
         let at = [x0 + 8.0 + 3.0 * a.cos(), 64.0, z0 + 12.0 + 3.0 * a.sin()];
         let flags = if n / 60 % 2 == 0 { SNEAKS } else { SPRINTS };
-        w.is(1, Place::new(at, a.to_degrees() as f32, 0.0), Look { flags, items: worn(0x99_3333, 1069, 1446) });
+        w.is(1, Place::new(at, a.to_degrees() as f32, 0.0), Look { flags, items: worn(0x99_3333, chestplate, shield) });
         let at = [x0 + 8.0 + 6.0 * (a * 2.0).cos(), 69.0, z0 + 14.0 + 6.0 * (a * 2.0).sin()];
-        w.is(2, Place::new(at, (a * 2.0).to_degrees() as f32, 10.0), Look { flags: GLIDES, items: worn(0, 974, 0) });
-        w.thing(10, thing(72, 1012), Place::new([x0 + 4.5, 64.1, z0 + 14.5], 0.0, 0.0));
-        w.thing(11, thing(143, 0), Place::new([x0 + 12.5, 64.0, z0 + 16.5], 180.0, 0.0));
+        w.is(2, Place::new(at, (a * 2.0).to_degrees() as f32, 10.0), Look { flags: GLIDES, items: worn(0, elytra, 0) });
+        w.thing(10, thing(dropped, diamond), Place::new([x0 + 4.5, 64.1, z0 + 14.5], 0.0, 0.0));
+        w.thing(11, thing(villager, 0), Place::new([x0 + 12.5, 64.0, z0 + 16.5], 180.0, 0.0));
         let fly = f64::from(n % 60);
         if fly == 0.0 {
             w.thing_goes(12);
         } else if fly < 40.0 {
-            w.thing(12, thing(6, 0), Place::new([x0 + fly * 0.6 - 4.0, 65.0 + fly * 0.05, z0 + 18.0], -90.0, 0.0));
+            w.thing(12, thing(arrow, 0), Place::new([x0 + fly * 0.6 - 4.0, 65.0 + fly * 0.05, z0 + 18.0], -90.0, 0.0));
         } else {
             w.thing_goes(12);
         }
@@ -136,7 +145,7 @@ fn modern_demo() -> Vec<u8> {
             w.hurt(1);
         }
         if n % 20 == 0 {
-            w.changes((cx, cz + 1, 8), &[(n as u16 / 20 % 16 + 48, wool)]);
+            w.changes((cx, cz + 1, 8), &[(n as u16 / 20 % 16 + 48, wool + 14)]);
         }
         if n == 400 || n == 900 {
             w.mark(1, "Reach \u{b7} hit from 3.9 blocks".as_bytes());
@@ -150,7 +159,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["demo", file] => std::fs::write(file, demo()).expect("written"),
-        ["demo26", file] => std::fs::write(file, modern_demo()).expect("written"),
+        // The numbers: grass, deepslate, a chest, a sign, stairs, water, white wool; a sword, a shield, an elytra, boots, leggings, a leather
+        // chestplate and helmet, a diamond; a dropped item, a villager, an arrow.
+        ["demo26", file, version, ref numbers @ ..] => {
+            let numbers: Vec<i32> = numbers.iter().filter_map(|n| n.parse().ok()).collect();
+            let film = modern_demo(version, numbers[..].try_into().expect("18 numbers"));
+            std::fs::write(file, film).expect("written");
+        }
         ["about", file] => {
             let film = film::read(&std::fs::read(file).expect("a file")).expect("a film");
             println!(
@@ -181,6 +196,6 @@ fn main() {
             println!("{}", server.address());
             std::thread::park();
         }
-        _ => eprintln!("film demo FILE | film demo26 FILE | film about FILE | film serve FILE [PORT]"),
+        _ => eprintln!("film demo FILE | film demo26 FILE VERSION NUMBERS… | film about FILE | film serve FILE [PORT]"),
     }
 }

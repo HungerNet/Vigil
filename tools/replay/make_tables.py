@@ -8,7 +8,9 @@ Mojang's own server of that version: from its reports, its data, and what Number
                         --out ../../rust/crates/vigil-runtime/src/film/26.3.txt [--check]
 
 server.jar: "downloads.server" of the version's file in https://piston-meta.mojang.com/mc/game/version_manifest_v2.json. It does not belong
-into this repository. Java has to be the one that the version runs with (25 for 26).
+into this repository. Java has to be the one that the version runs with (21 for 1.21.11, 25 for 26).
+1.21.11 is scrambled: --named takes the same server after ForgeAutoRenamingTool (net.minecraftforge, from their Maven) went over it with
+Mojang's list of names: --input server.jar --output named.jar --map server_mappings.txt --reverse.
 --check compares with what is there instead of writing. Exit 0 fine, 1 a difference.
 """
 import argparse
@@ -25,7 +27,7 @@ SENT = """add_entity block_entity_data block_update chunk_batch_finished chunk_b
 container_set_slot set_cursor_item disconnect forget_level_chunk game_event hurt_animation keep_alive level_chunk_with_light login open_screen
 player_abilities player_info_remove player_info_update player_position remove_entities rotate_head set_action_bar_text set_camera
 set_chunk_cache_center set_entity_data set_equipment set_experience set_held_slot set_player_team set_subtitle_text set_time
-set_title_text set_titles_animation swing_animation system_chat teleport_entity""".split()
+set_title_text set_titles_animation animate swing_animation system_chat teleport_entity""".split()
 HEARD = """attack chat chat_command container_click interact move_player_pos move_player_pos_rot player_action player_input
 set_carried_item use_item use_item_on""".split()
 CONFIGURING = ["registry_data", "select_known_packs", "update_tags", "finish_configuration"]
@@ -53,6 +55,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", required=True)
     ap.add_argument("--server", type=Path, required=True)
+    ap.add_argument("--named", type=Path, help="that server with Mojang's names, for a version whose own are scrambled")
     ap.add_argument("--java", default="java")
     ap.add_argument("--javac", default="javac")
     ap.add_argument("--out", type=Path, required=True)
@@ -65,11 +68,12 @@ def main() -> int:
         with zipfile.ZipFile(a.server) as z:
             z.extractall(work / "server", [n for n in z.namelist() if n.startswith("META-INF/") and n.endswith(".jar")])
         jars = os.pathsep.join(str(p) for p in (work / "server").rglob("*.jar"))
-        subprocess.run([a.javac, "-nowarn", "-cp", jars, "-d", work, Path(__file__).with_name("Numbers.java")], check=True, env=quiet,
+        named = os.pathsep.join([str(a.named.resolve()), jars]) if a.named else jars
+        subprocess.run([a.javac, "-nowarn", "-cp", named, "-d", work, Path(__file__).with_name("Numbers.java")], check=True, env=quiet,
                        stderr=subprocess.DEVNULL)
         subprocess.run([a.java, "-cp", jars, "net.minecraft.data.Main", "--reports", "--server", "--output", work / "out"], cwd=work,
                        check=True, env=quiet, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        told = subprocess.run([a.java, "-cp", os.pathsep.join([jars, str(work)]), "Numbers"], cwd=work, check=True, env=quiet,
+        told = subprocess.run([a.java, "-cp", os.pathsep.join([named, str(work)]), "Numbers"], cwd=work, check=True, env=quiet,
                               capture_output=True, text=True).stdout
         told = [line.split("@", 1)[1].split() for line in told.splitlines() if "@" in line]
         packets = json.loads((work / "out/reports/packets.json").read_text(encoding="utf-8"))

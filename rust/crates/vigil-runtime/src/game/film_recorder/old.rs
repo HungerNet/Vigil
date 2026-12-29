@@ -2,7 +2,7 @@
 
 use super::super::class_finder::find_class;
 use super::super::sampler::global_class;
-use super::{Eyes, Ground, Part, Step};
+use super::{Eyes, Ground, Part, Step, TILES_A_STEP};
 use std::ffi::CStr;
 use vigil_formats::film::{Item, Section, Thing};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed, jstring_to_utf8};
@@ -385,11 +385,18 @@ impl Eyes for Old {
         if jni_failed(env) || count < 1 {
             return Step::Nothing;
         }
-        self.next_tile = (self.next_tile + 1) % count;
-        let tile = self.at(env, list, self.next_tile);
-        if jni_failed(env) || tile.is_null() || !env.is_instance_of(tile, ids.sign) {
-            return Step::Other;
+        // (Most are chests and the like: past many of them at once.)
+        for _ in 0..TILES_A_STEP.min(count) {
+            self.next_tile = (self.next_tile + 1) % count;
+            let tile = self.at(env, list, self.next_tile);
+            if jni_failed(env) || tile.is_null() {
+                break;
+            }
+            if env.is_instance_of(tile, ids.sign) {
+                return ids.sign(env, tile).map_or(Step::Other, |(at, lines)| Step::Sign(at, lines));
+            }
+            env.delete_local_ref(tile);
         }
-        ids.sign(env, tile).map_or(Step::Other, |(at, lines)| Step::Sign(at, lines))
+        Step::Other
     }
 }

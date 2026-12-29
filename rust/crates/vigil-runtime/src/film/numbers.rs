@@ -4,7 +4,14 @@ use std::collections::BTreeMap;
 use vigil_formats::film::Section;
 
 /// Each version that films are played in.
-const TABLES: [(&str, &str); 1] = [("26.3", include_str!("26.3.txt"))];
+const TABLES: [(&str, &str); 6] = [
+    ("1.21.11", include_str!("1.21.11.txt")),
+    ("26.1.2", include_str!("26.1.2.txt")),
+    ("26.2", include_str!("26.2.txt")),
+    ("26.3", include_str!("26.3.txt")),
+    ("26.4", include_str!("26.4.txt")),
+    ("26.4.1", include_str!("26.4.1.txt")),
+];
 
 /// The tags of a registry, and the numbers of what belongs to each.
 pub type Tags = Vec<(&'static str, Vec<i32>)>;
@@ -128,7 +135,9 @@ impl Numbers {
     pub fn pack(&self, s: &Section, biome: i32, out: &mut Vec<u8>) {
         let count = s.iter().filter(|b| **b != 0).count() as u16;
         // (How many are liquid is not known: as many as there are at the most.)
-        out.extend(count.to_be_bytes());
+        if self.protocol >= super::new::V26_1_2 {
+            out.extend(count.to_be_bytes());
+        }
         out.extend(count.to_be_bytes());
         if s.iter().all(|b| *b == s[0]) {
             out.push(0);
@@ -174,11 +183,12 @@ mod tests {
     /// What is packed here is what the recorder reads.
     #[test]
     fn a_section_is_packed_as_the_game_does() {
-        let n = Numbers::of(b"26.3").unwrap();
-        for section in [[300u16; 4096], std::array::from_fn(|i| i as u16 * 7)] {
-            let mut out = Vec::new();
-            n.pack(&section, 5, &mut out);
-            assert_eq!(crate::game::modern::film::blocks_of(&out, 4), Some(section));
+        for (n, counts) in [(Numbers::of(b"1.21.11").unwrap(), 2), (Numbers::of(b"26.3").unwrap(), 4)] {
+            for section in [[300u16; 4096], std::array::from_fn(|i| i as u16 * 7)] {
+                let mut out = Vec::new();
+                n.pack(&section, 5, &mut out);
+                assert_eq!(crate::game::modern::film::blocks_of(&out, counts), Some(section));
+            }
         }
     }
 }

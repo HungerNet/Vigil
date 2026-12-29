@@ -150,11 +150,6 @@ pub fn game() -> Game {
     naming().game()
 }
 
-/// Whether whole matches are recorded and played again in this version: it was tried in these.
-pub fn has_films() -> bool {
-    matches!(game(), Game::V1_8_9 | Game::V26_3)
-}
-
 /// Whether the game is a 1.21.11 or later: other classes, read by `game::modern`.
 pub fn is_modern() -> bool {
     game() >= Game::V1_21_11

@@ -1,0 +1,872 @@
+# Minecraft 26.2: the numbers a recorded match is played with. Made by tools/replay/make_tables.py.
+version 26.2
+protocol 776
+packet c registry_data 7
+packet c select_known_packs 14
+packet c update_tags 13
+packet c finish_configuration 3
+packet s add_entity 1
+packet s block_entity_data 6
+packet s block_update 8
+packet s chunk_batch_finished 11
+packet s chunk_batch_start 12
+packet s container_close 17
+packet s container_set_content 18
+packet s container_set_slot 20
+packet s set_cursor_item 96
+packet s disconnect 32
+packet s forget_level_chunk 37
+packet s game_event 38
+packet s hurt_animation 42
+packet s keep_alive 44
+packet s level_chunk_with_light 45
+packet s login 49
+packet s open_screen 59
+packet s player_abilities 64
+packet s player_info_remove 69
+packet s player_info_update 70
+packet s player_position 72
+packet s remove_entities 77
+packet s rotate_head 83
+packet s set_action_bar_text 87
+packet s set_camera 93
+packet s set_chunk_cache_center 94
+packet s set_entity_data 99
+packet s set_equipment 102
+packet s set_experience 103
+packet s set_held_slot 105
+packet s set_player_team 109
+packet s set_subtitle_text 112
+packet s set_time 113
+packet s set_title_text 114
+packet s set_titles_animation 115
+packet s animate 2
+packet s system_chat 121
+packet s teleport_entity 125
+packet h select_known_packs 7
+packet h finish_configuration 3
+packet h attack 1
+packet h chat 9
+packet h chat_command 7
+packet h container_click 18
+packet h interact 26
+packet h move_player_pos 30
+packet h move_player_pos_rot 31
+packet h player_action 41
+packet h player_input 43
+packet h set_carried_item 53
+packet h use_item 67
+packet h use_item_on 66
+synced worldgen/biome badlands bamboo_jungle basalt_deltas beach birch_forest cherry_grove cold_ocean crimson_forest dark_forest deep_cold_ocean deep_dark deep_frozen_ocean deep_lukewarm_ocean deep_ocean desert dripstone_caves end_barrens end_highlands end_midlands eroded_badlands flower_forest forest frozen_ocean frozen_peaks frozen_river grove ice_spikes jagged_peaks jungle lukewarm_ocean lush_caves mangrove_swamp meadow mushroom_fields nether_wastes ocean old_growth_birch_forest old_growth_pine_taiga old_growth_spruce_taiga pale_garden plains river savanna savanna_plateau small_end_islands snowy_beach snowy_plains snowy_slopes snowy_taiga soul_sand_valley sparse_jungle stony_peaks stony_shore sulfur_caves sunflower_plains swamp taiga the_end the_void warm_ocean warped_forest windswept_forest windswept_gravelly_hills windswept_hills windswept_savanna wooded_badlands
+synced chat_type chat emote_command msg_command_incoming msg_command_outgoing say_command team_msg_command_incoming team_msg_command_outgoing
+synced trim_pattern bolt coast dune eye flow host raiser rib sentry shaper silence snout spire tide vex ward wayfinder wild
+synced trim_material amethyst copper diamond emerald gold iron lapis netherite quartz redstone resin
+synced wolf_variant ashen black chestnut pale rusty snowy spotted striped woods
+synced wolf_sound_variant angry big classic cute grumpy puglin sad
+synced pig_variant cold temperate warm
+synced pig_sound_variant big classic mini
+synced frog_variant cold temperate warm
+synced cat_variant all_black black british_shorthair calico jellie persian ragdoll red siamese tabby white
+synced cat_sound_variant classic royal
+synced cow_sound_variant classic moody
+synced cow_variant cold temperate warm
+synced chicken_sound_variant classic picky
+synced chicken_variant cold temperate warm
+synced zombie_nautilus_variant temperate warm
+synced painting_variant alban aztec aztec2 backyard baroque bomb bouquet burning_skull bust cavebird changing cotan courbet creebet dennis donkey_kong earth endboss fern fighters finding fire graham humble kebab lowmist match meditative orb owlemons passage pigscene plant pointer pond pool prairie_ride sea skeleton skull_and_roses stage sunflowers sunset tides unpacked void wanderer wasteland water wind wither
+synced sulfur_cube_archetype bouncy explosive fast_flat fast_sliding high_resistance hot light regular slow_bouncy slow_flat slow_sliding sticky
+synced dimension_type overworld overworld_caves the_end the_nether
+synced damage_type arrow bad_respawn_point cactus campfire cramming dragon_breath drown dry_out ender_pearl explosion fall falling_anvil falling_block falling_stalactite fireball fireworks fly_into_wall freeze generic generic_kill hot_floor in_fire in_wall indirect_magic lava lightning_bolt mace_smash magic mob_attack mob_attack_no_aggro mob_projectile on_fire out_of_world outside_border player_attack player_explosion sonic_boom spear spit stalagmite starve sting sulfur_cube_hot sweet_berry_bush thorns thrown trident unattributed_fireball wind_charge wither wither_skull
+synced banner_pattern base border bricks circle creeper cross curly_border diagonal_left diagonal_right diagonal_up_left diagonal_up_right flow flower globe gradient gradient_up guster half_horizontal half_horizontal_bottom half_vertical half_vertical_right mojang piglin rhombus skull small_stripes square_bottom_left square_bottom_right square_top_left square_top_right straight_cross stripe_bottom stripe_center stripe_downleft stripe_downright stripe_left stripe_middle stripe_right stripe_top triangle_bottom triangle_top triangles_bottom triangles_top
+synced enchantment aqua_affinity bane_of_arthropods binding_curse blast_protection breach channeling density depth_strider efficiency feather_falling fire_aspect fire_protection flame fortune frost_walker impaling infinity knockback looting loyalty luck_of_the_sea lunge lure mending multishot piercing power projectile_protection protection punch quick_charge respiration riptide sharpness silk_touch smite soul_speed sweeping_edge swift_sneak thorns unbreaking vanishing_curse wind_burst
+synced jukebox_song 11 13 5 blocks bounce cat chirp creator creator_music_box far lava_chicken mall mellohi otherside pigstep precipice relic stal strad tears wait ward
+synced instrument admire_goat_horn call_goat_horn dream_goat_horn feel_goat_horn ponder_goat_horn seek_goat_horn sing_goat_horn yearn_goat_horn
+synced test_environment default
+synced test_instance always_pass
+synced dialog custom_options quick_actions server_links
+synced world_clock overworld the_end
+synced timeline day early_game moon villager_schedule
+item air 0
+item arrow 923
+item book 1058
+item compass 1063
+item gray_dye 1102
+item lime_dye 1100
+item player_head 1265
+item slime_ball 1059
+item sugar 1113
+component custom_name 6
+component lore 11
+component dyed_color 44
+component enchantment_glint_override 21
+kinds acacia_boat acacia_chest_boat allay area_effect_cloud armadillo armor_stand arrow axolotl bamboo_chest_raft bamboo_raft bat bee birch_boat birch_chest_boat blaze block_display bogged breeze breeze_wind_charge camel camel_husk cat cave_spider cherry_boat cherry_chest_boat chest_minecart chicken cod copper_golem command_block_minecart cow creaking creeper dark_oak_boat dark_oak_chest_boat dolphin donkey dragon_fireball drowned egg elder_guardian enderman endermite ender_dragon ender_pearl end_crystal evoker evoker_fangs experience_bottle experience_orb eye_of_ender falling_block fireball firework_rocket fox frog furnace_minecart ghast happy_ghast giant glow_item_frame glow_squid goat guardian hoglin hopper_minecart horse husk illusioner interaction iron_golem item item_display item_frame jungle_boat jungle_chest_boat leash_knot lightning_bolt llama llama_spit magma_cube mangrove_boat mangrove_chest_boat mannequin marker minecart mooshroom mule nautilus oak_boat oak_chest_boat ocelot ominous_item_spawner painting pale_oak_boat pale_oak_chest_boat panda parched parrot phantom pig piglin piglin_brute pillager polar_bear splash_potion lingering_potion pufferfish rabbit ravager salmon sheep shulker shulker_bullet silverfish skeleton skeleton_horse slime small_fireball sniffer snowball snow_golem spawner_minecart spectral_arrow spider spruce_boat spruce_chest_boat squid stray strider sulfur_cube tadpole text_display tnt tnt_minecart trader_llama trident tropical_fish turtle vex villager vindicator wandering_trader warden wind_charge witch wither wither_skeleton wither_skull wolf zoglin zombie zombie_horse zombie_nautilus zombie_villager zombified_piglin player fishing_bobber
+chests 0 1 2 3 4 5
+sign 7
+hanging_sign 8
+data flags 0 0
+data pose 6 20
+data gravity 5 8
+data uses 8 0
+data skin 16 0
+data dropped 8 7
+data thrown 8 7
+number drops_all 3
+number drops 4
+number swaps 6
+number whack 1
+number standing 0
+number fall_flying 1
+number swimming 3
+number crouching 5
+states 32366
+holds 119 122 40
+holds 125 128 40
+holds 566 577 5
+holds 2309 2320 11
+holds 2344 2599 38
+holds 2600 3367 39
+holds 3888 3888 9
+holds 3889 3906 10
+holds 3987 4010 1
+holds 5327 5334 0
+holds 5335 5654 7
+holds 5827 5906 7
+holds 5907 6770 8
+holds 6963 6964 4
+holds 9451 9451 13
+holds 9452 9459 12
+holds 9468 9468 14
+holds 9575 9582 3
+holds 9968 9979 23
+holds 9980 9980 15
+holds 10915 11194 16
+holds 11207 11230 2
+holds 11263 11278 19
+holds 11279 11310 17
+holds 11313 11322 18
+holds 11432 11443 6
+holds 12927 13246 20
+holds 14816 14816 22
+holds 14817 14840 23
+holds 14864 14965 24
+holds 15276 15277 25
+holds 20742 20753 26
+holds 20754 20761 27
+holds 20762 20769 28
+holds 20784 20799 29
+holds 20805 20836 30
+holds 20877 20940 32
+holds 21642 21721 7
+holds 21722 21725 21
+holds 21726 21737 31
+holds 21738 21741 45
+holds 21742 21742 46
+holds 21768 21815 33
+holds 24688 24692 48
+holds 27163 27258 34
+holds 27259 27642 35
+holds 27772 27773 36
+holds 27774 27781 37
+holds 29568 29759 1
+holds 29760 30015 47
+holds 32086 32101 41
+holds 32102 32149 42
+holds 32150 32161 43
+holds 32162 32193 44
+tag banner_pattern no_item_required 1 3 5 7-10 14-15 17-20 23 25-42
+tag banner_pattern pattern_item/bordure_indented 6
+tag banner_pattern pattern_item/creeper 4
+tag banner_pattern pattern_item/field_masoned 2
+tag banner_pattern pattern_item/flow 11
+tag banner_pattern pattern_item/flower 12
+tag banner_pattern pattern_item/globe 13
+tag banner_pattern pattern_item/guster 16
+tag banner_pattern pattern_item/mojang 21
+tag banner_pattern pattern_item/piglin 22
+tag banner_pattern pattern_item/skull 24
+tag block acacia_logs 53 64 75 83
+tag block air 0 794-795
+tag block all_hanging_signs 234-257
+tag block all_signs 210-219 224-257 901-904
+tag block ancient_city_replaceable 147 1151-1152 1160 1162-1167 1169-1170
+tag block animals_spawnable_on 8
+tag block anvil 467-469
+tag block armadillo_spawnable_on 8 10 39 484-485 488 492 496 498 554
+tag block axolotls_spawnable_on 281
+tag block azalea_grows_on 8-11 37-39 59 278 373 484-499 554 1027 1144 1149-1150 1188
+tag block azalea_root_replaceable 1-2 4 6 8-11 37 39-40 59 278 281 373 484-499 554 984 1027 1144 1149-1151 1188
+tag block badlands_terracotta 484-485 488 492 496 498 554
+tag block bamboo_blocks 60 70
+tag block banners 563-594
+tag block bars 341-349
+tag block base_stone_nether 285 288 924
+tag block base_stone_overworld 1-2 4 6 984 1151
+tag block bats_spawnable_on 1-2 4 6 984 1151
+tag block beacon_base_blocks 174-175 205 403 915
+tag block beds 110-125
+tag block bee_attractive 33 93 98 157 159-171 280 557-560 657 664 1137 1139 1141-1142 1191
+tag block bee_growables 207 364-365 441-442 662-663 665 861 1135-1136
+tag block beehives 911-912
+tag block beneath_bamboo_podzol_replaceable 8-11 59 373 1144 1149-1150 1188
+tag block beneath_tree_podzol_replaceable 8-11 59 373 1144 1149-1150 1188
+tag block birch_logs 51 62 73 81
+tag block blocks_wind_charge_explosions 34 524
+tag block buttons 275 443-452 897-898 939
+tag block camel_sand_step_sound_blocks 37-39 726-741
+tag block camels_spawnable_on 37-39
+tag block campfires 859-860
+tag block can_glide_through 366 878-881 1135-1136
+tag block candle_cakes 961-977
+tag block candles 944-960
+tag block cannot_replace_below_tree_trunk 9-11 59 1144 1149-1150 1188
+tag block cannot_support_kelp 671
+tag block cannot_support_seagrass 671
+tag block cannot_support_snow_layer 277 524 556
+tag block cauldrons 387-390
+tag block causes_continuous_geyser_eruptions 36
+tag block causes_periodic_geyser_eruptions 671
+tag block cave_vines 1135-1136
+tag block ceiling_hanging_signs 234-245
+tag block chains 350-358
+tag block cherry_logs 54 65 76 84
+tag block climbable 221 366 837 878-881 1135-1136
+tag block coal_ores 46-47
+tag block combination_step_sound_blocks 276 368 538-553 869-870 882 1140 1189
+tag block completes_find_tree_tutorial 20 49-57 61-69 71-98 672 862-865 868 871-874
+tag block concrete 710-725
+tag block concrete_powders 726-741
+tag block convertable_to_mud 9-10 1149
+tag block copper 1034-1041
+tag block copper_chests 1108-1115
+tag block copper_golem_statues 1116-1123
+tag block copper_ores 1042-1043
+tag block coral_blocks 753-757
+tag block coral_plants 763-767
+tag block corals 763-767 773-777
+tag block crimson_stems 871-874
+tag block crops 207 364-365 441-442 662-663 665
+tag block crystal_sound_blocks 978-979
+tag block dampens_vibrations 140-155 538-553
+tag block dark_oak_logs 55 66 77 85
+tag block deepslate_ore_replaceables 984 1151
+tag block default_immune_to
+tag block diamond_ores 203-204
+tag block dirt 9-10 1149
+tag block does_not_block_hoppers 911-912
+tag block doors 220 260 646-654 899-900 1076-1083
+tag block dragon_immune 34 156 193 341 391-393 407 524 667-669 905-908 917-918 1182
+tag block dragon_transparent 196-197 525
+tag block dripstone_replaceable_blocks 1-2 4 6 984 1151
+tag block edible_for_sheep 130-131 134-135
+tag block emerald_ores 398-399
+tag block enables_bubble_column_drag_down 671
+tag block enables_bubble_column_push_up 286
+tag block enchantment_power_provider 178
+tag block enchantment_power_transmitter 0 35-36 130-137 196-197 276 366-368 525 561-562 675 794-796 869-870 882 1143 1148
+tag block enderman_holdable 8-11 37 39-40 59 157-173 177 279-281 296 360-361 373 866-867 869 875-876 882 1144 1149-1150 1188 1191-1192
+tag block fall_damage_resetting 129 221 366 837 861 878-881 1135-1136
+tag block features_cannot_replace 34 198 201 392 1182 1185-1186
+tag block fence_gates 369 628-636 893-894
+tag block fences 284 382 637-645 889-890
+tag block fire 196-197
+tag block flower_pots 411-440 793 919-922 1176-1177 1193-1194
+tag block flowers 33 93 98 157-171 280 557-560 657 664 1137 1139 1141-1142 1191-1192
+tag block forest_rock_can_place_on 1-2 4 6 8-11 59 373 984 1144 1149-1151 1188
+tag block fox_immune_to 861
+tag block foxes_spawnable_on 8 10-11 276 278
+tag block frog_prefer_jump_to 374 1145
+tag block frogs_spawnable_on 8 58-59 1150
+tag block geode_invalid_blocks 34-36 277 556 789
+tag block glazed_terracotta 694-709
+tag block goats_spawnable_on 1 8 40 276 278 556
+tag block gold_ores 42-43 48
+tag block grass_blocks 8 11 373
+tag block grows_crops 208
+tag block guarded_by_piglins 42-43 48 174 201 400 470 677-693 839 935 1108-1115 1175
+tag block happy_ghast_avoids 170 196 279 671 861 1133-1134
+tag block hoglin_repellents 295 867 918 920
+tag block huge_brown_mushroom_can_place_on 8-11 59 373 866 875 1144 1149-1150 1188
+tag block huge_red_mushroom_can_place_on 8-11 59 373 866 875 1144 1149-1150 1188
+tag block ice 277 556 670 789
+tag block ice_spike_replaceable 8-11 59 277-278 373 1144 1149-1150 1188
+tag block impermeable 101 300-315 524 1026
+tag block incorrect_for_copper_tool 42-43 174 193 203-205 271-272 398-399 403 915-918 1175
+tag block incorrect_for_diamond_tool
+tag block incorrect_for_gold_tool 42-45 102-104 174-175 193 203-205 271-272 398-399 403 915-918 1034-1075 1084-1115 1124-1131 1173-1175 1184
+tag block incorrect_for_iron_tool 193 915-918
+tag block incorrect_for_netherite_tool
+tag block incorrect_for_stone_tool 42-43 174 193 203-205 271-272 398-399 403 915-918 1175
+tag block incorrect_for_wooden_tool 42-45 102-104 174-175 193 203-205 271-272 398-399 403 915-918 1034-1075 1084-1115 1124-1131 1173-1175 1184
+tag block infiniburn_end 34 285 671
+tag block infiniburn_nether 285 671
+tag block infiniburn_overworld 285 671
+tag block inside_step_sound_blocks 367 374 983 1027 1031 1141-1143
+tag block invalid_spawn_inside 391 667
+tag block iron_ores 44-45
+tag block jungle_logs 52 63 74 82
+tag block lanterns 849-858
+tag block lapis_ores 102-103
+tag block lava_pool_stone_cannot_replace 20 34 49-57 61-69 71-98 198 201 392 862-865 871-874 1182 1185-1186
+tag block leaves 88-98
+tag block lightning_rods 1124-1131
+tag block logs 20 49-57 61-69 71-87 862-865 871-874
+tag block logs_that_burn 20 49-57 61-69 71-87
+tag block lush_ground_replaceable 1-2 4 6 8-11 37 40 59 281 373 984 1135-1136 1144 1149-1151 1188
+tag block maintains_farmland 156 159 207 362-365 369 441-442 628-636 662-663 665 893-894
+tag block mangrove_logs 57 69 78 87
+tag block mangrove_logs_can_grow_through 33 57-59 96 366 1140 1150
+tag block mangrove_roots_can_grow_through 33 58-59 276 366 1140 1150
+tag block mineable/axe 13-24 49-58 60-87 109 178-191 199-201 206 210-221 224-257 261-270 283-284 296-297 316-325 338-340 360-361 366-367 369 396 404-406 443-452 470 474 516-522 563-594 599-609 628-654 656-657 792 838-839 842-843 845-846 859-860 862-865 871-874 883-904 909 911-912 1145-1146
+tag block mineable/hoe 88-100 537 672 744 868 877 910 1028-1033 1140 1144 1188-1189
+tag block mineable/pickaxe 1-7 12 42-48 102-108 126-128 138-139 174-176 192-193 198 203-205 209 222-223 259-260 271-272 275 277 285 288-289 326-337 341-358 370-372 376-383 385-390 393 397-400 403 409-410 467-469 471-472 475-499 526-535 554-556 595-598 610-627 658-661 671 673-674 676-725 748-762 768-772 778-782 789-790 797-836 840-841 844 847-858 866 875 915-918 923-943 978-1025 1034-1134 1151-1175 1184 1187
+tag block mineable/shovel 8-11 37-41 59 208 276 278 281 286-287 373 666 726-741 1149-1150
+tag block mob_interactable_doors 220 646-654 899-900 1076-1083
+tag block mooshrooms_spawnable_on 373
+tag block moss_blocks 1144 1188
+tag block moss_replaceable 1-2 4 6 8-11 59 373 984 1135-1136 1144 1149-1151 1188
+tag block mud 59 1150
+tag block needs_diamond_tool 193 915-918
+tag block needs_iron_tool 42-43 174 203-205 271-272 398-399 403 1175
+tag block needs_stone_tool 44-45 102-104 175 1034-1075 1084-1115 1124-1131 1173-1174 1184
+tag block nether_carver_replaceables 1-2 4 6 8-11 59 285-288 373 672 866 868 875 924 984 1144 1149-1151 1188
+tag block nylium 866 875
+tag block oak_logs 49 68 71 79
+tag block occludes_vibration_signals 140-155
+tag block overrides_mushroom_light_requirement 11 373 866 875
+tag block overworld_carver_replaceables 1-2 4 6 8-11 35 37-41 44-45 59 106 276 278 373 484-499 554 556 595 984 998-999 1012 1025 1027 1042-1043 1144 1149-1151 1173-1174 1188
+tag block overworld_natural_logs 49-57
+tag block pale_oak_logs 20 56 67 86
+tag block parrots_spawnable_on 0 8 20 49-57 61-69 71-98 862-865 871-874
+tag block piglin_repellents 197 290-291 850 860
+tag block planks 13-19 21-23 883-884
+tag block polar_bear_immune_to 1027
+tag block polar_bears_spawnable_on_alternate 277
+tag block portals 295 391 667
+tag block pressure_plates 259 261-270 471-472 887-888 938
+tag block prevent_mob_spawning_inside 126-127 222 482
+tag block prevents_nearby_leaf_decay 20 49-57 61-69 71-87 862-865 871-874
+tag block rabbits_spawnable_on 8 37 276 278
+tag block rails 126-127 222 482
+tag block redstone_ores 271-272
+tag block replaceable 0 35-36 130-137 196-197 276 366-368 525 561-562 675 794-796 869-870 882 1143 1148
+tag block replaceable_by_mushrooms 35 88-98 130-137 157-173 338-339 366-367 557-562 664 869-870 882 1143 1148 1189 1191-1192 1195
+tag block replaceable_by_trees 35 88-98 130-137 157-171 366-367 557-562 664 869-870 882 1143 1148 1189 1191-1192 1195
+tag block sand 37-39
+tag block saplings 25-33 1138-1139
+tag block sculk_replaceable 1-2 4 6 8-11 37 39-40 59 106 281 285-288 373 393 484-499 554 595 866 875 924 984 998 1012 1025 1132 1144 1149-1151 1172 1188
+tag block sculk_replaceable_world_gen 1-2 4 6 8-11 37 39-40 59 106 281 285-288 373 393 484-499 554 595 866 875 924 984 998 1012 1025 1132 1144 1149-1152 1156 1160 1164 1169-1170 1172 1188
+tag block shears_extreme_breaking_speed 88-98
+tag block shears_major_breaking_speed 140-155
+tag block shears_minor_breaking_speed 366-367
+tag block shulker_boxes 677-693
+tag block signs 210-219 224-233 901-904
+tag block slabs 378 533-535 599-623 811-823 885-886 927 932 937 985 989 994 1000 1004 1008 1013 1017 1021 1068-1075 1154 1158 1162 1166
+tag block small_flowers 157-171 1191-1192
+tag block smelts_to_glass 37 39
+tag block snaps_goat_horn 1 44 46 49-57 398 556 1042
+tag block sniffer_diggable_block 8-11 59 1144 1149-1150 1188
+tag block sniffer_egg_hatch_boost 1144
+tag block snow 276 278 1027
+tag block snow_golem_immune_to 1027
+tag block soul_fire_base_blocks 286-287
+tag block soul_speed_blocks 286-287
+tag block speleothems 1133-1134
+tag block spruce_logs 50 61 72 80
+tag block stairs 200 223 370-372 377 383 397 404-406 481 516-522 530-532 598 660 797-810 895-896 925 933 936 986 990 995 1001 1005 1009 1014 1018 1022 1060-1067 1153 1157 1161 1165
+tag block standing_signs 210-219 901-902
+tag block stone_bricks 326-329
+tag block stone_buttons 275 939
+tag block stone_ore_replaceables 1-2 4 6
+tag block stone_pressure_plates 259 938
+tag block stray_immune_to 1027
+tag block strider_warm_blocks 36
+tag block substrate_overworld 8-11 59 373 1144 1149-1150 1188
+tag block sulfur_spike_replaceable_blocks 998 1012
+tag block support_override_cactus_flower 208 279
+tag block support_override_snow_layer 286 913 1150
+tag block supports_azalea 8-11 59 208 281 373 1144 1149-1150 1188
+tag block supports_bamboo 8-11 37-41 59 373 791-792 1144 1149-1150 1188
+tag block supports_big_dripleaf 8-11 59 208 281 373 1144 1149-1150
+tag block supports_cactus 37-39
+tag block supports_chorus_flower 393
+tag block supports_chorus_plant 393
+tag block supports_cocoa 52 63 74 82
+tag block supports_crimson_fungus 8-11 59 208 287 373 866 875 1144 1149-1150 1188
+tag block supports_crimson_roots 8-11 59 208 287 373 866 875 1144 1149-1150 1188
+tag block supports_crops 208
+tag block supports_dry_vegetation 8-11 37-39 59 208 373 484-499 554 1144 1149-1150 1188
+tag block supports_frogspawn
+tag block supports_hanging_mangrove_propagule 96
+tag block supports_lily_pad 277 670
+tag block supports_mangrove_propagule 8-11 59 208 281 373 1144 1149-1150 1188
+tag block supports_melon_stem 208
+tag block supports_melon_stem_fruit 8-11 59 208 373 1144 1149-1150 1188
+tag block supports_nether_sprouts 8-11 59 208 287 373 866 875 1144 1149-1150 1188
+tag block supports_nether_wart 286
+tag block supports_pumpkin_stem 208
+tag block supports_pumpkin_stem_fruit 8-11 59 208 373 1144 1149-1150 1188
+tag block supports_small_dripleaf 281 1144
+tag block supports_stem_crops 208
+tag block supports_stem_fruit 8-11 59 208 373 1144 1149-1150 1188
+tag block supports_sugar_cane 8-11 37-39 59 373 1144 1149-1150 1188
+tag block supports_sugar_cane_adjacently 670
+tag block supports_vegetation 8-11 59 208 373 1144 1149-1150 1188
+tag block supports_warped_fungus 8-11 59 208 287 373 866 875 1144 1149-1150 1188
+tag block supports_warped_roots 8-11 59 208 287 373 866 875 1144 1149-1150 1188
+tag block supports_wither_rose 8-11 59 208 285-287 373 1144 1149-1150 1188
+tag block suppresses_bounce 913
+tag block sword_efficient 88-98 296-297 360-361 366-367 396 656-657 1145-1146
+tag block sword_instantly_mines 791-792
+tag block terracotta 484-499 554
+tag block trail_ruins_replaceable 40
+tag block trapdoors 316-325 526 891-892 1084-1091
+tag block triggers_ambient_desert_dry_vegetation_block_sounds 37 39 484-499 554
+tag block triggers_ambient_desert_sand_block_sounds 37 39
+tag block triggers_ambient_dried_ghast_block_sounds 286-287
+tag block underwater_bonemeals 136 763-767 773-777 783-787
+tag block unstable_bottom_center 369 628-636 893-894
+tag block valid_spawn 8 11
+tag block vibration_resonators 978
+tag block wall_corals 783-787
+tag block wall_hanging_signs 246-257
+tag block wall_post_override 194 210-219 224-233 259 261-270 273 280 290 292 402 471-472 563-594 887-888 901-904 938
+tag block wall_signs 224-233 903-904
+tag block walls 379 409-410 824-836 926 934 940 987 991 996 1002 1006 1010 1015 1019 1023 1155 1159 1163 1167
+tag block warped_stems 862-865
+tag block wart_blocks 672 868
+tag block wither_immune 34 156 391-392 407 524-525 667-669 905-908 1182
+tag block wither_immune_to 170
+tag block wither_skeleton_immune_to 170
+tag block wither_summon_base_blocks 286-287
+tag block wolves_spawnable_on 8 10-11 276 278
+tag block wooden_buttons 443-452 897-898
+tag block wooden_doors 220 646-654 899-900
+tag block wooden_fences 284 637-645 889-890
+tag block wooden_pressure_plates 261-270 887-888
+tag block wooden_shelves 180-191
+tag block wooden_slabs 599-608 885-886
+tag block wooden_stairs 200 404-406 516-521 895-896
+tag block wooden_trapdoors 316-325 891-892
+tag block wool 140-155
+tag block wool_carpets 538-553
+tag damage_type always_hurts_ender_dragons 1 9 15 35
+tag damage_type always_kills_armor_stands 0 14 46 48 50
+tag damage_type always_most_significant_fall 32
+tag damage_type always_triggers_silverfish 27
+tag damage_type avoids_guardian_thorns 1 9 15 27 35 44
+tag damage_type burn_from_stepping 3 20 42
+tag damage_type burns_armor_stands 31
+tag damage_type bypasses_armor 4-6 8 10 16-19 22-23 27 31-33 36 39-40 49
+tag damage_type bypasses_effects 40
+tag damage_type bypasses_enchantments 36
+tag damage_type bypasses_invulnerability 19 32
+tag damage_type bypasses_resistance 19 32
+tag damage_type bypasses_shield 2-8 10-11 13 16-25 27 31-33 36 39-40 42-43 49
+tag damage_type bypasses_wolf_armor 4 6-7 17 19 22-23 27 32-33 40 44 49
+tag damage_type can_break_armor_stand 26 34-35 37
+tag damage_type damages_helmet 11-13
+tag damage_type ignites_armor_stands 3 21
+tag damage_type is_drowning 6
+tag damage_type is_explosion 1 9 15 35
+tag damage_type is_fall 8 10 39
+tag damage_type is_fire 3 14 20-21 24 31 42 47
+tag damage_type is_freezing 17
+tag damage_type is_lightning 25
+tag damage_type is_player_attack 26 34 37
+tag damage_type is_projectile 0 14 30 45-48 50
+tag damage_type mace_smash 26
+tag damage_type no_anger 29
+tag damage_type no_impact 6
+tag damage_type no_knockback 1-10 16-22 24-25 27 31-33 35 37 39-40 42-43 49
+tag damage_type panic_causes 0 2 5 9 14-15 17 20-21 23-28 30-31 34-37 41-42 45-50
+tag damage_type panic_environmental_causes 2 17 20-21 24-25 31 42
+tag damage_type sulfur_cube_with_block_immune_to 0-2 7 9-13 15 17 20 26 28-30 34-35 37-39 41-43 45-46 48
+tag damage_type witch_resistant_to 23 27 36 44
+tag damage_type wither_immune_to 6
+tag dialog pause_screen_additions
+tag dialog quick_actions
+tag enchantment curse 2 41
+tag enchantment double_trade_price 2 14 23 36 38 41-42
+tag enchantment exclusive_set/armor 3 11 27-28
+tag enchantment exclusive_set/boots 7 14
+tag enchantment exclusive_set/bow 16 23
+tag enchantment exclusive_set/crossbow 24-25
+tag enchantment exclusive_set/damage 1 4 6 15 33 35
+tag enchantment exclusive_set/mining 13 34
+tag enchantment exclusive_set/riptide 5 19
+tag enchantment in_enchanting_table 0-1 3-13 15-22 24-35 37 39-40
+tag enchantment non_treasure 0-1 3-13 15-22 24-35 37 39-40
+tag enchantment on_mob_spawn_equipment 0-1 3-13 15-22 24-35 37 39-40
+tag enchantment on_random_loot 0-35 37 39-41
+tag enchantment on_traded_equipment 0-1 3-13 15-22 24-35 37 39-40
+tag enchantment prevents_bee_spawns_when_mining 34
+tag enchantment prevents_decorated_pot_shattering 34
+tag enchantment prevents_ice_melting 34
+tag enchantment prevents_infested_spawns 34
+tag enchantment smelts_loot 10
+tag enchantment tooltip_order 0-42
+tag enchantment tradeable 0-35 37 39-41
+tag enchantment treasure 2 14 23 36 38 41-42
+tag entity_type accepts_iron_golem_gift 28
+tag entity_type aquatic 7 27 35 40 61 63 88 107 110 127 131 137-138 153
+tag entity_type arrows 6 123
+tag entity_type arthropod 11 22 42 114 124
+tag entity_type axolotl_always_hostiles 38 40 63
+tag entity_type axolotl_hunt_targets 27 61 107 110 127 131 137
+tag entity_type beehive_inhabitors 11
+tag entity_type boat 0 9 12 23 33 74 81 89 94 125
+tag entity_type burn_in_daylight 16 38 99 115 128 147 151-154
+tag entity_type can_breathe_under_water 5 7 16 20 27-28 38 40 55 61 63 67 88 97 99 107 110 115-116 127-128 131 137-138 146-147 150-155
+tag entity_type can_equip_harness 58
+tag entity_type can_equip_saddle 19-20 36 66 87-88 100 116 129 152-153
+tag entity_type can_float_while_ridden 19-20 36 66 87 152
+tag entity_type can_turn_in_boats 17
+tag entity_type can_wear_horse_armor 66 152
+tag entity_type can_wear_nautilus_armor 88 153
+tag entity_type candidate_for_iron_golem_gift 28 140
+tag entity_type cannot_be_age_locked 116 140 152
+tag entity_type cannot_be_pushed_onto_boats 27 31 35 40 61 88 107 110 127 130-131 137 153 156
+tag entity_type deflects_projectiles 17
+tag entity_type dismounts_underwater 19 26 36 58 66 78 87 100 109 124 129 135 152
+tag entity_type fall_damage_immune 2 10-11 14 17 21 26 28 57-58 70 80 91 98-99 112 121 146
+tag entity_type followable_friendly_mobs 4 11 19 21 26 30 36 54 58 62 66 78 87 91 96 98 100 104 108 111 116 119 129 140 149
+tag entity_type freeze_hurts_extra_types 14 80 129
+tag entity_type freeze_immune_entity_types 104 121 128 146
+tag entity_type frog_food 80 117
+tag entity_type ignores_poison_and_regen 16 20 38 67 97 99 115-116 128 146-147 150-155
+tag entity_type illager 46 68 103 141
+tag entity_type illager_friends 46 68 103 141
+tag entity_type immune_to_infested 114
+tag entity_type immune_to_oozing 117
+tag entity_type impact_projectiles 6 18 37 39 52-53 118 120 123 136 144 148
+tag entity_type inverted_healing_and_harm 16 20 38 67 97 99 115-116 128 146-147 150-155
+tag entity_type nautilus_hostiles 107
+tag entity_type no_anger_from_wind_charge 16-17 22 67 115 117 124 128 151
+tag entity_type non_controlling_rider 80 117 130
+tag entity_type not_affected_by_geysers 43
+tag entity_type not_scary_for_pufferfish 27 35 40 61 63 88 107 110 127 130-131 137-138 153
+tag entity_type powder_snow_walkable_mobs 42 54 108 114
+tag entity_type raiders 46 68 103 109 141 145
+tag entity_type redirectable_projectile 18 52 144
+tag entity_type sensitive_to_bane_of_arthropods 11 22 42 114 124
+tag entity_type sensitive_to_impaling 7 27 35 40 61 63 88 107 110 127 131 137-138 153
+tag entity_type sensitive_to_smite 16 20 38 67 97 99 115-116 128 146-147 150-155
+tag entity_type skeletons 16 97 115-116 128 147
+tag entity_type undead 16 20 38 67 97 99 115-116 128 146-147 150-155
+tag entity_type wither_friends 16 20 38 67 97 99 115-116 128 146-147 150-155
+tag entity_type zombies 20 38 67 150-155
+tag fluid bubble_column_can_occupy 2
+tag fluid lava 3-4
+tag fluid supports_frogspawn 2
+tag fluid supports_lily_pad 2
+tag fluid supports_sugar_cane_adjacently 1-2
+tag fluid water 1-2
+tag game_event allay_can_listen 34
+tag game_event ignore_vibrations_sneaking 27 29-30 37 42-43
+tag game_event shrieker_can_listen 38
+tag game_event vibrations 0-29 33-37 39 41-60
+tag game_event warden_can_listen 0-23 25-29 33-60
+tag instrument goat_horns 0-7
+tag instrument regular_goat_horns 3-6
+tag instrument screaming_goat_horns 0-2 7
+tag item acacia_logs 165 179 190 202
+tag item anvil 506-508
+tag item armadillo_food 1151
+tag item arrows 923 1322-1323
+tag item axes 942 947 952 957 962 967 972
+tag item axolotl_food 1050
+tag item bamboo_blocks 174 197
+tag item banners 1296-1311
+tag item bars 418-426
+tag item beacon_payment_items 926-927 932 936-937
+tag item beds 1115-1130
+tag item bee_food 84 214 219 233 256 258 260-274 286-287 353 369 552-555
+tag item birch_logs 163 177 188 200
+tag item boats 891-910
+tag item book_cloning_target 1250
+tag item bookshelf_books 1058 1250-1251 1274 1337
+tag item breaks_decorated_pots 939-973 1253 1362
+tag item brewing_fuel 1153
+tag item bundles 1065-1081
+tag item buttons 777-790
+tag item camel_food 368
+tag item camel_husk_food 1282
+tag item candles 1429-1445
+tag item cat_collar_dyes 1095-1110
+tag item cat_food 1086-1087
+tag item cauldron_can_remove_dye 918 982-985 1290
+tag item chains 427-435
+tag item cherry_logs 166 180 191 203
+tag item chest_armor 983 987 991 995 999 1003 1007
+tag item chest_boats 892 894 896 898 900 902 904 906 908 910
+tag item chicken_food 979 1137-1138 1315-1316 1318
+tag item cluster_max_harvestables 941 946 951 956 961 966 971
+tag item coal_ores 91-92
+tag item coals 924-925
+tag item compasses 1063-1064
+tag item completes_find_tree_tutorial 161-169 172-173 175-196 198-219 604-605
+tag item concrete 642-657
+tag item concrete_powders 658-673
+tag item copper 118-125
+tag item copper_chests 1516-1523
+tag item copper_golem_statues 1524-1531
+tag item copper_ores 95-96
+tag item copper_tool_materials 934
+tag item cow_food 980
+tag item creeper_drop_music_discs 1339-1341 1343 1346 1348-1354
+tag item creeper_igniters 919 1248
+tag item crimson_stems 172 184 195 207
+tag item dampens_vibrations 240-255 533-548
+tag item dark_oak_logs 168 181 192 205
+tag item decorated_pot_ingredients 1054 1477-1499
+tag item decorated_pot_sherds 1477-1499
+tag item diamond_ores 105-106
+tag item diamond_tool_materials 926
+tag item dirt 55-56 58
+tag item doors 807-827
+tag item drowned_preferred_weapons 1362
+tag item duplicates_allays 930
+tag item dyes 1095-1110
+tag item eggs 1060-1062
+tag item emerald_ores 101-102
+tag item enchantable/armor 915 982-1009
+tag item enchantable/bow 922
+tag item enchantable/chest_armor 983 987 991 995 999 1003 1007
+tag item enchantable/crossbow 1370
+tag item enchantable/durability 887-888 890 915 919 922 939-973 982-1009 1082 1134 1253 1325-1332 1362 1370 1457
+tag item enchantable/equippable 385 890 915 982-1009 1263-1269
+tag item enchantable/fire_aspect 939 944 949 954 959 964 969 1253 1326-1332
+tag item enchantable/fishing 1082
+tag item enchantable/foot_armor 985 989 993 997 1001 1005 1009
+tag item enchantable/head_armor 915 982 986 990 994 998 1002 1006
+tag item enchantable/leg_armor 984 988 992 996 1000 1004 1008
+tag item enchantable/lunge 1326-1332
+tag item enchantable/mace 1253
+tag item enchantable/melee_weapon 939 944 949 954 959 964 969 1326-1332
+tag item enchantable/mining 940-943 945-948 950-953 955-958 960-963 965-968 970-973 1134
+tag item enchantable/mining_loot 940-943 945-948 950-953 955-958 960-963 965-968 970-973
+tag item enchantable/sharp_weapon 939 942 944 947 949 952 954 957 959 962 964 967 969 972 1326-1332
+tag item enchantable/sweeping 939 944 949 954 959 964 969
+tag item enchantable/trident 1362
+tag item enchantable/vanishing 385 887-888 890 915 919 922 939-973 982-1009 1063 1082 1134 1253 1263-1269 1325-1332 1362 1370 1457
+tag item enchantable/weapon 939 942 944 947 949 952 954 957 959 962 964 967 969 972 1253 1326-1332
+tag item fence_gates 849-860
+tag item fences 372-383 455
+tag item fishes 1086-1091
+tag item flowers 84 214 219 233 256-274 286-287 353 369 552-555
+tag item foot_armor 985 989 993 997 1001 1005 1009
+tag item fox_food 1404-1405
+tag item freeze_immune_wearables 982-985 1290
+tag item frog_food 1059
+tag item furnace_minecart_fuel 924-925
+tag item gaze_disguise_equipment 385
+tag item glazed_terracotta 626-641
+tag item goat_food 980
+tag item gold_ores 97-98 107
+tag item gold_tool_materials 936
+tag item grass_blocks 54 57 450
+tag item hanging_signs 1028-1039
+tag item happy_ghast_food 1044
+tag item happy_ghast_tempt_items 866-881 1044
+tag item harnesses 866-881
+tag item head_armor 915 982 986 990 994 998 1002 1006
+tag item hoes 943 948 953 958 963 968 973
+tag item hoglin_food 277
+tag item horse_food 532 921 980 1014-1015 1113 1257 1262
+tag item horse_tempt_items 1014-1015 1262
+tag item ignored_by_piglin_babies 1045
+tag item iron_ores 93-94
+tag item iron_tool_materials 932
+tag item jungle_logs 164 178 189 201
+tag item lanterns 1394-1403
+tag item lapis_ores 103-104
+tag item leaves 209-219
+tag item lectern_books 1250-1251
+tag item leg_armor 984 988 992 996 1000 1004 1008
+tag item lightning_rods 761-768
+tag item llama_food 532 980
+tag item llama_tempt_items 532
+tag item logs 161-169 172-173 175-196 198-208
+tag item logs_that_burn 161-169 175-183 186-194 198-206
+tag item loom_dyes 1095-1110
+tag item loom_patterns 1373-1382
+tag item mangrove_logs 169 183 194 206
+tag item map_invisibility_equipment 385
+tag item meat 1011-1012 1139-1143 1279-1280 1294-1295
+tag item metal_nuggets 1147 1335-1336
+tag item moss_blocks 290 293
+tag item mud 59 171
+tag item nautilus_bucket_food 1047-1050
+tag item nautilus_food 1047-1050 1086-1091
+tag item nautilus_taming_items 1047 1089
+tag item netherite_tool_materials 937
+tag item non_flammable_wood 73-74 172-173 184-185 195-196 207-208 309-310 337 344 382-383 480-481 789-790 805-806 818-819 839-840 859-860 1026-1027 1038-1039
+tag item noteblock_top_instruments 1263-1269
+tag item oak_logs 161 175 186 198
+tag item ocelot_food 1086-1087
+tag item pale_oak_logs 167 182 193 204
+tag item panda_eats_from_ground 297 1114
+tag item panda_food 297
+tag item parrot_food 979 1137-1138 1315-1316 1318
+tag item parrot_poisonous_food 1131
+tag item pickaxes 941 946 951 956 961 966 971
+tag item pig_food 1257-1258 1317
+tag item piglin_food 1011-1012
+tag item piglin_loved 97-98 107 113 126 257 793 935-936 954-958 1002-1005 1014-1015 1083 1158 1262 1287 1330 1365 1393 1419
+tag item piglin_preferred_weapons 1330 1370
+tag item piglin_repellents 393 1395 1407
+tag item piglin_safe_armor 1002-1005
+tag item pillager_preferred_weapons 1370
+tag item planks 63-74
+tag item rabbit_food 256 1257 1262
+tag item rails 861-864
+tag item redstone_ores 99-100
+tag item repairs_chain_armor 932
+tag item repairs_copper_armor 934
+tag item repairs_diamond_armor 926
+tag item repairs_gold_armor 936
+tag item repairs_iron_armor 932
+tag item repairs_leather_armor 1045
+tag item repairs_netherite_armor 937
+tag item repairs_turtle_helmet 916
+tag item repairs_wolf_armor 917
+tag item sand 86-87 89
+tag item saplings 76-84 232-233
+tag item shearable_from_copper_golem 260
+tag item sheep_food 980
+tag item shovels 940 945 950 955 960 965 970
+tag item shulker_boxes 609-625
+tag item signs 1016-1027
+tag item skeleton_preferred_weapons 922
+tag item skulls 1263-1269
+tag item slabs 13 18 22 28 32 36 41 45 49 153-160 298-327 444 727-743 1417 1421 1425
+tag item small_flowers 256-272
+tag item smelts_to_glass 86 89
+tag item sniffer_food 1315
+tag item soul_fire_base_blocks 388-389
+tag item spears 1326-1332
+tag item spruce_logs 162 176 187 199
+tag item stairs 14 19 23 29 33 37 42 46 50 145-152 356 364 443 447-449 456 466 469-481 513 593-595 600 709-726 1418 1422 1426
+tag item stone_bricks 403-406
+tag item stone_buttons 777-778
+tag item stone_crafting_materials 9 62 1416
+tag item stone_tool_materials 9 62 1416
+tag item strider_food 278
+tag item strider_tempt_items 278 888
+tag item sulfur_cube_archetype/bouncy 63-75 161-169 172-208
+tag item sulfur_cube_archetype/explosive 774
+tag item sulfur_cube_archetype/fast_flat 220-221 290 293 384-386 437 441-442 446 532 677-686 1056 1452-1454
+tag item sulfur_cube_archetype/fast_sliding 367 550 707
+tag item sulfur_cube_archetype/high_resistance 388-389
+tag item sulfur_cube_archetype/hot 603
+tag item sulfur_cube_archetype/light 240-255
+tag item sulfur_cube_archetype/regular 54-59 110 171 370 407 607 658-673
+tag item sulfur_cube_archetype/slow_bouncy 1-12 16-17 21 25-26 31 35 39-40 44 48 52-53 60-62 91-92 99-106 108 115 127 224-227 328-332 348-349 354-355 387 390-392 395 403-406 408-413 452-454 463-464 468 509-512 514-529 549 590-592 596-599 606 626-657 754 775 1415-1416 1419-1420 1423-1424 1427
+tag item sulfur_cube_archetype/slow_flat 93-98 107 109 111-113 117-126 128-144 1508-1515
+tag item sulfur_cube_archetype/slow_sliding 415-417 450 604-605 1408
+tag item sulfur_cube_archetype/sticky 1413
+tag item sulfur_cube_food 1059
+tag item sulfur_cube_swallowable 1-12 16-17 21 25-26 31 35 39-40 44 48 52-75 91-113 115 117-144 161-169 171-208 220-221 224-227 240-255 290 293 328-332 348-349 354-355 367 370 384-392 395 403-413 415-417 437 441-442 446 450 452-454 463-464 468 509-512 514-529 532 549-550 590-592 596-599 603-607 626-673 677-686 707 754 774-775 1056 1408 1413 1415-1416 1419-1420 1423-1424 1427 1452-1454 1508-1515
+tag item swords 939 944 949 954 959 964 969
+tag item terracotta 514-529 549
+tag item trapdoors 828-848
+tag item trim_materials 745 926-930 932 934 936-937 1276
+tag item trimmable_armor 915 982-1009
+tag item turtle_food 238
+tag item villager_picks_up 979-981 1257-1258 1315-1318
+tag item villager_plantable_seeds 979 1257-1258 1315-1316 1318
+tag item walls 15 20 24 30 34 38 43 47 51 445 484-505
+tag item warped_stems 173 185 196 208
+tag item wart_blocks 604-605
+tag item wither_skeleton_disliked_weapons 922 1370
+tag item wolf_collar_dyes 1095-1110
+tag item wolf_food 1011-1012 1086-1091 1139-1143 1279-1281 1294-1295
+tag item wooden_buttons 779-790
+tag item wooden_doors 808-819
+tag item wooden_fences 372-383
+tag item wooden_pressure_plates 795-806
+tag item wooden_shelves 333-344
+tag item wooden_slabs 298-307 309-310
+tag item wooden_stairs 469-478 480-481
+tag item wooden_tool_materials 63-74
+tag item wooden_trapdoors 829-840
+tag item wool 240-255
+tag item wool_carpets 533-548
+tag item zombie_horse_food 276
+tag painting_variant placeable 0-15 17-20 22-47 50
+tag point_of_interest_type acquirable_job_site 0-12
+tag point_of_interest_type bee_home 15-16
+tag point_of_interest_type village 0-14
+tag potion tradeable 4-38 40-45
+tag timeline in_end 3
+tag timeline in_nether 3
+tag timeline in_overworld 0-3
+tag timeline universal 3
+tag worldgen/biome allows_surface_slime_spawns 31 55
+tag worldgen/biome allows_tropical_fish_spawns_at_any_height 30
+tag worldgen/biome has_structure/ancient_city 10
+tag worldgen/biome has_structure/bastion_remnant 7 34 49 60
+tag worldgen/biome has_structure/buried_treasure 3 45
+tag worldgen/biome has_structure/desert_pyramid 14
+tag worldgen/biome has_structure/end_city 17-18
+tag worldgen/biome has_structure/igloo 46-48
+tag worldgen/biome has_structure/jungle_temple 1 28
+tag worldgen/biome has_structure/mineshaft 1 3-6 8-9 11-15 20-33 35-43 45-48 50-56 59 61-64
+tag worldgen/biome has_structure/mineshaft_mesa 0 19 65
+tag worldgen/biome has_structure/nether_fortress 2 7 34 49 60
+tag worldgen/biome has_structure/nether_fossil 49
+tag worldgen/biome has_structure/ocean_monument 9 11-13
+tag worldgen/biome has_structure/ocean_ruin_cold 6 9 11 13 22 35
+tag worldgen/biome has_structure/ocean_ruin_warm 12 29 59
+tag worldgen/biome has_structure/pillager_outpost 5 14 23 25 27 32 40 42 46-47 51 56
+tag worldgen/biome has_structure/ruined_portal_desert 14
+tag worldgen/biome has_structure/ruined_portal_jungle 1 28 50
+tag worldgen/biome has_structure/ruined_portal_mountain 0 5 19 23 27 32 43 47 51-52 61-65
+tag worldgen/biome has_structure/ruined_portal_nether 2 7 34 49 60
+tag worldgen/biome has_structure/ruined_portal_ocean 6 9 11-13 22 29 35 59
+tag worldgen/biome has_structure/ruined_portal_standard 3-4 8 15 20-21 24-26 30 33 36-42 45-46 48 53-54 56
+tag worldgen/biome has_structure/ruined_portal_swamp 31 55
+tag worldgen/biome has_structure/shipwreck 6 9 11-13 22 29 35 59
+tag worldgen/biome has_structure/shipwreck_beached 3 45
+tag worldgen/biome has_structure/stronghold 0-1 3-6 8-15 19-33 35-43 45-48 50-56 59 61-65
+tag worldgen/biome has_structure/swamp_hut 55
+tag worldgen/biome has_structure/trail_ruins 28 36-38 48 56
+tag worldgen/biome has_structure/trial_chambers 0-1 3-6 8-9 11-15 19-33 35-43 45-48 50-56 59 61-65
+tag worldgen/biome has_structure/village_desert 14
+tag worldgen/biome has_structure/village_plains 32 40
+tag worldgen/biome has_structure/village_savanna 42
+tag worldgen/biome has_structure/village_snowy 46
+tag worldgen/biome has_structure/village_taiga 56
+tag worldgen/biome has_structure/woodland_mansion 8 39
+tag worldgen/biome is_badlands 0 19 65
+tag worldgen/biome is_beach 3 45
+tag worldgen/biome is_deep_ocean 9 11-13
+tag worldgen/biome is_end 16-18 44 57
+tag worldgen/biome is_forest 4 8 20-21 25 36 39
+tag worldgen/biome is_hill 61-63
+tag worldgen/biome is_jungle 1 28 50
+tag worldgen/biome is_mountain 5 23 27 32 47 51
+tag worldgen/biome is_nether 2 7 34 49 60
+tag worldgen/biome is_ocean 6 9 11-13 22 29 35 59
+tag worldgen/biome is_overworld 0-1 3-6 8-15 19-33 35-43 45-48 50-56 59 61-65
+tag worldgen/biome is_river 24 41
+tag worldgen/biome is_savanna 42-43 64
+tag worldgen/biome is_taiga 37-38 48 56
+tag worldgen/biome mineshaft_blocking 10
+tag worldgen/biome more_frequent_drowned_spawns 24 41
+tag worldgen/biome polar_bears_spawn_on_alternate_blocks 11 22
+tag worldgen/biome produces_corals_from_bonemeal 59
+tag worldgen/biome reduce_water_ambient_spawns 24 41
+tag worldgen/biome required_ocean_monument_surrounding 6 9 11-13 22 24 29 35 41 59
+tag worldgen/biome spawns_cold_variant_farm_animals 6 9-11 16-18 22-27 37-38 44-48 51 56-57 61-63
+tag worldgen/biome spawns_cold_variant_frogs 10-11 16-18 22-27 44-48 57
+tag worldgen/biome spawns_coral_variant_zombie_nautilus 59
+tag worldgen/biome spawns_gold_rabbits 14
+tag worldgen/biome spawns_snow_foxes 22-27 45-48
+tag worldgen/biome spawns_warm_variant_farm_animals 0-2 7 12 14 19 28-29 31 34 42-43 49-50 59-60 64-65
+tag worldgen/biome spawns_warm_variant_frogs 0-2 7 14 19 28 31 34 42-43 49-50 59-60 64-65
+tag worldgen/biome spawns_white_rabbits 22-27 45-48
+tag worldgen/biome stronghold_biased_to 0-1 4-5 8 14-15 19-21 23 25-28 30 32-33 36-40 42-43 46-48 50-51 53-54 56 61-65
+tag worldgen/biome water_on_map_outlines 6 9 11-13 22 24 29 31 35 41 55 59
+tag worldgen/biome without_wandering_trader_spawns 58
+tag worldgen/biome without_zombie_sieges 33

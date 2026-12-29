@@ -819,26 +819,32 @@ mod tests {
         g.hears(|p| p[0] == 0x40);
     }
 
-    /// 26.3: what has to be told before there is a world, the order in which columns come, and where the world is.
+    /// Every later version: what has to be told before there is a world, the order in which columns come, and where the world is.
     #[test]
-    fn a_match_of_26_3_is_watched() {
-        let head = Head { game: b"26.3".to_vec(), low: -4, ..Head::default() };
+    fn a_match_of_a_later_version_is_watched() {
+        for version in ["1.21.11", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"] {
+            is_watched(version);
+        }
+    }
+
+    fn is_watched(version: &str) {
+        let n = super::super::numbers::Numbers::of(version.as_bytes()).unwrap();
+        let head = Head { game: version.into(), low: -4, ..Head::default() };
         let mut w = Writer::new(Vec::new(), &head).unwrap();
-        let chest = 5544;
-        w.section((125, -94, 8), &std::array::from_fn(|i| if i == 0x123 { chest } else { 0 })).unwrap();
+        let sign = (0..=u16::MAX).find(|state| n.holds(*state) == Some(n.number("sign"))).unwrap();
+        w.section((125, -94, 8), &std::array::from_fn(|i| if i == 0x123 { sign } else { 0 })).unwrap();
         let who = Who { name: b"You".to_vec(), local: true, ..Who::default() };
         w.comes(&who, Place::new([2008.0, 64.0, -1496.0], 0.0, 0.0), Look::default());
         w.tick(1).unwrap();
         w.changes((125, -94, 8), &[(0x123, 0)]);
         w.tick(400).unwrap();
         let server = Server::start(film::read(&w.end().unwrap()).unwrap(), 0).unwrap();
-        let n = super::super::numbers::Numbers::of(b"26.3").unwrap();
         let id = |name| n.packet("s", name);
         let mut g = Game::joins(&server, n.protocol as i32, 2);
         g.says(Packet::new(0).text(b"Viewer").bytes(&[0; 16]));
         assert!(has(&g.hears(|p| p[0] == 2), "Viewer"));
         g.says(Packet::new(3));
-        g.hears(|p| p[0] == n.packet("c", "select_known_packs") && has(p, "26.3"));
+        g.hears(|p| p[0] == n.packet("c", "select_known_packs") && has(p, version));
         g.says(Packet::new(n.hears("select_known_packs").unwrap() as u8).var(0));
         g.hears(|p| p[0] == n.packet("c", "registry_data") && has(p, "worldgen/biome"));
         g.hears(|p| p[0] == n.packet("c", "update_tags"));
@@ -852,11 +858,18 @@ mod tests {
         assert_eq!(first, around[1..]);
         let column = g.hears(|p| p[0] == id("level_chunk_with_light"));
         assert_eq!(column[1..9], [0, 0, 0, 125, 255, 255, 255, 162]);
-        // The chest is listed: x 3, z 2, at 65.
-        let kind = n.holds(chest).unwrap() as u8;
+        // The sign is listed: x 3, z 2, at 65.
+        let kind = n.holds(sign).unwrap() as u8;
         assert!(column.windows(6).any(|w| w == [1, 0x32, 0, 65, kind, 0]));
         let gone = Packet::new(id("block_update")).spot([2003, 65, -1502]).var(0).framed();
         g.hears(|p| *p == gone[1..]);
+        // Hits somebody, then sneaks.
+        let hit = n.hears("attack").or(n.hears("interact")).unwrap() as u8;
+        g.says(Packet::new(hit).var(FIRST).var(1).yes(false));
+        let camera = |of| Packet::new(id("set_camera")).var(of).framed()[1..].to_vec();
+        assert_eq!(g.hears(|p| p[0] == id("set_camera")), camera(FIRST));
+        g.says(Packet::new(n.hears("player_input").unwrap() as u8).byte(32));
+        assert_eq!(g.hears(|p| p[0] == id("set_camera")), camera(VIEWER));
         drop(server);
         g.hears(|p| p[0] == id("disconnect"));
     }

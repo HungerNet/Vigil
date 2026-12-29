@@ -40,6 +40,7 @@ packet s set_subtitle_text 114
 packet s set_time 115
 packet s set_title_text 116
 packet s set_titles_animation 117
+packet s animate 2
 packet s swing_animation 123
 packet s system_chat 124
 packet s teleport_entity 128

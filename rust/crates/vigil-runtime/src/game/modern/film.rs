@@ -5,7 +5,7 @@
 
 use super::ids::{Find, bindings, float, int, object, static_object, text, yes};
 use crate::game::class_finder::find_class;
-use crate::game::film_recorder::{Eyes, Ground, Part, Step};
+use crate::game::film_recorder::{Eyes, Ground, Part, Step, TILES_A_STEP};
 use crate::game::sampler::BindingReport;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -520,12 +520,19 @@ impl Eyes for Modern {
         }
         let count = if self.tiles.is_null() { 0 } else { env.get_array_length(self.tiles).min(MOST_TILES) };
         if self.asked < count {
-            let tile = env.get_object_array_element(self.tiles, self.asked);
-            self.asked += 1;
-            if jni_failed(env) || tile.is_null() || !env.is_instance_of(tile, d.sign) {
-                return Step::Other;
+            // (Most are chests and the like: past many of them at once.)
+            for _ in 0..TILES_A_STEP.min(count - self.asked) {
+                let tile = env.get_object_array_element(self.tiles, self.asked);
+                self.asked += 1;
+                if jni_failed(env) || tile.is_null() {
+                    break;
+                }
+                if env.is_instance_of(tile, d.sign) {
+                    return self.sign(env, tile).map_or(Step::Other, |(at, lines)| Step::Sign(at, lines));
+                }
+                env.delete_local_ref(tile);
             }
-            return self.sign(env, tile).map_or(Step::Other, |(at, lines)| Step::Sign(at, lines));
+            return Step::Other;
         }
         let side = SIGNS_AROUND * 2 + 1;
         let (x, z) = (self.column % side - SIGNS_AROUND, self.column / side - SIGNS_AROUND);

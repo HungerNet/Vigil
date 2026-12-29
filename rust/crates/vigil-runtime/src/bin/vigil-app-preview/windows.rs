@@ -550,7 +550,7 @@ impl Host for Preview {
             bytes: n * 7_300_000,
         };
         let list = vec![of(1, "BED WARS", 14.2), of(2, "BED WARS", 21.6), of(3, "SKYWARS", 6.4)];
-        FilmsInfo { supported: self.settings.index("data.films").is_some(), leaves: true, list, ..FilmsInfo::default() }
+        FilmsInfo { supported: true, leaves: true, list, ..FilmsInfo::default() }
     }
     fn watch_film(&mut self, file: &str) -> bool {
         self.actions.push(format!("watch {file}").into_bytes());
@@ -1134,11 +1134,9 @@ pub fn main() -> ExitCode {
     }
     if !o.rules.is_empty() && !o.rules.starts_with("1.8.9 ") {
         register_combat_setting(&mut p.settings);
-    } else {
-        register_film_settings(&mut p.settings);
     }
-    let films = p.settings.index("data.films").is_some();
-    register_storage_settings(&mut p.settings, films);
+    register_film_settings(&mut p.settings);
+    register_storage_settings(&mut p.settings);
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {
         register_mod_settings(&mut p.settings);

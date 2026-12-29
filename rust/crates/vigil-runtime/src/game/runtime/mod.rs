@@ -480,10 +480,8 @@ impl Runtime {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
         }
-        if crate::names::has_films() {
-            register_film_settings(&mut c.settings);
-        }
-        register_storage_settings(&mut c.settings, crate::names::has_films());
+        register_film_settings(&mut c.settings);
+        register_storage_settings(&mut c.settings);
         register_interface_settings(&mut c.settings);
         if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
