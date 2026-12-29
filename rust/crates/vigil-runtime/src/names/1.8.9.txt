@@ -514,8 +514,10 @@ net/minecraft/world/World adm net/minecraft/class_1150
   loadedEntityList Ljava/util/List; f field_72996_f field_4541
   loadedTileEntityList Ljava/util/List; h field_147482_g field_4543
   playerEntities Ljava/util/List; j field_73010_i field_4544
+  provider Lnet/minecraft/world/WorldProvider; t field_73011_w field_4558
   sendQuittingDisconnectingPacket ()V H func_72882_A method_3577
 net/minecraft/world/WorldProvider anm net/minecraft/class_1208
+  getDimensionId ()I q func_177502_q method_9179
   worldObj Lnet/minecraft/world/World; b field_76579_a field_4785
 net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_1157
   getName ()Ljava/lang/String; b func_77149_b method_3767

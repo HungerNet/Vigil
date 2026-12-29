@@ -134,6 +134,11 @@ pub trait Jni {
         false
     }
 
+    /// As [`Jni::get_chars`], of a `byte[]`.
+    fn get_bytes(&self, _arr: Obj, _into: &mut [u8]) -> bool {
+        false
+    }
+
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj;
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32;
     fn push_local_frame(&self, capacity: i32) -> i32;

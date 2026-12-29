@@ -8,6 +8,7 @@
 use crate::zip::{deflated, inflated};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
+use std::sync::Arc;
 
 pub const MAGIC: &[u8; 8] = b"VFILM 1\n";
 /// So much is gathered before it is packed (bytes).
@@ -34,6 +35,8 @@ const THING_MOVES: u8 = 12;
 const THING_GOES: u8 = 13;
 const SAID: u8 = 14;
 const SIGN: u8 = 15;
+/// As [`LOOKS`], and with something in the other hand.
+const LOOKS_BOTH: u8 = 16;
 /// What was gathered is written after so many ticks, however little it is: a game can crash.
 const LATEST: u32 = 400;
 const MOST_THINGS: usize = 100_000;
@@ -44,9 +47,13 @@ pub const SPRINTS: u8 = 2;
 pub const USES: u8 = 4;
 pub const INVISIBLE: u8 = 8;
 pub const BURNS: u8 = 16;
+pub const GLIDES: u8 = 32;
+pub const SWIMS: u8 = 64;
 
-/// The number of a section: the column's, and which one from below.
+/// The number of a section: the column's, and which one from below ([`Head::low`]).
 pub type Spot = (i32, i32, u8);
+/// More sections on each other than any world has.
+const HIGHEST: u8 = 128;
 /// The blocks of a section as the game numbers them, y first, then z, then x.
 pub type Section = [u16; 4096];
 
@@ -78,8 +85,8 @@ impl Place {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Look {
     pub flags: u8,
-    /// In the hand, on the feet, the legs, the chest and the head.
-    pub items: [Item; 5],
+    /// In the hand, on the feet, the legs, the chest and the head, and in the other hand.
+    pub items: [Item; 6],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -111,6 +118,10 @@ pub struct Head {
     pub server: Vec<u8>,
     pub mode: Vec<u8>,
     pub started_epoch_ms: u64,
+    /// Which section of a column is the lowest: below 0 where the world goes deeper than that.
+    pub low: i32,
+    /// Which of the game's worlds it is, such as "minecraft:the_nether"; empty: the usual one.
+    pub dimension: Vec<u8>,
 }
 
 // ── Writing ────────────────────────────────────────────────────────────────────────────────────
@@ -171,6 +182,10 @@ impl<W: Write> Writer<W> {
             text(&mut piece, t);
         }
         number(&mut piece, head.started_epoch_ms);
+        if head.low != 0 || !head.dimension.is_empty() {
+            signed(&mut piece, i64::from(head.low));
+            text(&mut piece, &head.dimension);
+        }
         let written = MAGIC.len() as u64;
         let mut w = Writer {
             out,
@@ -221,12 +236,17 @@ impl<W: Write> Writer<W> {
     }
 
     /// The first time that this section is seen.
-    pub fn section(&mut self, (x, z, y): Spot, blocks: &Section) {
+    pub fn section(&mut self, (x, z, y): Spot, blocks: &Section) -> io::Result<()> {
+        // (Many can come in one tick, and a piece that is too long is not read again.)
+        if self.piece.len() >= PIECE {
+            self.pack()?;
+        }
         let out = self.begin(SECTION);
         signed(out, i64::from(x));
         signed(out, i64::from(z));
         out.push(y);
         out.extend(blocks.iter().flat_map(|b| b.to_le_bytes()));
+        Ok(())
     }
 
     /// Blocks that are others now: their number in the section, and what they are.
@@ -282,10 +302,11 @@ impl<W: Write> Writer<W> {
             signed(out, i64::from(place.pitch) - i64::from(was.pitch));
         }
         if look != looked {
-            let out = self.begin(LOOKS);
+            let both = look.items[5] != Item::default();
+            let out = self.begin(if both { LOOKS_BOTH } else { LOOKS });
             signed(out, i64::from(id));
             out.push(look.flags);
-            look.items.iter().for_each(|item| put_item(out, item));
+            look.items.iter().take(if both { 6 } else { 5 }).for_each(|item| put_item(out, item));
         }
         self.actors.insert(id, (place, look));
     }
@@ -483,7 +504,8 @@ pub struct Film {
     pub signs: Vec<Sign>,
 }
 
-pub type World = BTreeMap<Spot, Box<Section>>;
+/// (Shared: a film and whoever watches it have the same sections until one changes.)
+pub type World = BTreeMap<Spot, Arc<Section>>;
 
 struct Bytes<'a>(&'a [u8]);
 
@@ -530,7 +552,7 @@ impl<'a> Bytes<'a> {
     }
     fn spot(&mut self) -> Option<Spot> {
         let near = |v: i32| (-2_000_000..2_000_000).contains(&v).then_some(v);
-        Some((near(self.whole()?)?, near(self.whole()?)?, self.byte().filter(|y| *y < 32)?))
+        Some((near(self.whole()?)?, near(self.whole()?)?, self.byte().filter(|y| *y < HIGHEST)?))
     }
 }
 
@@ -551,14 +573,25 @@ impl Reading {
         let now = f.ticks;
         match b.byte()? {
             HEAD => {
-                f.head = Head { game: b.text()?, server: b.text()?, mode: b.text()?, started_epoch_ms: b.number()? };
+                f.head = Head {
+                    game: b.text()?,
+                    server: b.text()?,
+                    mode: b.text()?,
+                    started_epoch_ms: b.number()?,
+                    ..Head::default()
+                };
+                // (Nothing else is in the first piece.)
+                if !b.0.is_empty() {
+                    f.head.low = b.whole().filter(|low| (-128..=0).contains(low))?;
+                    f.head.dimension = b.text()?;
+                }
             }
             TICKS => {
                 f.ticks = u32::try_from(b.number()?).ok()?.checked_add(now).filter(|t| *t <= MOST_TICKS)?;
             }
             SECTION => {
                 let spot = b.spot()?;
-                let mut s = Box::new([0u16; 4096]);
+                let mut s = [0u16; 4096];
                 for (to, from) in s.iter_mut().zip(b.take(8192)?.chunks_exact(2)) {
                     *to = u16::from_le_bytes([from[0], from[1]]);
                 }
@@ -568,7 +601,7 @@ impl Reading {
                 // (Whoever comes back to where they were sees it anew.)
                 match f.world.get(&spot) {
                     None => {
-                        f.world.insert(spot, s);
+                        f.world.insert(spot, Arc::new(s));
                     }
                     Some(first) => {
                         for at in 0..4096u16 {
@@ -645,10 +678,10 @@ impl Reading {
                         let at = [step(was.at[0])?, step(was.at[1])?, step(was.at[2])?];
                         a.places.push((now, Place { at, yaw: step(was.yaw)?, pitch: step(was.pitch)? }));
                     }
-                    LOOKS => {
+                    LOOKS | LOOKS_BOTH => {
                         let flags = b.byte()?;
-                        let mut items = [Item::default(); 5];
-                        for item in &mut items {
+                        let mut items = [Item::default(); 6];
+                        for item in items.iter_mut().take(if kind == LOOKS { 5 } else { 6 }) {
                             *item = b.item()?;
                         }
                         a.looks.push((now, Look { flags, items }));
@@ -720,7 +753,7 @@ impl Film {
 pub fn apply(world: &mut World, changes: &[Change]) {
     for c in changes {
         // (Where there was only air, nothing is kept.)
-        world.entry(c.spot).or_insert_with(|| Box::new([0; 4096]))[c.at as usize] = c.block;
+        Arc::make_mut(world.entry(c.spot).or_insert_with(|| Arc::new([0; 4096])))[c.at as usize] = c.block;
     }
 }
 
@@ -733,9 +766,10 @@ mod tests {
     }
 
     fn look(flags: u8) -> Look {
-        let mut items = [Item::default(); 5];
+        let mut items = [Item::default(); 6];
         items[0] = Item { id: 267, data: 3, color: None, shines: true };
         items[4] = Item { id: 298, data: 0, color: Some(0xFF_0000), shines: false };
+        items[5] = Item { id: i32::from(flags), ..Item::default() };
         Look { flags, items }
     }
 
@@ -745,11 +779,13 @@ mod tests {
             server: b"Hypixel".to_vec(),
             mode: b"BED WARS".to_vec(),
             started_epoch_ms: 7,
+            low: -4,
+            dimension: b"minecraft:the_end".to_vec(),
         };
         let mut w = Writer::new(Vec::new(), &head).unwrap();
         let mut ground = Box::new([0u16; 4096]);
         ground[..256].fill(24 << 4);
-        w.section((-1, 2, 3), &ground);
+        w.section((-1, 2, 3), &ground).unwrap();
         let who = Who {
             id: 12,
             uuid: vec![7; 16],
@@ -777,7 +813,7 @@ mod tests {
         // Somebody comes back there: one more block is another one now.
         let mut again = ground.clone();
         (again[300], again[0], again[7]) = (560, 0, 16);
-        w.section((-1, 2, 3), &again);
+        w.section((-1, 2, 3), &again).unwrap();
         w.goes(12);
         w.tick(20).unwrap();
         w.end().unwrap()
@@ -806,6 +842,7 @@ mod tests {
         assert_eq!(f.said, [(101, b"gg".to_vec())]);
         assert_eq!((f.signs[0].at, &f.signs[0].lines[3][..]), ([-3, 60, 40], &b"<-"[..]));
         assert_eq!(head(&bytes).as_ref(), Some(&f.head));
+        assert_eq!((f.head.low, &f.head.dimension[..]), (-4, &b"minecraft:the_end"[..]));
     }
 
     /// The yaw crosses 360 degrees between two ticks: the short way.
@@ -816,18 +853,31 @@ mod tests {
         assert_eq!(a.place(0.5).yaw, 36_000);
     }
 
-    /// Whatever a file holds: no panic, and what was whole stays.
     /// Not told to end, for the game crashed: up to the last seconds everything is there.
     #[test]
     fn a_film_without_an_end() {
         let mut w = Writer::new(Vec::new(), &Head { game: "1.8.9".into(), ..Head::default() }).unwrap();
-        w.section((0, 0, 0), &[16; 4096]);
+        w.section((0, 0, 0), &[16; 4096]).unwrap();
         for _ in 0..450 {
             w.tick(1).unwrap();
         }
         assert_eq!(read(&w.out).unwrap().ticks, 400);
     }
 
+    /// Whoever joins gets much of the world in one tick.
+    #[test]
+    fn a_large_world_at_once() {
+        let mut w = Writer::new(Vec::new(), &Head { game: "26.3".into(), ..Head::default() }).unwrap();
+        w.tick(1).unwrap();
+        for i in 0..600u16 {
+            w.section((i32::from(i), 0, 1), &std::array::from_fn(|at| at as u16 ^ i)).unwrap();
+        }
+        w.tick(1).unwrap();
+        let f = read(&w.end().unwrap()).unwrap();
+        assert_eq!((f.ticks, f.world.len(), f.world[&(599, 0, 1)][1]), (2, 600, 598));
+    }
+
+    /// Whatever a file holds: no panic, and what was whole stays.
     #[test]
     fn damaged_films() {
         let bytes = film();

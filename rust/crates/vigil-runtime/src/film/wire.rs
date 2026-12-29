@@ -1,8 +1,8 @@
-//! Minecraft 1.8.9's protocol (version 47), as far as a film needs it: how its numbers, texts and items are written, and its packets split.
+//! How the game's protocol writes numbers, texts and items, as far as a film needs it, and how its packets are split. The first part is the same
+//! in every version; then come the ways of 1.8.9, and those of 26.
 
-use vigil_formats::film::{Item, Section};
+use vigil_formats::film::Item;
 
-pub const PROTOCOL: u64 = 47;
 /// The largest packet that the game would send here (bytes): a typed line, a click with an item.
 const MOST: usize = 64 << 10;
 
@@ -23,7 +23,7 @@ macro_rules! numbers {
 
 impl Packet {
     pub fn new(kind: u8) -> Packet {
-        Packet { out: vec![kind] }
+        Packet { out: Vec::with_capacity(32) }.var(i32::from(kind))
     }
 
     numbers!(byte: u8, short: i16, int: i32, long: i64, float: f32, double: f64);
@@ -105,6 +105,67 @@ impl Packet {
         p.byte(0)
     }
 
+    // ── 26 ─────────────────────────────────────────────────────────────────────────────────────
+
+    /// A place in the world. (The height comes last.)
+    #[must_use]
+    pub fn spot(self, [x, y, z]: [i32; 3]) -> Packet {
+        self.long((i64::from(x) & 0x3FF_FFFF) << 38 | (i64::from(z) & 0x3FF_FFFF) << 12 | i64::from(y) & 0xFFF)
+    }
+
+    /// A text in NBT, as Java writes one: what lies beyond 16 bits is two characters.
+    #[must_use]
+    pub fn string(self, t: &[u8]) -> Packet {
+        let mut out = Vec::with_capacity(t.len());
+        for c in String::from_utf8_lossy(t).chars() {
+            match c as u32 {
+                0 => out.extend([0xC0, 0x80]),
+                0x1_0000.. => {
+                    for half in c.encode_utf16(&mut [0; 2]) {
+                        out.extend([
+                            0xE0 | (*half >> 12) as u8,
+                            0x80 | (*half >> 6 & 63) as u8,
+                            0x80 | (*half & 63) as u8,
+                        ]);
+                    }
+                }
+                _ => out.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
+            }
+        }
+        out.truncate(usize::from(u16::MAX));
+        self.short(out.len() as u16 as i16).bytes(&out)
+    }
+
+    /// The beginning of an entry of NBT: its kind and its name.
+    #[must_use]
+    pub fn tag(self, kind: u8, name: &[u8]) -> Packet {
+        self.byte(kind).string(name)
+    }
+
+    /// A line as the game has it: a text in NBT.
+    #[must_use]
+    pub fn line(self, t: &[u8]) -> Packet {
+        self.byte(8).string(t)
+    }
+
+    /// How far something flies in a tick, in six bytes: 15 bits each, and by how much they are too small.
+    #[must_use]
+    pub fn speed(self, v: [f64; 3]) -> Packet {
+        let most = v.iter().fold(0f64, |m, v| m.max(v.abs()));
+        if most.is_nan() || most < 3.1e-5 {
+            return self.byte(0);
+        }
+        let scale = most.ceil().min(1e9) as u64;
+        let more = scale > 3;
+        let mut all = scale & 3 | if more { 4 } else { 0 };
+        for (k, v) in v.iter().enumerate() {
+            let part = ((v / scale as f64).clamp(-1.0, 1.0) * 0.5 + 0.5) * 32_766.0;
+            all |= (part.round() as u64) << (3 + 15 * k);
+        }
+        let p = self.byte(all as u8).byte((all >> 8) as u8).int((all >> 16) as u32 as i32);
+        if more { p.var((scale >> 2) as i32) } else { p }
+    }
+
     /// With its length before it, as it is sent.
     pub fn framed(self) -> Vec<u8> {
         let mut all = Vec::with_capacity(self.out.len() + 4);
@@ -114,7 +175,7 @@ impl Packet {
     }
 }
 
-fn varint(out: &mut Vec<u8>, v: i32) {
+pub fn varint(out: &mut Vec<u8>, v: i32) {
     let mut v = v as u32;
     while v > 127 {
         out.push(v as u8 | 128);
@@ -135,23 +196,6 @@ pub fn chat(line: &[u8]) -> Vec<u8> {
     }
     out.extend(b"\"}");
     out
-}
-
-/// A column of the world in full light; `sections`: those with something in them, and how high each is, from below.
-pub fn column(x: i32, z: i32, sections: &[(u8, &Section)]) -> Packet {
-    let mask = sections.iter().fold(0u16, |m, (y, _)| m | 1 << (y & 15));
-    let mut data = Vec::with_capacity(sections.len() * 12_288 + 256);
-    for (_, s) in sections {
-        data.extend(s.iter().flat_map(|b| b.to_le_bytes()));
-    }
-    data.resize(data.len() + sections.len() * 2048, 0); // what lamps give
-    data.resize(data.len() + sections.len() * 2048, 0xFF); // the sky's light
-    data.resize(data.len() + 256, 1); // plains
-    Packet::new(0x21).int(x).int(z).yes(true).short(mask as i16).text(&data)
-}
-
-pub fn forget_column(x: i32, z: i32) -> Packet {
-    Packet::new(0x21).int(x).int(z).yes(true).short(0).var(0)
 }
 
 /// What a packet of the game holds, read from the front. Everything is `None` past its end.

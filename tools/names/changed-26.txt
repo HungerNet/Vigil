@@ -112,6 +112,11 @@ net/minecraft/world/entity/LivingEntity$SwingState
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase
   = blocksMotion ()Z isSolid
 
+# What a sign says, for a recorded match (game/modern/film.rs)
+net/minecraft/world/level/block/entity/SignText
+  - getMessages (Z)[Lnet/minecraft/network/chat/Component;
+  + getMessages (Z)Ljava/util/List;
+
 version 26.4
 com/mojang/blaze3d/pipeline/RenderPipeline = net/minecraft/client/gui/GuiPipeline
 net/minecraft/client/renderer/RenderPipelines = net/minecraft/client/gui/GuiPipeline

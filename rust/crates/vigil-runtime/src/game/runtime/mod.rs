@@ -479,10 +479,11 @@ impl Runtime {
         if crate::names::is_modern() {
             register_combat_setting(&mut c.settings);
             register_recorder_setting(&mut c.settings);
-        } else {
+        }
+        if crate::names::has_films() {
             register_film_settings(&mut c.settings);
         }
-        register_storage_settings(&mut c.settings, !crate::names::is_modern());
+        register_storage_settings(&mut c.settings, crate::names::has_films());
         register_interface_settings(&mut c.settings);
         if crate::names::place().by_mod {
             register_mod_settings(&mut c.settings);
@@ -633,7 +634,7 @@ impl Runtime {
         }
         if world_changed {
             c.leave_the_match(now);
-            c.end_film();
+            c.end_film(env);
             c.host.world_changed();
             c.follow_engine();
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);

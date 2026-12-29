@@ -56,6 +56,10 @@ impl Films {
 fn open(file: &Path) -> Result<Server, String> {
     let bytes = std::fs::read(file).map_err(|e| e.to_string())?;
     let film = film::read(&bytes).ok_or("the file is damaged")?;
+    if film.head.game != names::game().version().as_bytes() {
+        let version = String::from_utf8_lossy(&film.head.game).into_owned();
+        return Err(format!("it was recorded in {version}: open it there"));
+    }
     Server::start(film, PORT).map_err(|e| e.to_string())
 }
 
@@ -121,7 +125,7 @@ impl Core {
 
     /// Records what is played, if that is wanted: matches, and on an SMP everything.
     pub(super) fn record_film(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
-        if names::is_modern() {
+        if !names::has_films() {
             return;
         }
         let (mut smp, wanted, plays) = self.is_for_a_film();
@@ -139,9 +143,9 @@ impl Core {
                     return;
                 }
                 smp = is_smp;
-                self.begin_film(env, smp);
+                self.begin_film(env, mc, smp);
             }
-            Some(Order::Stop) => self.end_film(),
+            Some(Order::Stop) => self.end_film(env),
             None => {}
         }
         if !self.films.recorder.active() {
@@ -150,7 +154,7 @@ impl Core {
         match self.films.recorder.tick(env, mc, frame, self.on(match_recorder::FILM_CHAT)) {
             Went::On => {}
             // (What follows is a film of its own: the oldest go first when there is no more room.)
-            Went::Full => self.begin_film(env, smp),
+            Went::Full => self.begin_film(env, mc, smp),
             // (Its thread has said why.)
             Went::Failed => self.films.listed_at = None,
         }
@@ -163,7 +167,7 @@ impl Core {
         (smp, self.on(match_recorder::FILMS) && !self.in_a_film(), plays)
     }
 
-    fn begin_film(&mut self, env: &dyn Jni, smp: bool) {
+    fn begin_film(&mut self, env: &dyn Jni, mc: Obj, smp: bool) {
         let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::FILMS));
         let room = self.settings.get_number(match_recorder::FILM_ROOM, match_recorder::USUAL_FILM_ROOM);
         let folder = move || {
@@ -180,19 +184,24 @@ impl Core {
             _ => self.server_host.clone(),
         };
         let mode = if smp { b"Survival".to_vec() } else { self.context.of_this_world().1.to_vec() };
-        let head =
-            Head { game: names::game().version().into(), server, mode, started_epoch_ms: clock::epoch_ms() as u64 };
+        let head = Head {
+            game: names::game().version().into(),
+            server,
+            mode,
+            started_epoch_ms: clock::epoch_ms() as u64,
+            ..Head::default()
+        };
         let longest = if smp { PART_OF_AN_SMP } else { LONGEST };
-        let name = match_recorder::film_name(&stamp());
+        let name = Box::new(|| match_recorder::film_name(&stamp()));
         let order = film_recorder::Order { folder: Box::new(folder), name, head, longest };
-        match self.films.recorder.begin(env, order) {
+        match self.films.recorder.begin(env, mc, order) {
             Ok(()) => logf(b"film", "recording".into()),
             Err(why) => logf(b"film", format!("nothing is recorded: {why}")),
         }
     }
 
-    pub(super) fn end_film(&mut self) {
-        if let Some(about) = self.films.recorder.end() {
+    pub(super) fn end_film(&mut self, env: &dyn Jni) {
+        if let Some(about) = self.films.recorder.end(Some(env)) {
             logf(b"film", about);
             self.films.listed_at = None;
             // (Back in the match after the connection was lost: the rest of it is another film.)
@@ -236,7 +245,7 @@ impl Core {
             _ => {}
         }
         FilmsInfo {
-            supported: !names::is_modern(),
+            supported: names::has_films(),
             recording: self.films.recorder.active(),
             opening: self.films.opening.is_some(),
             leaves: self.presence.is_in_world(now) && !self.in_a_film(),
@@ -258,7 +267,7 @@ impl Core {
 
     /// Reads the film and starts its server; the game joins it with a later tick.
     pub(super) fn open_film(&mut self, name: &str) -> bool {
-        if self.films.opening.is_some() || names::is_modern() {
+        if self.films.opening.is_some() || !names::has_films() {
             return false;
         }
         let (data, chosen, name) = (self.data_dir.clone(), self.chosen(storage::FILMS), name.to_string());
@@ -317,6 +326,11 @@ fn join(env: &dyn Jni, mc: Obj, address: &str) -> bool {
     if env.push_local_frame(32) != 0 {
         jni_failed(env);
         return false;
+    }
+    if names::is_modern() {
+        let done = super::super::modern::film::join(env, mc, address);
+        env.pop_local_frame(Obj::NULL);
+        return done;
     }
     let there = |o: Obj| (!jni_failed(env) && !o.is_null()).then_some(o);
     let done = (|| {

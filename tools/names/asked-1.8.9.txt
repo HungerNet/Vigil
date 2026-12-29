@@ -258,3 +258,5 @@ width F
 windowClick (IIIILnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
 windowId I
 worldObj Lnet/minecraft/world/World;
+provider Lnet/minecraft/world/WorldProvider;
+getDimensionId ()I

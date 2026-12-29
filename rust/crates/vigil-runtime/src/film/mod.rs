@@ -3,7 +3,11 @@
 //! It takes connections of this computer only (127.0.0.1), needs nothing from the internet, and has no world but the one in the film
 //! ([`vigil_formats::film`]). What the player does there changes nothing: they fly about, and the items in their hands are the controls.
 
+mod new;
+mod numbers;
+mod old;
 mod session;
+mod voice;
 mod wire;
 
 use std::io;
@@ -32,7 +36,10 @@ impl Server {
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
         let asked = Arc::clone(&stop);
-        let film = Arc::new(film);
+        let voice = voice::of(&film.head).ok_or_else(|| {
+            io::Error::other(format!("films of {} are not played", String::from_utf8_lossy(&film.head.game)))
+        })?;
+        let film = Arc::new((film, voice));
         let thread = std::thread::Builder::new().name("vigil-film".into()).spawn(move || {
             // Whoever only asks for the list of servers does not wait for somebody who watches.
             let mut watching: Vec<JoinHandle<()>> = Vec::new();
@@ -43,7 +50,7 @@ impl Server {
                         let (film, asked) = (Arc::clone(&film), Arc::clone(&asked));
                         let one = std::thread::Builder::new().name("vigil-film-viewer".into());
                         watching.extend(one.spawn(move || {
-                            let _ = session::serve(stream, &film, &asked);
+                            let _ = session::serve(stream, &film.0, &*film.1, &asked);
                         }));
                     }
                     Ok(_) => {}
