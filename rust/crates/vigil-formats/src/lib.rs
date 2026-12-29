@@ -27,6 +27,7 @@ pub mod canon;
 pub mod catalog;
 pub mod clip;
 pub mod config;
+pub mod film;
 pub mod json;
 pub mod marks;
 pub mod outcome;

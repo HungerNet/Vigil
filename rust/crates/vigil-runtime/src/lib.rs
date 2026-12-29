@@ -15,6 +15,7 @@ pub mod cost;
 pub mod declarations;
 pub mod discord;
 pub mod env;
+pub mod film;
 pub mod fixtures;
 pub mod game;
 pub mod host;
