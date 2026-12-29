@@ -16,7 +16,7 @@ use crate::pages::status::build_diagnostics_report;
 use crate::state::{Ctx, Page, Then, txt, txta};
 
 /// Who reads it.
-const ADDRESS: &str = "me@ifamished.com";
+const ADDRESS: &str = "support@vigilclient.com";
 /// Most mailboxes take no more than this with one email.
 const MOST_BYTES: u64 = 20 << 20;
 
@@ -347,7 +347,7 @@ mod tests {
     fn the_email_says_how_to_attach_the_file() {
         let link = email("1.0", "1.21.11", true);
         assert!(link.starts_with(
-            "mailto:me@ifamished.com?subject=Vigil%201.0%2C%20Minecraft%201.21.11&body=What%20happened%3F%0D%0A"
+            "mailto:support@vigilclient.com?subject=Vigil%201.0%2C%20Minecraft%201.21.11&body=What%20happened%3F%0D%0A"
         ));
         assert!(link.contains("Ctrl%2BV") && link.is_ascii() && !link.contains(' '));
         assert!(!email("1.0", "1.8.9", false).contains("Ctrl"));
