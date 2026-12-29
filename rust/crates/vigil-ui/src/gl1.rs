@@ -368,6 +368,8 @@ impl Gl1 {
 
 /// `glx::createTextureRGBA`: a texture of the program drawn into, as a preview needs one. The game reads its own without smoothing; with modern
 /// OpenGL only a sampler object says so, and the texture itself says the opposite.
+/// (Only the previews make one, and they need Windows, as `sys::modern` does.)
+#[cfg(windows)]
 pub fn create_texture_rgba(w: i32, h: i32, pixels: &[u8]) -> u32 {
     let filter = if modern::core_profile() && modern::version() >= 33 { LINEAR } else { NEAREST };
     let tex = gen_texture();
