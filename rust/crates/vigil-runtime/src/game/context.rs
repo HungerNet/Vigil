@@ -7,6 +7,7 @@ use super::mc::{modern, resolve_field_flex};
 use super::minecraft_util::{lower_ascii, strip_minecraft_formatting, trim};
 use crate::log;
 use vigil_detection::body::{Body, HurtBy};
+use vigil_detection::matchtracker::matches_game_end;
 use vigil_detection::roster::uuid_version_of;
 use vigil_detection::types::game_context_name;
 use vigil_formats::trace::{GameContext, WorldFrame};
@@ -25,8 +26,37 @@ pub struct ContextDetector {
     last_poll_ms: f64,
     /// The sidebar read last was another world's.
     left: bool,
-    /// On a server that Vigil does not know, somebody has hit somebody in this world: nobody can in a lobby.
-    fought: bool,
+    /// What is known of a match on a server whose sidebar Vigil does not know.
+    fight: Fight,
+    /// Until then (ms) hits belong to the match that has just ended.
+    over_until: f64,
+    /// Where the player was in the frame before.
+    stood: Option<[f64; 3]>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Fight {
+    /// Nothing: the sidebar's word counts.
+    #[default]
+    None,
+    /// Somebody has hit somebody, which nobody can in a lobby, or the server said that the match has started.
+    On,
+    /// It has ended, and the world is still the same: some servers have their lobby and all arenas in one.
+    Over,
+}
+
+/// The last hits of a match are still seen for so long (ms).
+const LAST_HITS: f64 = 5_000.0;
+/// Nobody gets so far (blocks) between two frames, but by being sent to another arena or the lobby.
+const SENT_AWAY: f64 = 200.0;
+
+/// The words of a server (Minemen Club) at the start of a match. (A player's line has their name before it.)
+fn says_start(line: &[u8]) -> bool {
+    trim(line) == b"Match started!"
+}
+
+fn says_end(line: &[u8]) -> bool {
+    trim(line).starts_with(b"Match Results") || matches_game_end(line)
 }
 
 /// Whether a player has just hit another one, as the server told it with the hit, or as it looks where it does not say. Those whom a server's
@@ -55,25 +85,53 @@ impl ContextDetector {
     pub fn of_this_world(&self) -> (GameContext, &[u8]) {
         if self.left { (GameContext::Unknown, b"") } else { (self.context, &self.detail) }
     }
-    /// The same on a server that Vigil does not know, whose sidebar may say anything: there a match, for the checks, goes from the first hit
-    /// between two players to the change of the world.
+    /// The same on a server whose sidebar may say anything. There a match, for the checks, goes from the server's word or the first hit between
+    /// two players to the server's word, to where the player is sent far away, or to the change of the world.
     pub fn anywhere(&mut self, frame: &WorldFrame, bodies: &[(i32, Body)]) -> (GameContext, &[u8]) {
-        if !self.fought && somebody_fights(frame, bodies) {
-            self.fought = true;
-            log::write(b"runtime", b"context: a fight between players, on a server that Vigil does not know");
+        let before = self.fight;
+        let stands = frame.players.iter().find(|p| p.is_local).map(|p| p.pos);
+        let far = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[2] - b[2]) > SENT_AWAY;
+        if before == Fight::On && self.stood.zip(stands).is_some_and(|(a, b)| far(a, b)) {
+            self.end_fight(frame.time_ms, b"context: sent away from the fight");
         }
-        let fought = self.fought;
-        match self.of_this_world() {
-            (GameContext::Unknown | GameContext::Lobby, detail) if fought => (GameContext::InGame, detail),
-            known => known,
+        self.stood = stands.or(self.stood);
+        if self.fight != Fight::On && frame.time_ms >= self.over_until && somebody_fights(frame, bodies) {
+            self.fight = Fight::On;
+            log::write(b"runtime", b"context: a fight between players");
         }
+        let mut now = self.fight;
+        for line in &frame.chat {
+            if says_start(line) {
+                // (One that goes on already ends for a frame: this is another match.)
+                now = if before == Fight::On { Fight::Over } else { Fight::On };
+                self.fight = Fight::On;
+                log::write(b"runtime", b"context: the server says that a match has started");
+            } else if self.fight == Fight::On && says_end(line) {
+                // (In this frame it is still on: the detection reads the same line.)
+                now = Fight::On;
+                self.end_fight(frame.time_ms, b"context: the server says that the match is over");
+            }
+        }
+        match (self.of_this_world(), now) {
+            ((GameContext::Unknown | GameContext::Lobby, detail), Fight::On) => (GameContext::InGame, detail),
+            // (Unknown would leave the detection in the match.)
+            ((GameContext::Unknown, detail), Fight::Over) => (GameContext::Lobby, detail),
+            (known, _) => known,
+        }
+    }
+    fn end_fight(&mut self, now_ms: f64, why: &[u8]) {
+        self.fight = Fight::Over;
+        self.over_until = now_ms + LAST_HITS;
+        log::write(b"runtime", why);
     }
     /// The same on an SMP. It has no lobby and no match: whoever is in its world is in the game.
     pub fn of_an_smp(&self) -> (GameContext, &[u8]) {
         if self.left { (GameContext::Unknown, b"") } else { (GameContext::InGame, b"SMP") }
     }
     pub fn world_changed(&mut self) {
-        self.fought = false;
+        self.fight = Fight::None;
+        self.over_until = 0.0;
+        self.stood = None;
         self.left = true;
     }
     /// Whether the sidebar is to be read now.
@@ -362,6 +420,72 @@ mod tests {
         assert_eq!(after(HurtBy::Melee(2), 9, NPC, false, Unknown), Unknown);
         assert_eq!(after(HurtBy::Unsaid, 9, PERSON, false, Unknown), Unknown);
         assert_eq!(after(HurtBy::Unsaid, 0, PERSON, true, Unknown), Unknown);
+    }
+
+    /// Minemen Club, as a player recorded it: the lobby and all arenas are in one world, and the server says when a match starts and ends.
+    #[test]
+    fn matches_in_one_world_are_told_apart() {
+        use GameContext::{InGame, Lobby, Unknown};
+        let mut d = ContextDetector::default();
+        let mut at = |ms: f64, x: f64, hit: bool, line: &str| {
+            let person = |id: i32| PlayerFrame {
+                entity_id: id,
+                uuid: "00000000-0000-4000-8000-000000000001".into(),
+                pos: [x, 64.0, 0.0],
+                is_local: id == 1,
+                hurt_time: if hit { 9 } else { 0 },
+                ..PlayerFrame::default()
+            };
+            let mut frame = WorldFrame { time_ms: ms, players: vec![person(1), person(2)], ..WorldFrame::default() };
+            frame.chat.extend((!line.is_empty()).then(|| line.into()));
+            let body = Body { hurt_by: HurtBy::Melee(2), ..vigil_detection::body::of_1_8_9(&frame.players[0]) };
+            d.anywhere(&frame, &[(1, body)]).0
+        };
+        assert_eq!(at(0.0, 0.0, false, ""), Unknown);
+        assert_eq!(at(1e3, 9e3, false, "Casual Match\n \u{25cf} Map: Coral"), Unknown);
+        assert_eq!(at(5e3, 9e3, false, "somebody: Match started!"), Unknown);
+        assert_eq!(at(6e3, 9e3, false, "Match started!"), InGame);
+        assert_eq!(at(7e3, 9e3, true, ""), InGame);
+        let end = "Match Results (Click to view)\n Winners: a, b";
+        assert_eq!(at(8e3, 9e3, true, end), InGame, "the detection reads that line, too");
+        assert_eq!(at(9e3, 9e3, true, ""), Lobby, "the last hit");
+        // The next one two seconds later, without the lobby.
+        assert_eq!(at(10e3, 5e3, false, "Match started!"), InGame);
+        assert_eq!(at(11e3, 5e3, true, "Match started!"), Lobby, "no end was heard: another one begins");
+        assert_eq!(at(12e3, 5e3, false, ""), InGame);
+        // A server that says nothing: it sends the player away.
+        assert_eq!(at(13e3, 5.05e3, true, ""), InGame, "a pearl");
+        assert_eq!(at(14e3, 0.0, true, ""), Lobby);
+        assert_eq!(at(30e3, 0.0, true, ""), InGame, "a fight without a word");
+    }
+
+    /// By hand, with a recording of a real server: how its matches are told apart. `VIGIL_TRACE` in, `VIGIL_TRACE_OUT` the same with the context.
+    #[test]
+    #[ignore = "needs a recording"]
+    fn a_real_recording_has_its_matches() {
+        let read = std::fs::read(std::env::var("VIGIL_TRACE").unwrap()).unwrap();
+        let mut out =
+            std::fs::File::create(std::env::var("VIGIL_TRACE_OUT").unwrap()).map(std::io::BufWriter::new).unwrap();
+        let (mut d, mut tracker, mut began) =
+            (ContextDetector::default(), vigil_detection::matchtracker::MatchTracker::default(), None);
+        for (n, line) in read.split_inclusive(|&b| b == b'\n').enumerate() {
+            if n == 0 {
+                std::io::Write::write_all(&mut out, line).unwrap(); // What it is.
+                continue;
+            }
+            let (frame, bodies) = vigil_formats::trace::parse_frame_with(line).unwrap();
+            let start = *began.get_or_insert(frame.time_ms);
+            let context = d.anywhere(&frame, &bodies).0;
+            let u = tracker.on_frame(context, &frame.chat, frame.time_ms);
+            if u.match_started || u.match_ended {
+                println!("{:7.1} {}", (frame.time_ms - start) / 1e3, if u.match_started { "starts" } else { "ends" });
+            }
+            let mut json = vigil_formats::json::parse(line).unwrap();
+            json.set("c", vigil_formats::json::Value::from(i32::from(context as u8)));
+            std::io::Write::write_all(&mut out, &[vigil_formats::json::write(&json, -1), b"\n".to_vec()].concat())
+                .unwrap();
+        }
+        println!("{} matches", tracker.match_count());
     }
 
     #[test]

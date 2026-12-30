@@ -9,7 +9,7 @@ pub enum Kind {
     Hypixel,
     /// One world to live in. There is no lobby and no match: whoever is on the server is in the game.
     Smp,
-    /// Fights, with or without lobbies: a match goes from the first hit between two players to the change of the world.
+    /// Fights, with or without lobbies: a match goes from the server's word, or the first hit between two players, to its end (`context.rs`).
     Pvp,
     /// As a server for PvP, until somebody says what it is.
     #[default]
@@ -139,13 +139,18 @@ pub fn is_of(host: &str, address: &str) -> bool {
 }
 
 fn built_in() -> Vec<Profile> {
-    let of = |name: &str, kind, address: &str| Profile {
+    let of = |name: &str, kind, addresses: &[&str]| Profile {
         name: name.into(),
         kind,
-        addresses: vec![address.into()],
+        addresses: addresses.iter().map(|a| a.to_string()).collect(),
         ..Profile::default()
     };
-    vec![of("Hypixel", Kind::Hypixel, "hypixel.net"), of("PvP Club", Kind::Pvp, "mcpvp.club")]
+    vec![
+        of("Hypixel", Kind::Hypixel, &["hypixel.net"]),
+        of("PvP Club", Kind::Pvp, &["mcpvp.club"]),
+        of("Minemen Club", Kind::Pvp, &["minemen.club"]),
+        of("PvPHQ", Kind::Pvp, &["pvphq.com", "pvphq.club"]),
+    ]
 }
 
 /// The name of a server that Vigil itself knows, whatever the user calls it: one that may be told to others.
@@ -311,6 +316,8 @@ mod tests {
         let name = |s: &str| all.of(s.as_bytes()).map(|p| (p.name.as_str(), p.kind));
         assert_eq!(name("mc.hypixel.net:25565"), Some(("Hypixel", Kind::Hypixel)));
         assert_eq!(name("eu.mcpvp.club"), Some(("PvP Club", Kind::Pvp)));
+        assert_eq!(name("NA.minemen.club"), Some(("Minemen Club", Kind::Pvp)));
+        assert_eq!(name("play.pvphq.com:25565"), Some(("PvPHQ", Kind::Pvp)));
         assert_eq!(name("pvp.example.net"), Some(("Friends", Kind::Smp)), "the user's own come first");
         assert_eq!(name("eu.example.net"), Some(("PvP", Kind::Pvp)));
         assert_eq!(name("SMP.example.org"), Some(("SMP", Kind::Smp)));

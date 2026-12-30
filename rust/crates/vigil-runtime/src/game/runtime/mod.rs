@@ -660,6 +660,7 @@ impl Runtime {
         }
         if sampled {
             frame.time_ms = now;
+            frame.chat = std::mem::take(&mut c.pending_chat);
             let mut bodies = c.sampler.take_bodies();
             if !crate::names::is_modern() && c.throws.may_have_thrown(&frame, world_changed) {
                 let potions = c.extras_1_8_9.potions(env, mc);
@@ -675,7 +676,6 @@ impl Runtime {
                 c.context.anywhere(&frame, &bodies)
             };
             (frame.context, frame.context_detail) = (context, detail.to_vec());
-            frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {

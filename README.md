@@ -117,7 +117,7 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
 - **SMPs and PvP servers:** add them to the list in Settings, or make a profile for one, and Vigil observes there by itself. A profile also says how a player is reported there:
-  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club is known already.
+  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club and PvPHQ are known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record every match" writes down what Vigil saw of each match. The files stay on your

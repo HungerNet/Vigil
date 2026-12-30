@@ -126,7 +126,9 @@ impl Core {
     /// Records what is played, if that is wanted: matches, and on an SMP everything.
     pub(super) fn record_film(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
         let (mut smp, wanted, plays) = self.is_for_a_film();
-        match self.films.matches.follow(wanted, plays, self.films.recorder.active(), now) {
+        // (An SMP is one long one.)
+        let of = if smp { 0 } else { self.host.query_state().match_count };
+        match self.films.matches.follow(wanted, plays.then_some(of), self.films.recorder.active(), now) {
             Some(Order::Start) => {
                 // (The address is read every two seconds only, and may still be the one of the server before.)
                 let class = env.get_object_class(mc);

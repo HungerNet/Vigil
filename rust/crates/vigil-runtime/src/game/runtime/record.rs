@@ -18,8 +18,9 @@ impl Core {
         if !crate::names::is_modern() {
             return;
         }
-        let in_match = self.host.query_state().in_match;
-        match self.recorder.follow(self.on(match_recorder::SETTING), in_match, self.trace.active(), now) {
+        let state = self.host.query_state();
+        let of = state.in_match.then_some(state.match_count);
+        match self.recorder.follow(self.on(match_recorder::SETTING), of, self.trace.active(), now) {
             Some(Order::Start) => {
                 let room = self.settings.get_number(match_recorder::ROOM, match_recorder::USUAL_ROOM);
                 let (own, chosen) = (self.data_dir.join(storage::CHECKS.1), self.chosen(storage::CHECKS));
