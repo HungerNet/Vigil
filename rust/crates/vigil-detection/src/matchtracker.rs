@@ -48,6 +48,11 @@ pub fn matches_game_end(clean_line: &[u8]) -> bool {
         return false;
     }
     let l: Vec<u8> = clean_line.iter().map(u8::to_ascii_lowercase).collect();
+    // (PvP Club and Cat PvP. A player's line may have no colon, so only one that begins with it counts.)
+    let begins = &l[l.iter().position(u8::is_ascii_alphanumeric).unwrap_or(l.len())..];
+    if begins.starts_with(b"match complete") || begins.starts_with(b"duel results") {
+        return true;
+    }
     let colon = l.iter().position(|&c| c == b':');
     for t in TRIGGERS {
         let Some(pos) = find(&l, t) else { continue };

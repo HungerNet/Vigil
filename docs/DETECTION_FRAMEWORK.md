@@ -159,7 +159,7 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 ## Servers
 
 Vigil itself knows players, teams (from the scoreboard), fights, and sessions. A **server profile** adds what one server has: how to tell a lobby, a match, and its end; chat; commands; extras. There are Hypixel's, SMP
-and PvP (general ones, to which everybody adds addresses), PvP Club (mcpvp.club), Minemen Club (minemen.club), PvPHQ (pvphq.com, pvphq.club), and profiles that players make themselves. Status names the one that is used.
+and PvP (general ones, to which everybody adds addresses), PvP Club (mcpvp.club), Minemen Club (minemen.club), Cat PvP (catpvp.com, catpvp.net), PvPHQ (pvphq.com, pvphq.club), and profiles that players make themselves. Status names the one that is used.
 
 An SMP has no lobbies and no matches: the checks run from the moment one joins. On a server for PvP, and on one that Vigil does not know, they begin with the first hit between two players, because nobody can hit anybody in a lobby;
 they end with a change of the world or the server.

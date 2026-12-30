@@ -75,6 +75,13 @@ pub fn announces_start(clean_line: &[u8]) -> bool {
     WORDS.iter().filter_map(|w| line.strip_prefix(w)).any(|rest| rest.is_empty() || rest.starts_with(['!', '.']))
 }
 
+/// "Opponent: Quill", with a sign after it: Cat PvP's words as a duel begins.
+pub fn named_opponent(clean_line: &[u8]) -> Option<&[u8]> {
+    let name = clean_line.trim_ascii().strip_prefix(b"Opponent: ")?.split(|&c| c == b' ').next()?;
+    let is_name = (3..=16).contains(&name.len()) && name.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_');
+    is_name.then_some(name)
+}
+
 /// "The game starts in 1 second!": the last line of a countdown.
 pub fn announces_last_second(clean_line: &[u8]) -> bool {
     let line = String::from_utf8_lossy(clean_line).to_lowercase();
@@ -172,6 +179,16 @@ mod tests {
         assert!(g.due(10_000.0));
         g.place(InGame, true, Some(0.0), 99_000.0);
         assert!(!g.due(99_000.0), "the first hit, long after the server's word");
+    }
+
+    #[test]
+    fn a_named_opponent() {
+        assert_eq!(named_opponent(" Opponent: Quill_7 \u{2139}".as_bytes()), Some(&b"Quill_7"[..]));
+        for no in
+            ["Quill: Opponent: Kestrel", "Opponent: ", "Opponent: \u{2139}", "Found opponent! Duel will start soon."]
+        {
+            assert_eq!(named_opponent(no.as_bytes()), None, "{no}");
+        }
     }
 
     #[test]

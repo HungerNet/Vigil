@@ -2480,6 +2480,15 @@ fn match_tracker_phases() {
         matches_game_end(b"[MVP+] Kestrel WINNER! Morrow") && !matches_game_end(b"[MVP+] Kestrel: WINNER!"),
         "the first line of a duel's end"
     );
+    expect!(
+        x,
+        matches_game_end(
+            "\u{2014}\u{2014}\n\u{2694} Match Complete \u{2694}\n\nKestrel won the round! (0 - 2)".as_bytes()
+        ) && matches_game_end(b"Duel Results")
+            && !matches_game_end(b"Kestrel won the round! (0 - 1)")
+            && !matches_game_end(b"Kestrel  match complete"),
+        "a duel's end where chat has no colon"
+    );
     x.finish();
 }
 
