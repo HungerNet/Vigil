@@ -1,6 +1,6 @@
-# Handoff: new checks, clips to share, one sensitivity for all (2026-12-30)
+# Handoff: new checks, a better Reach, clips to share, one sensitivity for all (2026-12-30)
 
-This branch is `dev` at 1b17f7c (1.0-alpha.14, published) plus this file. **Nothing of the plan is built.** Do not merge this file into `dev` or `master`.
+This branch is `dev` at 1b17f7c (1.0-alpha.14, published) plus this file. **Nothing of the plan is built, and it is still being discussed.** Do not merge this file into `dev` or `master`.
 
 The user wants exactly what is below, and nothing else yet. The next session has two cheat clients to test with (the user names them there; this
 repository names none, see `docs/TRIED_AGAINST.md`). They come first: **measure what a module looks like from outside, then choose the limit.**
@@ -18,19 +18,46 @@ repository names none, see `docs/TRIED_AGAINST.md`). They come first: **measure 
 | Fly in 1.8.9 | `fly` runs from 1.21.11 on only: the 1.8.9 reader does not fill `Body::below` | F |
 | Sprinting where the game forbids it | `noslow` has it for items in use only | G |
 | AimAssist again, blatant values | Measured on 2026-12-26 and left out | H, may end in "no" |
-| Mouse sensitivity | Nothing | I, may end in "no" |
+| Mouse sensitivity | Nothing. Measured on 2026-12-30: possible from 1.21.11 on, by the pitch | I |
+| A better Reach | One limit for every hit, 3.30 blocks, forgotten after 40 s | L |
+| Simulating movement in a copy of the world | Single limits for each kind of movement | M, a prototype first |
 | Clips to share | An exported profile already holds the 3D clips. Missing: one clip by itself, and one with the world | J |
 | Sensitivity presets | **They exist**: Relaxed, Balanced, Strict, for each check, and for all in the introduction. Missing: one for all later on | K |
 
 ## Order
 
 1. Baseline: both clients against the checks of alpha.14, with no change. Some of this may already be caught.
-2. K (small, no detection), then the block events that A, B, and C need.
-3. A, B, C in 1.8.9. Then D, E, F, G.
-4. H and I as measurements only. They get a check only if the bar below is met.
-5. J.
+2. K and L: small, and need nothing new from the game.
+3. M's prototype, outside of the game, on recordings. It decides how the world is read.
+4. The copy of the world near players ("Needed first"). A, B, C, D, F, and M all need it: build it once.
+5. A, B, C in 1.8.9. Then D, E, F, G. If M's prototype is good, F and most of G become part of M instead.
+6. I, then H. H gets a check only if the bar below is met.
+7. J.
 
 One topic for each commit, each with its tests. Not one large change.
+
+## Recordings of honest play
+
+The user sends these. **Ask for each file who in it did not play honestly, and with what.** Whoever is not known to be honest is no honest sample.
+
+| File | Holds | Does not hold |
+|---|---|---|
+| `.vcheck` (Help > Record now; from 1.21.11 on also Record every match) | What the checks see, exactly: places, turns, swings, hits, items, ping, how far a block is broken | The world's blocks, who placed what |
+| `.vreplay` (Settings > Replays > Record whole matches) | The blocks and every change, everybody's places | Exact turns (rounded to 0.01°), how far a block is broken, who hit whom, ping |
+| `.vdev` | Every call between Vigil and the game | Not needed here |
+
+| For | Files | What to play | Version |
+|---|---|---|---|
+| H AimAssist, I sensitivity, E | `.vcheck` | Fights: 200 hits or more for each player, good and average players, close and strafing. H also needs the same with the software | H: both. I: 1.21.11 or later |
+| L Reach | `.vcheck` | The same fights, some with a bad connection | Both |
+| A, B | Both, of the same match | Bridging in every way, god bridging too, walling in, covering a bed as fast as possible, clutches, ready-made towers | 1.8.9 |
+| C | Both, of the same match | Mining with and without good tools, tools changed by hotkey, a bed through its cover | 1.8.9, then newer |
+| D | Both, of the same match | Fights around corners, doors, and stairs | Both |
+| F, G, M | Both, of the same match | Whole usual matches: jumping, stairs, water, ladders, slime, pushes, pearls | Both |
+
+- **Best recorded by a second player who watches.** In a recording one's own turns and places are not what others see. Where only one records, the others in it count.
+- That both can run at once, and how their ticks are brought together, is to be confirmed first (`Head::started_epoch_ms` and the trace's `started`).
+- Replays hold names. None of these files goes into the repository.
 
 ## Testing with the clients
 
@@ -58,19 +85,19 @@ One topic for each commit, each with its tests. Not one large change.
 - The blatant way alerts, and the test shows both sides: caught with the cheat, silent without it.
 - If honest and cheat overlap, there is no check. Then say so in `TRIED_AGAINST.md`, as for KeepSprint.
 
-## Needed first: who placed which block
+## Needed first: a copy of the world near players, and who placed which block
 
 The server tells nobody who placed a block. Today a "placement" is a guess: an arm swing with a block in the hand while looking down (`placement_swing`).
-A and B need the blocks themselves.
+The engine knows no world at all.
 
-- **Read:** the film recorder compares the parts of the world around everybody whose arm moves (`film_recorder/mod.rs`, `near`, `follow_blocks`,
-  `differences`). Take that way, but let it run without a recording, only during a match, and only around players that are judged. In newer
-  versions the recorder gets packed bytes (`Part::Packed`), so the changes have to be unpacked, or asked for one by one.
+- **Read:** the film recorder already copies the world around the user in sections, compares them, and reads at once what is near everybody whose arm moves
+  (`film_recorder/mod.rs`, `near`, `follow_blocks`, `differences`). Take that part out of the recorder, so that recorder and checks share one copy. Let it
+  run without a recording, only where players are judged. In newer versions the recorder gets packed bytes (`Part::Packed`), unpacked by its own thread.
 - **Attribute:** new block, a player within reach whose arm swung in the last ticks with a block in the hand and who looks near it. If two players fit, it
   belongs to **nobody**. Water, sand that falls, generators, and blocks that a map or plugin builds belong to nobody as well.
 - **Carry:** a new optional list in the frame, for example `pb` (who, where, tick) and `rb` for blocks that went away. Older `.vcheck` files have none: the
   checks stay silent there, they do not guess.
-- **Cost:** measure with `cost.rs` before and after. The recorder's own budget is 300 µs a tick; this must stay well below it.
+- **Cost:** measure with `cost.rs` before and after. The recorder took 0.17 ms a tick in a flat test world, and gives reading blocks at most 0.3 ms.
 - Leave `placement_swing` as it is, so the old checks do not change. Move them over later, if ever, in a commit of its own.
 
 ## The checks
@@ -138,22 +165,79 @@ KillAura's "tracking" already covers a view that is glued on. New questions, on 
    hands (one of 11).
 2. **Pull:** when the victim crosses the view, does it follow at once and by the same share of the error each time?
 3. **Only near:** does it change the moment somebody comes into the module's range or angle?
-Record first. Compare the two groups before writing a check. If the most blatant way is not clearly apart from good players: no check, and say so.
+The user sends recordings of honest aiming (see above). Record the software first. Compare the two groups before writing a check. If the most blatant way is not clearly apart from good players: no check, and say so.
 
 ### I. Mouse sensitivity
-**Not a module, but a way to recognize one.** A mouse turns the view in steps, whose size comes from the sensitivity. Software that sets the view itself
-often makes turns that no such step can give. So it would be an indicator of H or KillAura.
-- **1.8.9: cannot work.** Turns arrive in steps of 1.4°, far coarser than a mouse's.
-- **1.21.11 and later: measure first.** As far as we know, ordinary turns still arrive as coarse as that, and only some position messages carry exact angles.
-  Record what the reader gets for five minutes, and count how many angles are no multiple of 360/256. If exact ones are rare or come one by one, stop here.
-- Good clients round to the mouse's steps anyway. Zoom, smooth camera, and controllers make honest turns that fit no step.
+**Not a module, but a way to recognize one.** A mouse turns the view in steps, whose size comes from the sensitivity: `1.2 * (0.6 * s + 0.2)^3` degrees.
+Software that sets the view itself, and does not round to these steps, makes turns that no such mouse can make.
+
+**Measured on 2026-12-30** in 45 minutes of a real 1.21.11 game:
+- Direction: 42,870 turns of 226 players, not one finer than 360/256. No use.
+- **Height of the view: exact values do arrive now and then.** 26 players had some. All 20 who had enough of them (12 differences or more) fit one step size:
+  97 to 100 % of the differences, for numbers drawn at random at most 32 %. Among them 100 %, 50 %, and 125 % sensitivity.
+- Nobody knows whether these 20 were all honest. It shows that the step can be read, not that a cheat fails it.
+
+**To do**
+- Find out why exact values come (probably the messages that set a place anew), and whether they come on Hypixel and in 26.x.
+- Measure both clients. **Those that round to the mouse's steps are not caught**, and at least some do. If both do, there is no check.
+- Allow for: changed sensitivity in the game, the spyglass, smooth camera, controllers, being turned by the server, and the end of the scale at 90°.
+- 1.8.9: turns come in steps of 1.4° there. Confirm for the height as well, but expect nothing.
+- An indicator of KillAura, in beta. It needs `.vcheck` files: `.vreplay` rounds to 0.01°.
+
+### L. Reach
+**Why it is not simply "more than 3 blocks":** the attacker hits what their own screen shows, and that is where the victim was some moments ago. Vigil sees both
+from a third place, later again. A victim who runs away looks farther than they were for the attacker. So Vigil takes the closest the two were in a small window.
+A server can ask each game what it had been shown at that time; Vigil cannot.
+
+**Measured** in the same recording, only hits between other players (430 by 28 attackers), read in the most favorable way as today: **none** was even 0.05 blocks
+beyond the allowed reach. The limit is 0.30 beyond. In another real match earlier, 3 of 98 were beyond 0.30, by three players over their own connections.
+
+1. **A limit for each hit.** What can be wrong is how far the victim moved in the time that nobody can know. If the two hardly moved in the last ticks, almost
+   nothing can be wrong, and 3.05 to 3.10 is enough. If the victim was thrown or flies, 3.30 or more, or no judgment at all.
+2. **Remember longer.** The cheat of the long run had 13 of 141 hits beyond 3.3 and never alerted, because they were minutes apart. Count sure hits (1.) over the
+   whole match. Several sure ones are enough, however far apart.
+3. **The most over many hits.** Honest players end at 3.00 sharply. Somebody whose farthest hits gather at 3.2 or 3.4 has another end.
+4. **Along the view**, instead of to the nearest point of the body: a little farther, and right. A turn is coarse, so allow for 0.7°. Support only: in the
+   narrower windows that were tried, this and the exact tick put honest hits beyond the limit (up to 15 of 712).
+5. Do **not** narrow the window for everybody: tried, and honest hits then go beyond (5 to 10 of 712 instead of 1).
+- Test: 3.1, 3.2, 3.5, and 4 blocks with both clients, both versions, good and bad connections. 3.1 may never be found; say so then.
+- 1.8.9 does not say who hit: only hits with one possible attacker count, as today. Places are 1/32 exact there.
+
+## M. Simulating movement (as server anticheats like Grim do)
+
+**Can it be 1:1? The world nearly, the players not.** A server gets every movement message of every player, can ask each game what it has already seen, and sends the
+pushes itself. Vigil sees other players 10 to 20 times a second, rounded, late, without their keys, and mostly without the pushes that they get.
+
+**What can work: everything that is possible, instead of the one thing that happened.** From where somebody was, compute every place that vanilla allows after the
+next ticks: each combination of keys, sprinting or not, jumping or not, against the real blocks. If they are outside of all of it, again and again, nobody
+could have moved so.
+- It would replace single limits with one rule: Speed, BHop, Fly, Step, Phase, water, webs, ladders, NoSlow, and part of Velocity and Scaffold.
+- It does nothing for KillAura, Reach, AutoClicker, or AimAssist, except for the shared copy of the world (D).
+- What is not known widens what is possible: pushes, potions that are not shown, ice, slime, plugins, a late connection. So small cheats stay unnoticed.
+
+**Lag**
+- Only the game's thread may ask the game (JNI). It copies what changed, as the recorder does, and nothing else.
+- All computing runs on **one** thread of its own, with a queue that has an end. If it falls behind, it leaves players out, and never makes the game wait. More threads
+  only if measurements ask for it: computing should be cheap in Rust, reading the world is what costs.
+- **A replay must give the same result, always.** So a result belongs to the tick that it was computed for, and enters the engine a fixed number of ticks later. What was
+  left out is written into the recording.
+- `.vcheck` then needs the blocks too (sections and changes, as in `.vreplay`), or it cannot be replayed.
+
+**Steps, each with a stop**
+1. A program outside of the game reads `.vreplay` files and simulates everybody in them. No risk, no lag. **Stop if** honest players leave what is possible
+   in more than a very few moments that can be explained.
+2. The same for the clients' Speed, Fly, NoSlow, and Step. **Stop if** it finds no more than today's checks.
+3. In the game, silent: only written into the log. Measure cost on a full lobby: no more than 0.3 ms a tick on the game's thread.
+4. As a check in beta, beside the old ones. The old ones go only when it is better in every line of `TRIED_AGAINST.md`.
+
+1.8.9 first: its movement never changes, and most matches are there. Newer versions each move a little differently.
 
 ## J. Clips to share
 - **What:** the seconds around one observation as a file of its own, with the world, to be watched in Minecraft.
 - **How:** cut a `.vreplay`: the world as it was at the start, then the changes. `film::read` and `Writer` are there. Same format, so `Watch in Minecraft`
   plays it as it is. It needs the same version of Minecraft: say so before it opens.
 - **Where:** beside "Watch replay" on an observation, and in Matches. Opening: the same import as for profiles.
-- **If whole matches are not recorded** there is no world. Then the button gives the 3D clip alone. Do not record in secret.
+- **If whole matches are not recorded** there is no world. Then the button gives the 3D clip alone (decided by the user). Nothing is kept in memory for it.
 - **Private from the start:** names become Player1 and so on, as in `share.rs`; chat, signs, and skins stay out. A switch keeps the names.
 - A clip comes from a stranger: test cut and damaged files, sizes, and counts. `film.rs` has limits; a fuzz test for the reader belongs to this.
 - Only Vigil can open it. A video would reach more people, but is another task. Mention it, do not build it.
@@ -179,6 +263,6 @@ often makes turns that no such step can give. So it would be an indicator of H o
 Stats and cheater tags of the lobby, tracer lines, recording one's own inventory and chests, plugins, and anything else.
 
 ## Open for the user
-1. J without recorded matches: is the 3D clip enough, or may Vigil always keep the last minute of the world in memory? (Assumed: the 3D clip is enough.)
-2. Who plays the honest side by hand, above all god bridging and fast bed defense? Without that no check leaves beta.
+1. Who plays the honest side by hand, above all god bridging and fast bed defense? Without that no check leaves beta.
+2. Is step 1 of M wanted before the new checks, as planned here, or after them?
 3. Still untested from alpha.14: Auto GG and Auto GLHF on Hypixel, Minemen Club, PvPHQ, and replays in the game on Windows and macOS.
