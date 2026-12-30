@@ -47,7 +47,7 @@ One topic for each commit, each with its tests. Not one large change.
 - Mouse and keyboard through screenshots are far too slow for a fight. Use them to set the clients up; let the modules and `tests/real-game`'s driver do the
   moving and hitting. Do not take over the computer while the user is at it.
 
-Of each file the user sends, **ask for each file who in it did not play honestly, and with what.** Whoever is not known to be honest is no honest sample.
+For each file the user sends, **ask who in it did not play honestly, and with what.** Whoever is not known to be honest is no honest sample.
 
 | File | Holds | Does not hold |
 |---|---|---|
