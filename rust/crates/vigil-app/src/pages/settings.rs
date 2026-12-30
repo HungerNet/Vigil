@@ -126,10 +126,10 @@ const SECTIONS: [Section; 18] = [
     },
     Section {
         over: None,
-        name: "Recordings",
+        name: "Check recordings",
         icon: Icon::Clock,
-        groups: &["Recordings"],
-        blurb: "For finding faults in Vigil. Start one on the Status page.",
+        groups: &["Check recordings"],
+        blurb: "What the checks see, to find out why they missed somebody or were wrong. Start one on the Help page.",
     },
     Section {
         over: Some("MORE"),

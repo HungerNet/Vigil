@@ -120,9 +120,9 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club is known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
-- **Your matches, recorded if you want:** in 1.21.11 and later "Record my matches" writes down what Vigil saw of each match. The files stay on your
+- **Your matches, recorded if you want:** in 1.21.11 and later "Record every match" writes down what Vigil saw of each match. The files stay on your
   computer, and the oldest go first when they take too much room. Recordings of honest play are what takes a check out of beta.
-- **Help improve the checks:** Help → "Record this session", then "Make a copy to send". The copy holds no chat, and no names unless you switch
+- **Help improve the checks:** Help → "Record now", then "Make a copy to send". The copy holds no chat, and no names unless you switch
   them on. Vigil sends nothing itself: attach the zip file to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated, by the
   numbers in it. A copy with names is for somebody you trust, not for a public page.
 - **Confidence you can read at a glance:** every player wears a halo — a ring that fills and grows

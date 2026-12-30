@@ -46,7 +46,7 @@ results of the checks on the recordings stay the same.
 | Nothing presses *Open folder* in a real `Vigil.dll`, and the calls to Windows' own clipboard are proven by review | It would open Explorer, and replace the clipboard, on the machine that runs the tests. What the interface does with a clipboard is tested with one of its own (`use_own_clipboard`) | — |
 | Injection into the real game, real monitors, the taskbar and antivirus products are proven only live (LIVE_VALIDATION) | A real Lunar Client cannot run in the instruments | — |
 | The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
-| A trace (`*.vtrace`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
+| A trace (`*.vcheck`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
 
 ## Smaller items
 

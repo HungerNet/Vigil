@@ -70,7 +70,7 @@ tools, `ui_driver.rs` and `ui_host.rs` the interface; `registry.rs` and `declara
   refused start: the launcher is told why.
 * **The tape (`vigil-jni`).** With `diagnostics.recordTape`, every call across the runtime's boundary — JNI,
   the components, Win32, clocks, files, HTTPS — is recorded in order with its arguments and result
-  (`tapes/*.vtape`; it holds names and chat, is off by default, and stops after 10 minutes). `vigil-runtime-harness replay`
+  (`developer recordings/*.vdev`; it holds names and chat, is off by default, and stops after 10 minutes). `vigil-runtime-harness replay`
   runs the same runtime against the tape and compares every call ([VALIDATION.md](VALIDATION.md)).
 
 **The parts (`vigil-runtime/src/parts/`).** The runtime holds the engine, the services and the interface each in a `Part`:
@@ -118,7 +118,7 @@ On Linux and macOS the same crate is `vigil-inject`: the window's course (`windo
      context.poll ─────────────── scoreboard → GameContext
      chat.poll ────────────────── chat lines → utilities, identity, next frame
      sampler.sample ───────────── WorldFrame { tick, time, context, chat, players[PlayerFrame] }
-        │                          (+ optional TraceWriter: the same frame to traces/*.vtrace)
+        │                          (+ optional TraceWriter: the same frame to check recordings/*.vcheck)
         ▼
      host.frame(WorldFrame) ───── vigil-runtime/src/host.rs
         inputs ──────── the configuration, if it changed → the Rust engine (its digest checked)
@@ -201,8 +201,9 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `cards/*.png` | The same | evidence cards (`evidence_card.rs`) | Only what the user saves |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
-| `traces/*.vtrace` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Recordings changes. `traces/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
-| `tapes/*.vtape` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory and the version (`secrets.rs`) |
+| `replays/*.vreplay` | The film recorder (`game/film_recorder`) | whole matches to watch again (`film/`) | Off by default; the oldest go when the room is full |
+| `check recordings/*.vcheck` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Check recordings changes. `check recordings/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
+| `developer recordings/*.vdev` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory and the version (`secrets.rs`) |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |

@@ -5,12 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-/// Whole matches, recordings, evidence cards, exported records: the setting, and the folder's name.
-pub const FILMS: (&str, &str) = ("storage.films", "films");
-pub const TRACES: (&str, &str) = ("storage.traces", "traces");
+/// Replays, check recordings, evidence cards, exported records: the setting, and the folder's name.
+pub const REPLAYS: (&str, &str) = ("storage.films", "replays");
+pub const CHECKS: (&str, &str) = ("storage.traces", "check recordings");
 pub const CARDS: (&str, &str) = ("storage.cards", "cards");
 pub const EXPORTS: (&str, &str) = ("storage.exports", "exports");
-pub const ALL: [(&str, &str); 4] = [FILMS, TRACES, CARDS, EXPORTS];
+pub const ALL: [(&str, &str); 4] = [REPLAYS, CHECKS, CARDS, EXPORTS];
+/// Developer recordings are always in Vigil's own folder.
+pub const DEVELOPER: &str = "developer recordings";
 
 const HOME: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 
@@ -28,6 +30,12 @@ pub fn typed(text: &str) -> Option<PathBuf> {
 fn within(chosen: &Path, folder: &str) -> PathBuf {
     let ours = chosen.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vigil"));
     if ours { chosen.join(folder) } else { chosen.join("Vigil").join(folder) }
+}
+
+/// The folder that has everything of Vigil's within the chosen one, if that is there.
+pub fn root(chosen: &str) -> Option<PathBuf> {
+    let folder = typed(chosen).filter(|p| p.is_dir())?;
+    within(&folder, "-").parent().map(Path::to_owned)
 }
 
 /// Where files of this kind go now, and whether that is where the user wants them. The chosen folder has to be there already: a drive that is not

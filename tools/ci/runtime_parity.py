@@ -312,7 +312,7 @@ def run_probe(args, classes, script, variant, panic=None):
         readable = {short.replace("/", "."): c.replace("/", ".") for c, short in probe_classes.read_names(variant)[0].items()}
         events = [f"screen {readable.get(e[7:], e[7:])}" if e.startswith("screen ") else e for e in events]
     events = comparable(events)
-    tapes = sorted((data / "tapes").glob("*.vtape")) if (data / "tapes").exists() else []
+    tapes = sorted((data / "developer recordings").glob("*.vdev")) if (data / "developer recordings").exists() else []
     return code, events, (tapes[-1] if tapes else None), data
 
 
@@ -630,7 +630,7 @@ def cmd_record(args):
         folder, _ = variant_classes(args.work, classes, variant)
         if run_one(args, lines.append, folder, script, variant) != 0:
             return name, None, lines
-        tape = max((args.work / f"{script}.{variant}-record.attempt-{ATTEMPTS}" / "data" / "tapes").glob("*.vtape"))
+        tape = max((args.work / f"{script}.{variant}-record.attempt-{ATTEMPTS}" / "data" / "developer recordings").glob("*.vdev"))
         raw = without_command_line(tape.read_bytes())
         counts = replay_tape(args, name, raw)
         return (name, None, [*lines, counts]) if isinstance(counts, str) else (name, (raw, *counts[1:]), lines)
@@ -752,7 +752,7 @@ def tree_digests(root):
 
 def cmd_live(args):
     args.tapes = args.tapes.resolve()
-    tapes = sorted(args.tapes.rglob("*.vtape"))
+    tapes = sorted([*args.tapes.rglob("*.vdev"), *args.tapes.rglob("*.vtape")])
     if not tapes:
         print(f"FAIL no tape in {args.tapes}")
         return 1
@@ -1091,7 +1091,7 @@ def check_end(args, classes, way):
     if bad == SKIP:
         return bad, seconds
     check_checkjni(args, bad.append, way, run_dir, "match", "mcp")
-    tapes = sorted((run_dir / "data" / "tapes").glob("*.vtape"))
+    tapes = sorted((run_dir / "data" / "developer recordings").glob("*.vdev"))
     if not tapes:
         return [*bad, "no tape was recorded"], seconds
     if (ENDS[way][1] == STOPPED or way == "panic") and b"the game closed" not in tapes[-1].read_bytes()[-64:]:

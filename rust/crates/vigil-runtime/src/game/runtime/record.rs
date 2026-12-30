@@ -22,13 +22,13 @@ impl Core {
         match self.recorder.follow(self.on(match_recorder::SETTING), in_match, self.trace.active(), now) {
             Some(Order::Start) => {
                 let room = self.settings.get_number(match_recorder::ROOM, match_recorder::USUAL_ROOM);
-                let (own, chosen) = (self.data_dir.join("traces"), self.chosen(storage::TRACES));
+                let (own, chosen) = (self.data_dir.join(storage::CHECKS.1), self.chosen(storage::CHECKS));
                 if chosen.trim().is_empty() {
                     match_recorder::make_room(&own, (room as u64) << 20);
                 } else {
                     let data = self.data_dir.clone();
                     let tidy = move || {
-                        let folders = storage::places(&data, &chosen, storage::TRACES.1);
+                        let folders = storage::places(&data, &chosen, storage::CHECKS.1);
                         folders.iter().for_each(|f| match_recorder::make_room(f, (room as u64) << 20));
                     };
                     let _ = std::thread::Builder::new().name("vigil-make-room".into()).spawn(tidy);
@@ -67,11 +67,11 @@ impl Core {
 
     fn move_the_trace(&mut self) -> Option<JoinHandle<()>> {
         let file = self.trace_to_move.take()?;
-        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::TRACES));
+        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::CHECKS));
         let (tell, moved) = channel();
         self.trace_moves.push(moved);
         let work = move || {
-            let (folder, found) = storage::place(&data, &chosen, storage::TRACES.1);
+            let (folder, found) = storage::place(&data, &chosen, storage::CHECKS.1);
             match found.then(|| storage::move_to(&file, &folder)) {
                 Some(Ok(to)) => {
                     logf(b"runtime", format!("the recording is in {}", to.display()));
@@ -99,7 +99,7 @@ impl Core {
         let minutes = self.settings.get_number(match_recorder::MINUTES, match_recorder::USUAL_MINUTES);
         let size = self.settings.get_number(match_recorder::SIZE, match_recorder::USUAL_SIZE);
         let (most_frames, most_bytes) = ((minutes * 60.0 * 20.0) as i32, (size as u64) << 20);
-        let path = self.data_dir.join("traces").join(name);
+        let path = self.data_dir.join(storage::CHECKS.1).join(name);
         let path = path.to_string_lossy().into_owned();
         let header = TraceHeader {
             vigil: version().as_bytes().to_vec(),
@@ -118,7 +118,7 @@ impl Core {
             return false;
         }
         logf(b"runtime", format!("trace recording started: {path}"));
-        self.trace_to_move = (!self.chosen(storage::TRACES).trim().is_empty()).then(|| path.clone().into());
+        self.trace_to_move = (!self.chosen(storage::CHECKS).trim().is_empty()).then(|| path.clone().into());
         self.last_trace_path = path;
         self.trace_settings = None;
         self.extras.begin();

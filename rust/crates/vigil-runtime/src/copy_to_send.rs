@@ -1,4 +1,4 @@
-//! "Make a copy to send" (Status, Diagnostics): a recording without chat or the server's address, and without names unless the
+//! "Make a copy to send" (Help): a recording without chat or the server's address, and without names unless the
 //! user wants them in it, packed small enough to be attached to a message (`vigil_formats::share`). Vigil sends nothing itself: whoever recorded it does, if they want to.
 //!
 //! It is made beside the game, on a thread of its own, and never is in the memory as a whole.
@@ -135,7 +135,7 @@ impl CopyToSend {
 
 /// The recordings in `folder`, the one that was made last at the end.
 pub fn recordings(folder: &Path) -> Vec<PathBuf> {
-    files(folder, &[".vtrace"])
+    files(folder, &[".vcheck"])
 }
 
 /// Those in several folders. One that is in two of them, because it could not be moved to its end, counts once.
@@ -188,7 +188,7 @@ fn make(recording: &Path, names: bool, stop: &AtomicBool, progress: &dyn Fn(i32)
     whole(&copy, |zip| {
         let mut read_me = Some(if names { READ_ME_WITH_NAMES } else { READ_ME }.as_bytes().to_vec());
         zip.file("READ ME.txt", || Ok(read_me.take()))?;
-        clean(zip, recording, "recording.vtrace", &mut cleaner, stop, &|read| progress((read * 100 / all) as i32))
+        clean(zip, recording, "recording.vcheck", &mut cleaner, stop, &|read| progress((read * 100 / all) as i32))
     })?;
     if !names {
         std::fs::write(folder.join(format!("{name} - who is who.txt")), who_is_who(&cleaner))?;
@@ -309,7 +309,7 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
             zip.file("settings.json", || Ok(settings.take()))?;
         }
         for path in &parts.recordings {
-            let name = format!("recordings/{}", name_of(path));
+            let name = format!("check recordings/{}", name_of(path));
             if before + size(std::slice::from_ref(path)) > MOST {
                 missing += &format!("{name}: there was no room\r\n");
                 continue;
@@ -385,23 +385,23 @@ mod tests {
     #[test]
     fn a_copy_and_a_list_of_who_is_who() {
         let folder = std::env::temp_dir().join(format!("vigil-copy-{}", std::process::id()));
-        let path = recording(&folder, "trace-20261225-120000.vtrace", b"\n{\"t\":50,\"pl\":[{\"half a li");
+        let path = recording(&folder, "one.vcheck", b"\n{\"t\":50,\"pl\":[{\"half a li");
         assert_eq!(recordings(&folder), std::slice::from_ref(&path));
         let mut copy = CopyToSend::default();
         assert_eq!(copy.state(), CopyState::Idle);
         assert!(copy.start(&path, false));
         let CopyState::Done(zip) = done(&mut copy) else { panic!("{:?}", copy.state()) };
         let to_send = folder.join(FOLDER);
-        assert_eq!(Path::new(&zip), to_send.join("trace-20261225-120000.zip"));
-        let who = std::fs::read_to_string(to_send.join("trace-20261225-120000 - who is who.txt")).unwrap();
+        assert_eq!(Path::new(&zip), to_send.join("one.zip"));
+        let who = std::fs::read_to_string(to_send.join("one - who is who.txt")).unwrap();
         assert!(who.ends_with("\r\n\r\nPlayer1 = Annabel\r\n"), "{who}");
         assert!(std::fs::metadata(&zip).unwrap().len() > 500);
         // With names there is nothing to look up; and it is a file of its own.
         assert!(copy.start(&path, true));
         let CopyState::Done(named) = done(&mut copy) else { panic!("{:?}", copy.state()) };
-        assert_eq!(Path::new(&named), to_send.join("trace-20261225-120000 - with names.zip"));
+        assert_eq!(Path::new(&named), to_send.join("one - with names.zip"));
         // What is no recording leaves nothing behind.
-        let other = folder.join("other.vtrace");
+        let other = folder.join("other.vcheck");
         std::fs::write(&other, b"{\"kind\":\"something\"}\n").unwrap();
         assert!(copy.start(&other, false));
         assert!(matches!(done(&mut copy), CopyState::Failed(why) if why == "not a Vigil trace"));
@@ -413,14 +413,14 @@ mod tests {
     fn everything_in_one_file() {
         let folder = std::env::temp_dir().join(format!("vigil-package-{}", std::process::id()));
         let elsewhere = folder.join("elsewhere");
-        for (place, name) in [(&folder, "a.vtrace"), (&folder, "b.vtrace"), (&elsewhere, "b.vtrace")] {
+        for (place, name) in [(&folder, "a.vcheck"), (&folder, "b.vcheck"), (&elsewhere, "b.vcheck")] {
             recording(place, name, b"\n");
         }
-        recording(&elsewhere, "c.vtrace", b"\nno frame\n");
-        std::fs::write(elsewhere.join("d.vtrace"), b"{\"kind\":\"something\"}\n").unwrap();
+        recording(&elsewhere, "c.vcheck", b"\nno frame\n");
+        std::fs::write(elsewhere.join("d.vcheck"), b"{\"kind\":\"something\"}\n").unwrap();
         std::fs::write(folder.join("vigil.log"), b"loaded from c:\\users\\Annabel\\x.dll\n").unwrap();
         let film = [0, 255, b'\n'].repeat(1 << 20);
-        std::fs::write(folder.join("Vigil match 2026-12-29 18.40.05.vfilm"), &film).unwrap();
+        std::fs::write(folder.join("Vigil replay 2026-12-29 18.40.05.vreplay"), &film).unwrap();
         let settings = br#"{"settings":{"identity.bordicKey":"the-key"}}"#;
         std::fs::write(folder.join("config.json"), settings).unwrap();
         let recordings = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
@@ -431,7 +431,7 @@ mod tests {
             logs: files(&folder, &[".log", ".log.old"]),
             detections: vec![folder.join("gone.jsonl")],
             recordings,
-            whole: vec![("matches", vec![folder.join("Vigil match 2026-12-29 18.40.05.vfilm")])],
+            whole: vec![("replays", vec![folder.join("Vigil replay 2026-12-29 18.40.05.vreplay")])],
             settings: Some(folder.join("config.json")),
             names: false,
             home: b"C:\\Users\\Annabel".to_vec(),
@@ -444,15 +444,15 @@ mod tests {
         for name in [
             "report.txt",
             "logs/vigil.log",
-            "recordings/a.vtrace",
-            "recordings/b.vtrace",
-            "recordings/c.vtrace",
+            "check recordings/a.vcheck",
+            "check recordings/b.vcheck",
+            "check recordings/c.vcheck",
             "NOT WHOLE.txt",
         ] {
             assert!(holds(name), "{name}");
         }
-        assert!(!holds("recordings/d.vtrace") && !holds("Annabel"));
-        assert!(holds("matches/Vigil match 2026-12-29 18.40.05.vfilm"));
+        assert!(!holds("check recordings/d.vcheck") && !holds("Annabel"));
+        assert!(holds("replays/Vigil replay 2026-12-29 18.40.05.vreplay"));
         assert!(holds("settings.json"));
         assert!(!String::from_utf8(crate::secrets::config(settings)).unwrap().contains("the-key"));
         // The same player in each recording has one number.

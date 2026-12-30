@@ -109,7 +109,7 @@ fn find(data: &Path, chosen: &str, name: &str) -> Option<PathBuf> {
     if name.contains(['/', '\\']) || !match_recorder::is_one(Path::new(name)) {
         return None;
     }
-    storage::places(data, chosen, storage::FILMS.1).into_iter().map(|f| f.join(name)).find(|f| f.is_file())
+    storage::places(data, chosen, storage::REPLAYS.1).into_iter().map(|f| f.join(name)).find(|f| f.is_file())
 }
 
 impl Core {
@@ -120,7 +120,7 @@ impl Core {
 
     /// One of the films, by its name. (Nothing else in the folders, and nothing outside them.) This asks the disk.
     fn film_called(&self, name: &str) -> Option<PathBuf> {
-        find(&self.data_dir, &self.chosen(storage::FILMS), name)
+        find(&self.data_dir, &self.chosen(storage::REPLAYS), name)
     }
 
     /// Records what is played, if that is wanted: matches, and on an SMP everything.
@@ -165,10 +165,10 @@ impl Core {
     }
 
     fn begin_film(&mut self, env: &dyn Jni, mc: Obj, smp: bool) {
-        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::FILMS));
+        let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::REPLAYS));
         let room = self.settings.get_number(match_recorder::FILM_ROOM, match_recorder::USUAL_FILM_ROOM);
         let folder = move || {
-            let (folder, found) = storage::place(&data, &chosen, storage::FILMS.1);
+            let (folder, found) = storage::place(&data, &chosen, storage::REPLAYS.1);
             if !found {
                 logf(b"film", format!("the chosen folder was not found; recording to {}", folder.display()));
             }
@@ -232,10 +232,10 @@ impl Core {
             self.films.listed_at = Some(now);
             // (Those that are written now can be watched when they are whole.)
             let open = self.films.recorder.open().clone();
-            let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::FILMS));
+            let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::REPLAYS));
             let (tell, listed) = channel();
             let thread = std::thread::Builder::new().name("vigil-film-list".into());
-            let work = move || tell.send(list(&storage::places(&data, &chosen, storage::FILMS.1), &open));
+            let work = move || tell.send(list(&storage::places(&data, &chosen, storage::REPLAYS.1), &open));
             // (Of one that hangs on a drive, there is no second.)
             if self.films.listing.is_none() && thread.spawn(work).is_ok() {
                 self.films.listing = Some(listed);
@@ -272,7 +272,7 @@ impl Core {
         if self.films.opening.is_some() {
             return false;
         }
-        let (data, chosen, name) = (self.data_dir.clone(), self.chosen(storage::FILMS), name.to_string());
+        let (data, chosen, name) = (self.data_dir.clone(), self.chosen(storage::REPLAYS), name.to_string());
         self.films.problem.clear();
         // (The port is free again for the next one.)
         self.films.server = None;

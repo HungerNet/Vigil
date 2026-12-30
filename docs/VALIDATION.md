@@ -70,7 +70,7 @@ What always holds has tests of its own, with thousands of random sessions (`vigi
 
 ## Traces
 
-A trace (`*.vtrace`; Help → Record this session) holds every frame that the engine was given, as lines of JSON
+A trace (`*.vcheck`; Help → Record now) holds every frame that the engine was given, as lines of JSON
 (`vigil-formats/src/trace.rs`). Numbers are kept exactly, so a replay gives the same session, bit for bit. It also holds what no check uses yet
 (`trace::More`). A copy made to be sent (`vigil_formats::share`) has no chat, "Player1" for a name unless the user wants the names in it, and
 gives the same outcome.

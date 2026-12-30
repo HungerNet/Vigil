@@ -301,12 +301,12 @@ fn matches_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, view: Rect, main: Rect
     if films.list.is_empty() {
         empty_state(ctx.ui, view, Icon::Play, "No matches yet", "");
         if films.recording {
-            nothing(ctx, main, "Recording this match", "It appears here when it ends.");
+            nothing(ctx, main, "Saving this match", "It appears here when it ends.");
         } else if ctx.settings.get_bool("data.films", false) {
             nothing(ctx, main, "No matches yet", "Your next match is recorded.");
         } else {
-            let body = "Record whole matches and walk around in them again, in Minecraft.";
-            off(ctx, main, "Matches are not recorded", body, "Record whole matches", "data.films");
+            let body = "Save them as replays and walk around in them again, in Minecraft.";
+            off(ctx, main, "Matches are not saved", body, "Save matches as replays", "data.films");
         }
         return;
     }

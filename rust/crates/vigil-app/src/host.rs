@@ -801,10 +801,9 @@ pub mod part {
     pub const RECORDINGS: i32 = 8;
     /// The recordings keep the players' names.
     pub const NAMES: i32 = 16;
-    /// Whole matches that were recorded for watching.
-    pub const MATCHES: i32 = 32;
+    pub const REPLAYS: i32 = 32;
     /// Every call between Vigil and the game.
-    pub const TAPES: i32 = 64;
+    pub const DEVELOPER: i32 = 64;
     /// Players, notes, past matches, profiles and evidence cards.
     pub const RECORDS: i32 = 128;
     /// Without the user's key.

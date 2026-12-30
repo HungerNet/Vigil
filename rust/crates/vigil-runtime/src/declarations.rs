@@ -625,28 +625,28 @@ pub fn register_combat_setting(s: &mut Settings) {
 pub fn register_film_settings(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::FILMS,
-        "Record whole matches",
+        "Save matches as replays",
         false,
-        "Watch them again in Minecraft, from the Replays page: blocks, players and items. Stays on this computer.",
+        "Watch them again in Minecraft, from the Replays page. Stays on this computer.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
         crate::match_recorder::FILM_SMPS,
-        "Record on SMPs, too",
+        "Save SMPs, too",
         false,
         "Everything you see there, in parts of half an hour. SMPs are the ones under Servers.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
         crate::match_recorder::FILM_CHAT,
-        "Record the chat",
+        "Keep the chat in replays",
         false,
         "Private messages too, so think before you share one.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_float(
         crate::match_recorder::FILM_ROOM,
-        "Room for whole matches",
+        "Room for replays",
         crate::match_recorder::USUAL_FILM_ROOM,
         range(64.0, 8192.0, 64.0, 0, " MB"),
         "The oldest ones are deleted when this is full.",
@@ -656,9 +656,9 @@ pub fn register_film_settings(s: &mut Settings) {
 
 /// Where the larger files go.
 pub fn register_storage_settings(s: &mut Settings) {
-    use vigil_formats::storage::{CARDS, EXPORTS, FILMS, TRACES};
+    use vigil_formats::storage::{CARDS, CHECKS, EXPORTS, REPLAYS};
     let all =
-        [(FILMS, "Whole matches"), (TRACES, "Recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
+        [(REPLAYS, "Replays"), (CHECKS, "Check recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
     for ((key, _), label) in all {
         let i = s.add_text(key, label, b"", "");
         grp(s, i, "Storage", false);
@@ -669,19 +669,19 @@ pub fn register_storage_settings(s: &mut Settings) {
 pub fn register_recorder_setting(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::SETTING,
-        "Record my matches",
+        "Record every match",
         false,
-        "Records each Hypixel match, to help improve the beta checks. Stays on this computer; holds player names and chat.",
+        "What the checks see in each match, to help improve them. Stays on this computer; holds player names and chat.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let i = s.add_float(
         crate::match_recorder::ROOM,
-        "Room for recorded matches",
+        "Room for matches",
         crate::match_recorder::USUAL_ROOM,
         range(256.0, 20480.0, 256.0, 0, " MB"),
         "The oldest recorded matches are deleted when this is full. Recordings you started yourself stay.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
 }
 
 /// What Discord may show of the game (`game/presence.rs`). Nothing, until the player wants it.
@@ -738,7 +738,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         range(10.0, 720.0, 10.0, 0, " min"),
         "A recording stops after this time.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let i = s.add_float(
         crate::match_recorder::SIZE,
         "Largest recording",
@@ -746,7 +746,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         range(64.0, 8192.0, 64.0, 0, " MB"),
         "A recording stops at this size. A minute takes 1 to 2 MB.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let h = "Suspect Highlight";
     let i = s.add_bool("highlight.enabled", "Suspect Highlight", true, "Outlines suspicious players. Only you see it.");
     grp(s, i, h, false);
@@ -825,9 +825,9 @@ pub fn register_runtime_settings(s: &mut Settings) {
     register_discord_settings(s);
     s.add_bool(
         "diagnostics.recordTape",
-        "Record the runtime tape",
+        "Developer recording",
         false,
-        "Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). \
+        "Record the runtime's boundary to the folder developer recordings (at most 10 minutes or 256 MB; contains names and chat). \
          Read at start.",
     );
 }

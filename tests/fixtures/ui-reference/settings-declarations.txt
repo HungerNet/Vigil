@@ -1039,10 +1039,10 @@ alerts.sound	type=0	label=Alert sound	group=Sounds	advanced=0	deferred=0	def=1	t
 alerts.toast	type=0	label=On-screen notifications	group=On screen	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=A card for each detection. Press the menu key while it is visible to open that player.
 	warning=
-data.recordMinutes	type=2	label=Longest recording	group=Recordings	advanced=0	deferred=0	def=120	textDef=	range=10,720,10,0, min	choices=	warnWhen=0	warningAtDefault=0
+data.recordMinutes	type=2	label=Longest recording	group=Check recordings	advanced=0	deferred=0	def=120	textDef=	range=10,720,10,0, min	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=A recording stops after this time.
 	warning=
-data.recordSize	type=2	label=Largest recording	group=Recordings	advanced=0	deferred=0	def=512	textDef=	range=64,8192,64,0, MB	choices=	warnWhen=0	warningAtDefault=0
+data.recordSize	type=2	label=Largest recording	group=Check recordings	advanced=0	deferred=0	def=512	textDef=	range=64,8192,64,0, MB	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=A recording stops at this size. A minute takes 1 to 2 MB.
 	warning=
 highlight.enabled	type=0	label=Suspect Highlight	group=Suspect Highlight	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
@@ -1087,8 +1087,8 @@ discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	de
 discord.numbers	type=0	label=Numbers of the match	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How many players Vigil watches in your match, and how many it flagged. No names.
 	warning=
-diagnostics.recordTape	type=0	label=Record the runtime tape	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). Read at start.
+diagnostics.recordTape	type=0	label=Developer recording	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Record the runtime's boundary to the folder developer recordings (at most 10 minutes or 256 MB; contains names and chat). Read at start.
 	warning=
 ui.theme	type=3	label=Theme	group=Appearance	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Midnight|Vesper|Obsidian|Glacier|Aurora|Verdant|Dusk|Paper|Signal|Custom	warnWhen=0	warningAtDefault=0
 	tooltip=The overall look of Vigil.

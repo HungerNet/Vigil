@@ -71,30 +71,36 @@ pub fn dated(stamp: &str) -> String {
 
 /// The name of a recording that this one made: nothing else is ever deleted.
 pub fn name(stamp: &str) -> String {
-    format!("{MATCH}{}.vtrace", dated(stamp))
+    format!("{CHECK}{}{BY_ITSELF}", dated(stamp))
 }
 
 /// The same for a match that can be watched again (`film`).
 pub fn film_name(stamp: &str) -> String {
-    format!("{MATCH}{}.vfilm", dated(stamp))
+    format!("{REPLAY}{}.vreplay", dated(stamp))
 }
 
-const MATCH: &str = "Vigil match ";
-/// Up to 1.0-alpha.12: "match-20261229-184005".
-const MATCH_BEFORE: &str = "match-";
+const REPLAY: &str = "Vigil replay ";
+const CHECK: &str = "Vigil check recording ";
+/// So ends one that was not started by hand.
+const BY_ITSELF: &str = " match.vcheck";
 
-/// When such a recording was begun, as [`dated`] writes it, by its name in the old or in the new form.
+/// The name of a check recording that somebody starts.
+pub fn name_by_hand(stamp: &str) -> String {
+    format!("{CHECK}{}.vcheck", dated(stamp))
+}
+
+/// Whether `text` is written as `form`, which has a 0 for each digit.
+pub fn digits(text: &str, form: &str) -> bool {
+    text.len() == form.len()
+        && text.bytes().zip(form.bytes()).all(|(b, f)| if f == b'0' { b.is_ascii_digit() } else { b == f })
+}
+
+/// When such a recording was begun, as [`dated`] writes it, by its name.
 pub fn begun(file: &Path) -> Option<String> {
     let name = file.file_name()?.to_str()?;
-    let name = name.strip_suffix(".vtrace").or(name.strip_suffix(".vfilm"))?;
-    let digits = |s: &str, form: &str| {
-        s.len() == form.len()
-            && s.bytes().zip(form.bytes()).all(|(b, f)| if f == b'0' { b.is_ascii_digit() } else { b == f })
-    };
-    if let Some(stamp) = name.strip_prefix(MATCH_BEFORE) {
-        return digits(stamp, "00000000-000000").then(|| dated(stamp));
-    }
-    name.strip_prefix(MATCH).filter(|s| digits(s, "0000-00-00 00.00.00")).map(str::to_owned)
+    let replay = name.strip_prefix(REPLAY).and_then(|n| n.strip_suffix(".vreplay"));
+    let when = replay.or_else(|| name.strip_prefix(CHECK)?.strip_suffix(BY_ITSELF))?;
+    digits(when, "0000-00-00 00.00.00").then(|| when.to_owned())
 }
 
 pub fn is_one(file: &Path) -> bool {
@@ -104,7 +110,7 @@ pub fn is_one(file: &Path) -> bool {
 /// Which of these are to go, so that the rest and another one have `room` bytes: the oldest first, by the time in their names.
 fn too_many(mut files: Vec<(PathBuf, u64)>, room: u64) -> Vec<PathBuf> {
     files.retain(|(file, _)| is_one(file));
-    files.sort_by_cached_key(|(file, _)| (begun(file), file.clone()));
+    files.sort();
     let mut all: u64 = files.iter().map(|(_, bytes)| bytes).sum();
     let mut go = Vec::new();
     for (file, bytes) in files {
@@ -172,32 +178,28 @@ mod tests {
         let own = |day: u32| format!("t/{}", name(&format!("202612{day:02}-120000")));
         let some = |days: std::ops::RangeInclusive<u32>, size| {
             let mut all: Vec<_> = days.rev().map(|d| mb(&own(d), size)).collect();
-            all.push(mb("t/trace-20261222-085523.vtrace", 400));
-            all.push(mb("t/match-mine.vtrace", 400));
-            all.push(mb("t/match-20261222-0855xx.vtrace", 400));
+            all.push(mb(&format!("t/{}", name_by_hand("20261222-085523")), 400));
+            all.push(mb("t/Vigil check recording mine match.vcheck", 400));
+            all.push(mb("t/Vigil check recording 2026-12-22 08.55.xx match.vcheck", 400));
             all
         };
         let too_many = |files| too_many(files, 512 << 20);
         assert_eq!(too_many(some(1..=6, 64)), Vec::<PathBuf>::new());
         assert_eq!(too_many(some(1..=8, 64)), [own(1), own(2)].map(PathBuf::from));
         assert_eq!(too_many(some(1..=1, 600)), [PathBuf::from(own(1))]);
-        // Those with a name of the old form are older ones, not later letters.
-        let before = "t/match-20261130-120000.vfilm";
-        let mut both = some(1..=8, 64);
-        both.push(mb(before, 64));
-        assert_eq!(too_many(both)[0], PathBuf::from(before));
     }
 
     #[test]
     fn names_say_when() {
-        assert_eq!(film_name("20261229-184005"), "Vigil match 2026-12-29 18.40.05.vfilm");
-        for file in ["x/match-20261229-184005.vfilm", "x/Vigil match 2026-12-29 18.40.05.vtrace"] {
-            assert_eq!(begun(Path::new(file)).as_deref(), Some("2026-12-29 18.40.05"));
+        assert_eq!(film_name("20261229-184005"), "Vigil replay 2026-12-29 18.40.05.vreplay");
+        assert_eq!(name("20261229-184005"), "Vigil check recording 2026-12-29 18.40.05 match.vcheck");
+        for file in [film_name("20261229-184005"), name("20261229-184005")] {
+            assert_eq!(begun(Path::new(&file)).as_deref(), Some("2026-12-29 18.40.05"));
         }
         for file in [
-            "Vigil match 2026-12-29 18.40.vfilm",
-            "Vigil match mine.vtrace",
-            "Vigil recording 2026-12-29 18.40.05.vtrace",
+            name_by_hand("20261229-184005").as_str(),
+            "Vigil replay 2026-12-29 18.40.vreplay",
+            "Vigil replay mine.vreplay",
         ] {
             assert!(!is_one(Path::new(file)), "{file}");
         }

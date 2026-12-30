@@ -516,6 +516,20 @@ impl Runtime {
             s.save();
         }
         {
+            let data = c.data_dir.clone();
+            let chosen = [c.chosen(vigil_formats::storage::REPLAYS), c.chosen(vigil_formats::storage::CHECKS)];
+            let port = move || {
+                let n = crate::old_names::port(&data, &chosen);
+                if n > 0 {
+                    logf(
+                        b"vigil",
+                        format!("{n} replays and recordings have the names and folders of this version now"),
+                    );
+                }
+            };
+            let _ = std::thread::Builder::new().name("vigil-old-names".into()).spawn(port);
+        }
+        {
             let history = c.data_dir.join("history");
             let files = HostFiles {
                 history: history.join("players.json"),
