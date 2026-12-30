@@ -1,6 +1,6 @@
 # Handoff: new checks, a better Reach, clips to share, one sensitivity for all (2026-12-30)
 
-This branch is `dev` at 1b17f7c (1.0-alpha.14, published) plus this file. **Nothing of the plan is built, and it is still being discussed.** Do not merge this file into `dev` or `master`.
+This branch is `dev` at 1b17f7c (1.0-alpha.14, published) plus this file. **Handed off on 2026-12-30. Nothing of the plan is built.** Do not merge this file into `dev` or `master`.
 
 The user wants exactly what is below, and nothing else yet. The next session has two cheat clients to test with (the user names them there; this
 repository names none, see `docs/TRIED_AGAINST.md`). They come first: **measure what a module looks like from outside, then choose the limit.**
@@ -66,6 +66,8 @@ For each file the user sends, **ask who in it did not play honestly, and with wh
 
 - **Best recorded by a second player who watches.** In a recording one's own turns and places are not what others see. Where only one records, the others in it count.
 - That both can run at once, and how their ticks are brought together, is to be confirmed first (`Head::started_epoch_ms` and the trace's `started`).
+- The user sends the first ones soon: some fights and one Bed Wars match in a newer version. Check at once that both files hold what is needed, and say so,
+  before they play the rest. 1.8.9 follows.
 - Replays hold names. None of these files goes into the repository.
 
 ## Testing with the clients
@@ -257,7 +259,7 @@ could have moved so.
 - What a check says needs: what was seen, what is normal, why it is odd. Short, no lecture, with the Oxford comma. Grey out what does nothing.
 - 1.8.9 and newer versions both; say for each check where it runs.
 - Write the checks from scratch. Another project's KillAura code comes from one whose license is not known.
-- Commits as in the user's CLAUDE.md. No force-push. Push finished work to `dev` when Validate is green, and tell the user. `dev` goes to `master` and a version is
+- Commit as iFamished <me@ifamished.com>, author and committer. No line that names an assistant as an author or links a session. No force-push. Push finished work to `dev` when Validate is green, and tell the user. `dev` goes to `master` and a version is
   published only after an explicit yes.
 - Look at a difference before recording a reference anew. New checks change: the engine schema and defaults, catalog, settings declarations, `scenarios`,
   `engine-reference`, `runtime-reference`, `pages.json`, `workflows.json`. The recording commands are in `docs/VALIDATION.md`; on Windows they run directly. A
@@ -269,5 +271,5 @@ Stats and cheater tags of the lobby, tracer lines, recording one's own inventory
 
 ## Open for the user
 1. Answered: the user plays the honest side, except for what was dropped above.
-2. Is step 1 of M wanted before the new checks, as planned here, or after them?
+2. Step 1 of M comes before the new checks, as recommended. The user was asked and has not answered: follow them if they want it later.
 3. Still untested from alpha.14: Auto GG and Auto GLHF on Hypixel, Minemen Club, PvPHQ, and replays in the game on Windows and macOS.
