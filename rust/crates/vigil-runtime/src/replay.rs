@@ -31,7 +31,7 @@ use vigil_jni::taps::{callback as cb, entry, platform as pop};
 
 /// What this runtime does with the same game: one more with every setting that is added and every other change after which it asks the game for
 /// something else, or tells it something else. The tapes in the repository are recorded again then (tests/fixtures/runtime-reference).
-pub(crate) const BEHAVIOUR: u32 = 10;
+pub(crate) const BEHAVIOUR: u32 = 11;
 
 /// The tape's exchange on this thread (set for the whole replay).
 fn exchange() -> Rc<dyn Exchange> {

@@ -4693,3 +4693,12 @@ accent:Mint 3e949495 3f5ededf 3f1f9fa0 3f800000
 accent:Coral 3f800000 3f0a8a8b 3ee6e6e7 3f800000
 accent:Violet 3f34b4b5 3f0c8c8d 3f800000 3f800000
 accent:Sky 3ebcbcbd 3f38b8b9 3f800000 3f800000
+accent:Teal 3e3cbcbd 3f56d6d7 3f48c8c9 3f800000
+accent:Lime 3f35b5b6 3f60e0e1 3e989899 3f800000
+accent:Lemon 3f800000 3f60e0e1 3ecccccd 3f800000
+accent:Orange 3f800000 3f22a2a3 3e8e8e8f 3f800000
+accent:Red 3f800000 3ebebebf 3edadadb 3f800000
+accent:Rose 3f800000 3f058586 3f28a8a9 3f800000
+accent:Pink 3f75f5f6 3f0b8b8c 3f64e4e5 3f800000
+accent:Blue 3eb8b8b9 3f068687 3f800000 3f800000
+accent:Silver 3f43c3c4 3f4bcbcc 3f59d9da 3f800000

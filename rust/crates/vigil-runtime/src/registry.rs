@@ -156,7 +156,7 @@ pub struct Settings {
 }
 
 /// Settings that earlier versions had and that say nothing to this one. The next save leaves them out of the file.
-const GONE: [&[u8]; 10] = [
+const GONE: [&[u8]; 12] = [
     b"diagnostics.cppEngine",
     b"diagnostics.cppServices",
     b"diagnostics.cppUi",
@@ -167,6 +167,14 @@ const GONE: [&[u8]; 10] = [
     b"diagnostics.viewQueries",
     b"exempt.teammates",
     b"general.analyzeSelf",
+    b"utilities.autoGg.delay",
+    b"utilities.autoGlhf.delay",
+];
+/// A setting that a file does not have yet, the one that it begins with, and the value of that one that nobody chose.
+const BEGINS_WITH: [(&str, &str, Option<f64>); 3] = [
+    ("ui.alertSoundVolume", "ui.soundVolume", None),
+    ("utilities.autoGg.wait", "utilities.autoGg.delay", Some(1000.0)),
+    ("utilities.autoGlhf.wait", "utilities.autoGlhf.delay", Some(1000.0)),
 ];
 
 impl Settings {
@@ -321,6 +329,8 @@ impl Settings {
         for (key, v) in root.get("settings").members() {
             let Some(i) = std::str::from_utf8(key).ok().and_then(|k| self.index(k)) else {
                 if GONE.contains(&key.as_slice()) {
+                    // (What another setting begins with is taken over below.)
+                    applied += i32::from(BEGINS_WITH.iter().any(|(_, old, _)| old.as_bytes() == key.as_slice()));
                     continue;
                 }
                 // Another version's key: kept and written back unchanged.
@@ -345,6 +355,18 @@ impl Settings {
             } else if v.is_number() && v.as_number().is_finite() {
                 self.set(i, v.as_number());
                 applied += 1;
+            }
+        }
+        for (new, old, usual) in BEGINS_WITH {
+            let saved = root.get("settings");
+            let before = saved.get(old);
+            if let Some(i) = self.index(new)
+                && !saved.get(new).is_number()
+                && before.is_number()
+                && before.as_number().is_finite()
+                && Some(before.as_number()) != usual
+            {
+                self.set(i, before.as_number());
             }
         }
         self.dirty = false;
@@ -477,6 +499,30 @@ fn file_event(op: u16, path: &[u8], data: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_setting_begins_with_the_one_before_it() {
+        let dir = std::env::temp_dir().join(format!("vigil-runtime-begins-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let after = |text: &str| {
+            let mut s = Settings::new(b"test");
+            let range = |max| SettingRange { max, ..Default::default() };
+            s.add_float("ui.soundVolume", "", 0.5, SettingRange { step: 0.05, ..range(1.0) }, "");
+            let loud = s.add_float("ui.alertSoundVolume", "", 0.5, SettingRange { step: 0.05, ..range(1.0) }, "");
+            let wait = s.add_int("utilities.autoGg.wait", "", 0, range(5000.0), "");
+            std::fs::write(&path, text).unwrap();
+            s.set_path(&path);
+            assert!(s.load());
+            (s.get(loud).value, s.get(wait).value)
+        };
+        let near = |(a, b): (f64, f64), (c, d): (f64, f64)| (a - c).abs() < 1e-6 && (b - d).abs() < 1e-6;
+        assert!(near(after(r#"{"settings":{"ui.soundVolume":0.2,"utilities.autoGg.delay":1000}}"#), (0.2, 0.0)));
+        assert!(near(after(r#"{"settings":{"utilities.autoGg.delay":2500}}"#), (0.5, 2500.0)), "somebody chose that");
+        let both = r#"{"settings":{"ui.soundVolume":0.2,"ui.alertSoundVolume":0.9,"utilities.autoGg.delay":2500,"utilities.autoGg.wait":100}}"#;
+        assert!(near(after(both), (0.9, 100.0)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn declarations_values_and_config_json() {

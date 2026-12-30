@@ -658,7 +658,7 @@ impl FakeLag {
             cpp::clamp(0.1 * row.len() as f64, 0.5, 1.0) as f32,
             fmt!("%d silences in a row, the last of %.1f s", row.len() as i32, f64::from(s.ticks()) / 20.0),
             fmt!(
-                "Again and again nothing at all comes from them, no step, no turn and no swing, and then everything at once. The next silence begins with it, and nearly all are equally long. The last time they were %.1f blocks further, and %d of these silences ended with a hit of theirs. After a real break a connection works again for a while.",
+                "Again and again nothing at all comes from them, no step, no turn, and no swing, and then everything at once. The next silence begins with it, and nearly all are equally long. The last time they were %.1f blocks further, and %d of these silences ended with a hit of theirs. After a real break a connection works again for a while.",
                 s.way,
                 hits as i32
             ),
@@ -759,7 +759,7 @@ impl FakeLag {
             0.5,
             fmt!("%d silences in a row, all of about %.1f s", n as i32, f64::from(silent) / 20.0 / n as f64),
             fmt!(
-                "For %.0f s nothing at all came from them but every %.1f s, and then their steps, turns and swings at once. A connection that breaks does so for longer and shorter, and works again in between.",
+                "For %.0f s nothing at all came from them but every %.1f s, and then their steps, turns, and swings at once. A connection that breaks does so for longer and shorter, and works again in between.",
                 f64::from(silent) / 20.0,
                 f64::from(silent) / 20.0 / n as f64
             ),

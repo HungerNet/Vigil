@@ -28,7 +28,7 @@ pub fn make() -> Check {
         "BHop",
         CheckCategory::Movement,
         "Jump physics that vanilla cannot produce",
-        "A vanilla jump on flat ground stays airborne for about 12 ticks, and in the air a player can add only 0.026 blocks per tick while momentum decays by 9% per tick. Vigil flags low hops, hop chains faster than vanilla, and mid-air turns or acceleration beyond air control. Jumps under ceilings (anywhere over the hitbox), with Jump Boost, after knockback, into walls or with lag gaps are skipped.",
+        "A vanilla jump on flat ground stays airborne for about 12 ticks, and in the air a player can add only 0.026 blocks per tick while momentum decays by 9% per tick. Vigil flags low hops, hop chains faster than vanilla, and mid-air turns or acceleration beyond air control. Jumps under ceilings (anywhere over the hitbox), with Jump Boost, after knockback, into walls, or with lag gaps are skipped.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 30.0;

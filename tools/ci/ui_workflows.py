@@ -102,7 +102,7 @@ WORKFLOWS = {
     "settings-appearance": (
         ["--page", "settings", "--section", "appearance"],
         click(6, 910, 520)               # the Dusk theme
-        + click(14, 1067, 653)           # an accent
+        + click(14, 1049, 653)           # an accent
         + ["20 move 900 600", "21 wheel -12"]
         + click(42, 1240, 850)           # the blur slider
         + ["50 key 37", "52 key 37", "54 key 39 shift"]  # the focused slider by keyboard: steps away from
@@ -132,7 +132,7 @@ WORKFLOWS = {
         + click(58, 1342, 398)           # its value: typed
         + ["64 key 8", "65 key 8", "66 key 8", "67 key 8", "68 key 8", "70 char 9.5", "74 key 13"]
         + click(78, 1328, 544)           # Notification size: Detailed
-        + click(100, 500, 364)            # the tab Alerts
+        + click(100, 500, 410)            # the tab Alerts
         + click(130, 1081, 494),         # Match briefing: Off
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],

@@ -162,6 +162,9 @@ pub struct AppState {
 
     // Settings.
     pub settings_section: i32,
+    /// What is looked for in the settings, and the section that was shown when it was typed.
+    pub settings_search: String,
+    pub settings_section_seen: i32,
     pub show_advanced: bool,
 
     // Attention.
@@ -289,6 +292,8 @@ impl Default for AppState {
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,
+            settings_search: String::new(),
+            settings_section_seen: -1,
             show_advanced: false,
             unseen_players: BTreeSet::new(),
             detection_pulse_at: -10.0,
@@ -539,9 +544,15 @@ pub fn pack_for(settings: &Settings, snd: Sound) -> Pack {
     }
 }
 
+/// This sound with the chosen pack and volume, however the switches are.
+pub fn preview(settings: &Settings, snd: Sound) {
+    play_if(settings, snd, true);
+}
+
 fn play_if(settings: &Settings, snd: Sound, enabled: bool) {
     let pack = pack_for(settings, snd);
-    let volume = settings.find("ui.soundVolume").map_or(0.5, |s| s.f());
+    let volume = if snd.is_touch() { "ui.soundVolume" } else { "ui.alertSoundVolume" };
+    let volume = settings.find(volume).map_or(0.5, |s| s.f());
     vigil_ui::sound::play_sound(snd, enabled, pack, volume);
 }
 

@@ -19,9 +19,9 @@ results of the checks on the recordings stay the same.
 
 | Item | Why it is there |
 |---|---|
-| The tape's records of the calls into the engine, the services and the interface keep the form of the C interface that is gone (`parts/`): packed records, an interface version of 8, a layout's number | It worked. New tapes can be recorded at any time (`BEHAVIOUR` in `replay.rs`) |
-| `identity::Service`'s façade, its views and digests, and the services script as the utilities' calling convention | The same; the services' references are written in it |
-| The engine reproduces MSVC's `std::unordered_map` order (`hashorder`) and `std::sort` (`msvcsort`), and UCRT's `printf` | The order decides record order, ids, alert order and ties, and the recorded references hold it |
+| The tape's records of the calls into the engine, the services, and the interface keep the form of the C interface that is gone (`parts/`): packed records, an interface version of 8, a layout's number | It worked. New tapes can be recorded at any time (`BEHAVIOUR` in `replay.rs`) |
+| `identity::Service`'s façade, its views, and digests, and the services script as the utilities' calling convention | The same; the services' references are written in it |
+| The engine reproduces MSVC's `std::unordered_map` order (`hashorder`) and `std::sort` (`msvcsort`), and UCRT's `printf` | The order decides record order, ids, alert order, and ties, and the recorded references hold it |
 | Expression-for-expression shapes in the ported crates (C++-style `max`/`min`/`clamp`, explicit promotions, index loops; a few clippy lints allowed for them) | They were what made the comparison with C++ possible |
 | A registry stand-in in the engine's tests (`vigil-testgen/src/registry.rs`) | Three mirrored tests go through a settings registry; the real one is in `vigil-runtime`, which the engine's crate cannot depend on |
 | A hand-written JSON layer instead of `serde` | Byte-identical output needs the C++ number rule and byte strings; zero dependencies |
@@ -30,7 +30,7 @@ results of the checks on the recordings stay the same.
 
 | Item | Why | When to revisit |
 |---|---|---|
-| The engine, the services, the interface and the runtime's own adapter each restart **once** per game start, then stop | One restart bounds a deterministic failure that would otherwise loop on every frame. A stopped part never stops the others | If a restart is ever seen live |
+| The engine, the services, the interface, and the runtime's own adapter each restart **once** per game start, then stop | One restart bounds a deterministic failure that would otherwise loop on every frame. A stopped part never stops the others | If a restart is ever seen live |
 | A services restart loses the identity state (resolved owners, counters) and the utilities' state (a scheduled `/who`, a party batch); a failed engine's queued log and journal lines are lost | They belong to the part that failed | The same |
 | `UiDriver` logs and counts calls from another thread instead of refusing them | Refusing could leave the menu stuck on a host with an unexpected threading model. In the newer versions it is normal with the mod Ixeris, which gives the window a thread of its own (`turns.rs`) | — |
 
@@ -44,9 +44,9 @@ results of the checks on the recordings stay the same.
 | A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (3 of 4 runs with a planted one) | Timing noise of a few per cent | — |
 | Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
 | Nothing presses *Open folder* in a real `Vigil.dll`, and the calls to Windows' own clipboard are proven by review | It would open Explorer, and replace the clipboard, on the machine that runs the tests. What the interface does with a clipboard is tested with one of its own (`use_own_clipboard`) | — |
-| Injection into the real game, real monitors, the taskbar and antivirus products are proven only live (LIVE_VALIDATION) | A real Lunar Client cannot run in the instruments | — |
+| Injection into the real game, real monitors, the taskbar, and antivirus products are proven only live (LIVE_VALIDATION) | A real Lunar Client cannot run in the instruments | — |
 | The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
-| A trace (`*.vtrace`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
+| A trace (`*.vcheck`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
 
 ## Smaller items
 

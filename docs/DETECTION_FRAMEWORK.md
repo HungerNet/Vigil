@@ -1,7 +1,7 @@
 # Detection framework
 
-`rust/crates/vigil-detection` is pure Rust. It has no JNI, OpenGL or Windows dependencies and no `unsafe`, so the
-same code runs in the game, in the tests and in the interface's preview. (Every build compares it with what was recorded: [VALIDATION.md](VALIDATION.md).) The files
+`rust/crates/vigil-detection` is pure Rust. It has no JNI, OpenGL or Windows dependencies, and no `unsafe`, so the
+same code runs in the game, in the tests, and in the interface's preview. (Every build compares it with what was recorded: [VALIDATION.md](VALIDATION.md).) The files
 named below are in its `src` folder.
 
 ## Pipeline
@@ -26,7 +26,7 @@ WorldFrame (one per client tick, from vigil-runtime/src/game/sampler.rs)
 
 | Type | File | Purpose |
 |---|---|---|
-| `PlayerFrame` | `types.rs` | One tick of one player: server position (1/32 precision), head yaw, pitch, ground/sprint/sneak/use/block flags, item, swing, hurt time, potions, surface and ceiling blocks |
+| `PlayerFrame` | `types.rs` | One tick of one player: server position (1/32 precision), head yaw, pitch, ground/sprint/sneak/use/block flags, item, swing, hurt time, potions, surface, and ceiling blocks |
 | `WorldFrame` | `types.rs` | All players for a tick + tick number, skipped ticks, game context |
 | `PlayerTrack` | `track.rs` | History + derived signals: windowed velocity, swing/hurt/teleport edges, `AirSegment`s (takeoff, apex, landing, air time, start/end velocity, data gaps, cleanliness) |
 | `CombatEvent` | `combat.rs` | Attacker, victim, candidates, certainty, latency-compensated reach, aim outside hitbox, knockback direction |
@@ -129,10 +129,10 @@ session journal and player history.
 5. Add a legitimate and a cheating scenario in a file of their own under `tests/` (`mod common;`, then a `World` with
    `Sim`s, as in `detection.rs`).
 6. A new check changes what the engine declares, so recorded files change with it, in the same commit: its parameters and texts, the engine and
-   host references, the settings and the pages. [VALIDATION.md](VALIDATION.md) says how each is recorded anew. Run everything first, look at every
+   host references, the settings, and the pages. [VALIDATION.md](VALIDATION.md) says how each is recorded anew. Run everything first, look at every
    difference, and record only what was meant.
 
-The Checks page renders the new check's settings, indicators and evidence without UI code.
+The Checks page renders the new check's settings, indicators, and evidence without UI code.
 
 ## Combat rules
 
@@ -144,8 +144,8 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 | | With 1.8's rules in a newer game | With modern rules |
 |---|---|---|
 | Reading the game, drawing, menus | as always in that version | as always |
-| Which checks run | 1.8's; none for maces, crystals and shields | modern ones; none that only fit 1.8, such as AutoClicker as it is |
-| Limits for reach, clicks and knockback | 1.8's | modern ones |
+| Which checks run | 1.8's; none for maces, crystals, and shields | modern ones; none that only fit 1.8, such as AutoClicker as it is |
+| Limits for reach, clicks, and knockback | 1.8's | modern ones |
 | How players move | the more generous of both versions: nobody can see which one another player uses | the version's own |
 
 * **Automatic** knows Hypixel. Elsewhere it goes by whether the server has taken away the pause between attacks, which 1.8-style servers usually do by
@@ -158,32 +158,34 @@ are two sets of rules instead of one for each version of Minecraft, and a settin
 
 ## Servers
 
-Vigil itself knows players, teams (from the scoreboard), fights and sessions. A **server profile** adds what one server has: how to tell a lobby, a match and its end; chat; commands; extras. There are Hypixel's, SMP
-and PvP (general ones, to which everybody adds addresses), PvP Club (mcpvp.club), and profiles that players make themselves. Status names the one that is used.
+Vigil itself knows players, teams (from the scoreboard), fights, and sessions. A **server profile** adds what one server has: how to tell a lobby, a match, and its end; chat; commands; extras. There are Hypixel's, SMP
+and PvP (general ones, to which everybody adds addresses), PvP Club (mcpvp.club), Minemen Club (minemen.club), PvPHQ (pvphq.com, pvphq.club), and profiles that players make themselves. Status names the one that is used.
 
 An SMP has no lobbies and no matches: the checks run from the moment one joins. On a server for PvP, and on one that Vigil does not know, they begin with the first hit between two players, because nobody can hit anybody in a lobby;
 they end with a change of the world or the server.
+Some servers keep the lobby and all arenas in one world (Minemen Club does): there a match also begins with "Match started!", and ends with "Match Results", with a line that names a
+winner, or when the player is sent more than 200 blocks away at once (`game/context.rs`). The hits of the five seconds after an end start nothing.
 
 ## Checks for modern combat
 
-What another player's game can see decides what is possible: positions, turns and swings 20 times a second; what is held and worn; sounds, effects and hits.
-Not seen: keys, clicks and menus. A single event never says anything, because the network can put two actions into one tick. What counts is how often and
+What another player's game can see decides what is possible: positions, turns, and swings 20 times a second; what is held and worn; sounds, effects, and hits.
+Not seen: keys, clicks, and menus. A single event never says anything, because the network can put two actions into one tick. What counts is how often and
 how evenly it happens.
 
 | Group | Check | What gives it away | Risk of accusing honest players |
 |---|---|---|---|
-| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, in beta); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation and plugins are known |
+| Blatant | Fly, Jesus, Spider (**one check since 1.0-dev.53**, in beta); ElytraFly, Step, Phase | movement that nothing in the world explains | Low, once wind charges, riptide, boats, levitation, and plugins are known |
 | | FastEat, FastBow | done before the item's time is over. A modern server counts that time by itself, so this only works on a server that is a 1.8 | Low |
 | Totems | AutoTotem (**since 1.0-dev.53**, in beta) | the next totem is in the hand within a tick or two, every time | Low |
 | Crystals | Crystal Aura (**since 1.0-dev.53**, in beta) | blows crystals up without looking there, or sooner than their connection can have shown them. Since 1.0-dev.56 also: turns to one crystal after the other and looks at exactly the same height of each; or each one is gone after the same time, and the next follows as evenly | Low |
-| | AutoAnchor (**since 1.0-alpha.4**, in beta) | anchor, glowstone and explosion within four ticks, again and again. With the pauses of a hand it cannot be told from one | Low |
+| | AutoAnchor (**since 1.0-alpha.4**, in beta) | anchor, glowstone, and explosion within four ticks, again and again. With the pauses of a hand it cannot be told from one | Low |
 | Mace | AutoMace (**since 1.0-dev.53**, in beta) | changes to the mace in the tick of the hit and back, at every fall. Since 1.0-dev.55 also: what was held before the mace or a lunging spear is back in the hand within three ticks, blow after blow | Medium |
 | | — Stun Slam (**since 1.0-dev.54**, part of AutoMace, in beta) | axe on the shield and the mace after it in 0 or 1 tick, again and again | Medium: skilled players and macros come close; the spread decides |
 | | — attribute swapping | the damage of one weapon with the hit of another | Medium: allowed on some servers |
 | | BreachSwap (**since 1.0-alpha.4**, in beta) | the mace comes in for a blow with the sword, on the ground, and is in the hand for equally long at 8 of 12 blows | Medium: a legitimate technique; only equal times in a row count |
 | Shields | Shield Drain (**since 1.0-dev.55**, part of AutoMace, in beta) | the axe and the mace follow each other within a tick or two, and the item from before is back at once | Medium |
 | | ShieldBreaker (**since 1.0-dev.55**, in beta) | the axe is in the hand for one to three ticks when it takes a shield down, every time | Medium: a hand manages it now and then, not in a row |
-| | AutoBlock with a shield (**since 1.0-dev.66**, part of AutoBlock) | hits with an axe, a mace or a spear while the shield is up. With a sword it was seen before. What somebody drops swings the arm too, and is left out | Low: the game does not let anybody do it |
+| | AutoBlock with a shield (**since 1.0-dev.66**, part of AutoBlock) | hits with an axe, a mace, or a spear while the shield is up. With a sword it was seen before. What somebody drops swings the arm too, and is left out | Low: the game does not let anybody do it |
 | | AutoShield (**waits for recordings**) | the shield is up right before each hit, and only then. A hit on a shield hurts nobody, so it has to be known some other way | Medium |
 | Elytra | Elytra swap (**waits for recordings**: there is none yet in which somebody changes them) | the item is in the hand for the same single tick at every change. The change itself takes one tick for everybody, with a click of the right button | Medium |
 | Aim | TriggerBot (**since 1.0-dev.63**, in beta) | the pause between two hits is the same to the tick, every time (a cheat client: 46 of 46; players: at most 5 of 12). How soon it hits after the opponent is under the crosshair cannot be told from a hand | Medium: only blatant settings show it |
@@ -192,13 +194,13 @@ how evenly it happens.
 | Pearl | AutoPearlCatch (**since 1.0-dev.63**, in beta) | the pearl, or the wind charge that catches it, is in the hand for a single tick, every time (a cheat client's PearlCatch: at 51 of 51; by hand 3 ticks or more) | Medium: a legitimate technique, but no hand is that fast in a row |
 | Spear | LungeSwap (**since 1.0-dev.55** in AutoMace, a check of its own since 1.0-dev.63, in beta) | the spear is in the hand for equally long, to the tick, every time | **High**: a legitimate technique. One quick swap says nothing, only many in a row do |
 
-How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker and SafeWalk stand behind them, and some of the old ones have one indicator more.
+How it is built: 1.8.9 keeps the checks it has. Since 1.0-dev.55 FakeLag, Nuker, and SafeWalk stand behind them, and some of the old ones have one indicator more.
 From 1.21.11 on the engine has the new ones behind them, each in beta. AutoTotem watches the other
 hand: how long it stays empty after a totem saved somebody, less their latency. Since 1.0-dev.55 also whether it is the same time again and again, however
 long. Since 1.0-alpha.4 it watches the main hand too.
 AutoMace goes by the server's own word for such a hit, and by how long the mace was seen in the hand around it; it rests where 1.8's combat is used.
 Its second indicator is the stun slam: a shield that was up against the attacker goes down while they hold an axe, and their mace hurts within a tick. (The game
-tells nobody of that blow, because the victim is protected for half a second then; the shield, the hands and the victim's health show it.)
+tells nobody of that blow, because the victim is protected for half a second then; the shield, the hands, and the victim's health show it.)
 Nuker compares the block that somebody breaks with where they look and with what is around it. It is of use with both sets of rules, most of all in
 Bed Wars, and since 1.0-dev.55 it works in 1.8.9 too.
 Criticals looks whether the attacker's height changed at all around a critical hit, and stays silent where somebody else near the victim fell.
@@ -210,7 +212,7 @@ crystal with where they looked, and with their latency at its best in the last m
 also looks at the height they aim at. In matches with honest players, a hand that turned by 20° or more was as high as before once in eleven times; software
 was so 57 times in 57. How evenly somebody places and breaks says something only over a long row, because fast clicking comes close to it. It says nothing
 where nobody was hurt, or where two crystals went away at once.
-Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water and climbing are three indicators of one check.
+Fly knows what is under a player's whole width, and who may fly by their game mode; hovering, walking on water, and climbing are three indicators of one check.
 
 Every check starts in Beta: it collects evidence and does not alert, unless "Beta checks" is on. It leaves Beta when recordings of honest play stay clean.
 

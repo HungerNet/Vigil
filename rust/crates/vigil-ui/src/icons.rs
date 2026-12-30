@@ -726,7 +726,9 @@ pub fn draw_logo(r: &mut Renderer, x: f32, y: f32, size: f32, body: Color, dot_c
         p.x = x + p.x * size;
         p.y = y + p.y * size;
     }
-    r.polygon(&pts, body);
+    // (Less in a small one: its round corners would turn over.)
+    let inset = crate::cpp::minf(0.375, 0.02 * size * r.scale());
+    r.polygon_inset(&pts, inset, body);
     let d = logo_dot_center();
     r.circle(x + d.x * size, y + d.y * size, logo_dot_radius() * size, dot_c);
 }

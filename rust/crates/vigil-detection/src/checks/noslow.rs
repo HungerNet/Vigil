@@ -51,8 +51,8 @@ pub fn make() -> Check {
         "noslow",
         "NoSlow",
         CheckCategory::Movement,
-        "No slowdown while eating, drinking, blocking or drawing a bow",
-        "Using an item slows movement to a fifth and ends sprinting. Vigil flags players who keep sprinting for several ticks while using an item, or who keep moving fast on the ground after their momentum should have bled off. Lag catch-ups, ice, slime, knockback and server lag are skipped.",
+        "No slowdown while eating, drinking, blocking, or drawing a bow",
+        "Using an item slows movement to a fifth and ends sprinting. Vigil flags players who keep sprinting for several ticks while using an item, or who keep moving fast on the ground after their momentum should have bled off. Lag catch-ups, ice, slime, knockback, and server lag are skipped.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 30.0;

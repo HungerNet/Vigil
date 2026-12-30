@@ -71,13 +71,13 @@ pub fn start(dll_path: &Path, install: impl FnOnce() -> bool) -> bool {
     install()
 }
 
-/// `startTape`: records the runtime tape from here, before the first JNI call (G11), to `<data>\tapes`,
+/// `startTape`: records the runtime tape from here, before the first JNI call (G11), to `<data>\developer recordings`,
 /// capped at 10 minutes or 256 MB (the game continues).
 fn start_tape(data: &Path, config: Option<&[u8]>) {
     let t = sys::local_time();
-    let name =
-        format!("{:04}{:02}{:02}-{:02}{:02}{:02}-rust.vtape", t.year, t.month, t.day, t.hour, t.minute, t.second);
-    let path = data.join("tapes").join(name);
+    let stamp = format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.year, t.month, t.day, t.hour, t.minute, t.second);
+    let name = format!("Vigil developer recording {}.vdev", crate::match_recorder::dated(&stamp));
+    let path = data.join(vigil_formats::storage::DEVELOPER).join(name);
     let header = tape_header(
         &sys::os_build(),
         &anonymous(&secrets::command_line(&sys::command_line()), std::env::var_os),
@@ -85,7 +85,7 @@ fn start_tape(data: &Path, config: Option<&[u8]>) {
     );
     match record::start(&path, &header, record::DEFAULT_MAX_BYTES, record::DEFAULT_MAX_MS) {
         Ok(()) => {
-            let mut line = b"recording the runtime tape to ".to_vec();
+            let mut line = b"developer recording to ".to_vec();
             line.extend_from_slice(&sys::ansi(&path));
             line.extend_from_slice(b" (at most 10 minutes or 256 MB)");
             log::write(b"vigil", &line);
@@ -226,7 +226,7 @@ mod tests {
         let log = std::fs::read_to_string(data.join("logs").join("vigil.log")).expect("a log");
         assert!(log.ends_with(") loaded from C:\\x\\Vigil.dll\n"), "{log}");
         assert!(!log.contains("drives"), "{log}");
-        assert!(!data.join("tapes").exists());
+        assert!(!data.join(vigil_formats::storage::DEVELOPER).exists());
 
         crate::log::init(Path::new(""));
         crate::paths::set_override(None);

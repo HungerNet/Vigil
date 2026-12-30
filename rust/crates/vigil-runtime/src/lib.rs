@@ -26,6 +26,7 @@ pub mod log;
 pub mod match_recorder;
 pub mod names;
 pub mod new_version;
+pub mod old_names;
 pub mod parts;
 pub mod paths;
 pub mod registry;

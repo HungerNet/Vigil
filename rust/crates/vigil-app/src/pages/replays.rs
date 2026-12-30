@@ -9,8 +9,8 @@ use vigil_ui::gfx::{Color, Rect};
 use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::sound::Sound;
 use vigil_ui::widgets::{
-    ButtonKind, begin_scroll, button, button_width, card, empty_state, end_scroll, format_clock, hash_bytes, hash_id,
-    hash_id_seed, segmented,
+    ButtonKind, Ui, begin_scroll, button, button_width, card, empty_state, end_scroll, format_clock, hash_bytes,
+    hash_id, hash_id_seed, segmented,
 };
 
 use crate::common::{ago_label, epoch_ago_label, page_header, page_purpose, player_avatar};
@@ -189,9 +189,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let main = Rect::new(rail.r() + 14.0, top, area.r() - rail.r() - 14.0, area.b() - top);
     card(ctx.ui, rail, false, -1.0);
     let films = crate::host::films(ctx.host);
-    let mut tabs = ["This session", "Kept"].map(String::from).to_vec();
+    let narrow = rail.w < 270.0;
+    let mut tabs = [if narrow { "Now" } else { "This session" }, "Kept"].map(String::from).to_vec();
     if films.supported {
-        tabs.push("Matches".into());
+        tabs.push(if narrow { "Matches" } else { "Full matches" }.into());
     } else {
         ctx.state.replays_tab = ctx.state.replays_tab.min(1);
     }
@@ -301,12 +302,12 @@ fn matches_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, view: Rect, main: Rect
     if films.list.is_empty() {
         empty_state(ctx.ui, view, Icon::Play, "No matches yet", "");
         if films.recording {
-            nothing(ctx, main, "Recording this match", "It appears here when it ends.");
+            nothing(ctx, main, "Saving this match", "It appears here when it ends.");
         } else if ctx.settings.get_bool("data.films", false) {
             nothing(ctx, main, "No matches yet", "Your next match is recorded.");
         } else {
-            let body = "Record whole matches and walk around in them again, in Minecraft.";
-            off(ctx, main, "Matches are not recorded", body, "Record whole matches", "data.films");
+            let body = "Save them as replays and walk around in them again, in Minecraft.";
+            off(ctx, main, "Matches are not saved", body, "Save matches as replays", "data.films");
         }
         return;
     }
@@ -348,6 +349,39 @@ fn twice(ctx: &mut Ctx<'_>, id: u64, mut rc: Rect, labels: [&str; 2], kinds: [Bu
     armed
 }
 
+const WATCH: [&str; 2] = ["Watch in Minecraft", "Leave and watch"];
+
+pub fn watch_width(ui: &mut Ui) -> f32 {
+    WATCH.iter().map(|l| button_width(ui, l, true)).fold(0.0, maxf)
+}
+
+/// Starts a recorded match in the game. On a server it takes a second click, for the game leaves it.
+pub fn watch_button(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, rc: Rect) {
+    let id = hash_id_seed("replays-watch", hash_id(&f.file));
+    let primary = ButtonKind::Primary;
+    let watch = if films.opening {
+        ctx.ui.disabled = true;
+        button(ctx.ui, id, rc, "Opening\u{2026}", primary, Some(Icon::Play));
+        ctx.ui.disabled = false;
+        false
+    } else if films.leaves {
+        twice(ctx, id, rc, WATCH, [primary; 2], Icon::Play)
+    } else {
+        button(ctx.ui, id, rc, WATCH[0], primary, Some(Icon::Play))
+    };
+    if watch {
+        crate::host::watch_film(ctx.host, &f.file);
+        play(ctx.settings, Sound::Confirm);
+    }
+}
+
+/// The recording of the match that began then and was so long, if there is one: the one that has the most of it.
+pub fn film_of(films: &FilmsInfo, when: f64, length_ms: f64) -> Option<&FilmInfo> {
+    let both = |f: &FilmInfo| (when + length_ms).min(f.when + f.length_ms) - when.max(f.when);
+    let of = |f: &&FilmInfo| both(f) > 0.5 * length_ms.min(f.length_ms) && both(f) > 0.0;
+    films.list.iter().filter(of).max_by(|a, b| both(a).total_cmp(&both(b)))
+}
+
 fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect) {
     let t = ctx.ui.th();
     card(ctx.ui, main, false, -1.0);
@@ -363,25 +397,8 @@ fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect
 
     let y = main.y + 146.0;
     let key = hash_id(&f.file);
-    let id = hash_id_seed("replays-watch", key);
-    let both = ["Watch in Minecraft", "Leave and watch"];
-    let bw = both.iter().map(|l| button_width(ctx.ui, l, true)).fold(0.0, maxf);
-    let rc = Rect::new(x, y, bw, 34.0);
-    let primary = ButtonKind::Primary;
-    let watch = if films.opening {
-        ctx.ui.disabled = true;
-        button(ctx.ui, id, rc, "Opening\u{2026}", primary, Some(Icon::Play));
-        ctx.ui.disabled = false;
-        false
-    } else if films.leaves {
-        twice(ctx, id, rc, both, [primary; 2], Icon::Play)
-    } else {
-        button(ctx.ui, id, rc, both[0], primary, Some(Icon::Play))
-    };
-    if watch {
-        crate::host::watch_film(ctx.host, &f.file);
-        play(ctx.settings, Sound::Confirm);
-    }
+    let bw = watch_width(ctx.ui);
+    watch_button(ctx, films, f, Rect::new(x, y, bw, 34.0));
     let labels = ["Delete", "Click again to delete"];
     let rc = Rect::new(x + bw + 10.0, y, 0.0, 34.0);
     let kinds = [ButtonKind::Ghost, ButtonKind::Danger];
@@ -412,6 +429,18 @@ fn watched(ctx: &mut Ctx<'_>, p: &PlayerRecord, main: Rect) {
 mod tests {
     use super::*;
     use vigil_formats::clip::{Actor, Clip, Place};
+
+    #[test]
+    fn a_match_finds_its_recording() {
+        let film = |n: f64, when, length_ms| FilmInfo { file: n.to_string(), when, length_ms, ..FilmInfo::default() };
+        let list = vec![film(1.0, 100_000.0, 60_000.0), film(2.0, 0.0, 99_000.0)];
+        let films = FilmsInfo { list, ..FilmsInfo::default() };
+        let of = |when, length_ms| film_of(&films, when, length_ms).map(|f| f.file.as_str());
+        assert_eq!(of(103_000.0, 58_000.0), Some("1"), "it was recorded from a little earlier on");
+        assert_eq!(of(1_000.0, 97_000.0), Some("2"));
+        assert_eq!(of(97_000.0, 4_000.0), None, "between the two");
+        assert_eq!(of(400_000.0, 60_000.0), None);
+    }
 
     /// One row for each clip, however much evidence it shows, and the newest first.
     #[test]

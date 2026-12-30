@@ -34,7 +34,10 @@ pub const UTILITIES: i32 = 4;
 pub const EVIDENCE: i32 = 5;
 pub const THEMES: i32 = 6;
 pub const ACTIONS: i32 = 7;
-const GROUP_NAMES: [&str; 8] = ["PLAYERS", "PAGES", "CHECKS", "SETTINGS", "UTILITIES", "EVIDENCE", "THEMES", "ACTIONS"];
+/// What people open Vigil for: first while nothing is typed.
+pub const COMMON: i32 = 8;
+const GROUP_NAMES: [&str; 9] =
+    ["PLAYERS", "PAGES", "CHECKS", "SETTINGS", "UTILITIES", "EVIDENCE", "THEMES", "ACTIONS", "COMMON"];
 
 /// What choosing a result does.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +52,8 @@ pub enum Act {
     NewSession,
     OpenDataFolder,
     ReplayIntro,
+    /// The matches that the game can show again.
+    FullMatches,
     /// A player, and which of their evidence.
     Replay(Text, u64),
     MoveOverlay,
@@ -137,6 +142,32 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     };
     let e = ctx.e;
 
+    // What is looked for the most, in the words that people have for it.
+    let group = if toks.is_empty() { COMMON } else { ACTIONS };
+    let common = |icon, title: &str, place: &str, act| r(group, icon, title.into(), place.into(), act);
+    if host::films(ctx.host).supported {
+        let act = Act::FullMatches;
+        add(
+            &mut out,
+            common(Icon::Play, "Watch a match in Minecraft", "Replays \u{203a} Full matches", act),
+            "replay view rewatch video recording film local server world game walk around",
+        );
+    }
+    for (icon, title, section, keywords) in [
+        (Icon::Palette, "Change the theme or accent color", "Appearance", "colour look dark light skin design custom"),
+        (Icon::Bolt, "Change the sounds or their volume", "Sounds", "loud quiet mute audio pack click alert"),
+        (Icon::Bell, "Choose how alerts reach you", "Alerts", "chat notification message warning flag"),
+        (Icon::Globe, "Add a server", "Servers", "ip address minemen pvphq hypixel watch where"),
+    ] {
+        let act = Act::SettingsSection(section_by_name(section));
+        add(&mut out, common(icon, title, &format!("Settings \u{203a} {section}"), act), keywords);
+    }
+    add(
+        &mut out,
+        common(Icon::Info, "Send us a problem or a missed cheater", "Help", Act::Navigate(Page::Help)),
+        "bug broken support report mail email files logs recording contact",
+    );
+
     // Players (and nicked players by the name behind the nick).
     for p in sorted_players(e, 0, "", true) {
         let mut kw = s(&p.uuid).into_owned();
@@ -173,7 +204,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         res.avatar_key = p.key.clone();
         res.suspicion = p.suspicion;
         add(&mut out, res, &kw);
-        if toks.is_empty() && out.len() >= 4 {
+        if toks.is_empty() && out.iter().filter(|r| r.group == PLAYERS).count() >= 4 {
             break;
         }
     }
@@ -403,7 +434,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
             ACTIONS,
             Icon::Folder,
             "Open data folder".into(),
-            "Configuration, history, journals and logs".into(),
+            "Configuration, history, journals, and logs".into(),
             Act::OpenDataFolder,
         ),
         "files logs config",
@@ -469,7 +500,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
             ACTIONS,
             Icon::Status,
             "Check Vigil's status".into(),
-            "Injection, hooks, engine and signals".into(),
+            "Injection, hooks, engine, and signals".into(),
             Act::Navigate(Page::Status),
         ),
         "health diagnostics working injected",
@@ -479,7 +510,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         r(
             ACTIONS,
             Icon::UserPlus,
-            "Confirm, watch or exempt a player by name".into(),
+            "Confirm, watch, or exempt a player by name".into(),
             "Records".into(),
             Act::AddByName,
         ),
@@ -502,7 +533,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
             ACTIONS,
             Icon::Keyboard,
             "Keyboard shortcuts".into(),
-            "Tab, Enter, arrows and page shortcuts".into(),
+            "Tab, Enter, arrows, and page shortcuts".into(),
             Act::SettingsSection(section_by_name("Keybinds")),
         ),
         "keyboard navigation focus tab accessibility shortcuts",
@@ -520,7 +551,7 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
     );
     add(
         &mut out,
-        r(ACTIONS, Icon::Dot, "Record this session".into(), "Help".into(), Act::Navigate(Page::Help)),
+        r(ACTIONS, Icon::Dot, "Record what the checks see".into(), "Help".into(), Act::Navigate(Page::Help)),
         "record session recording trace send share copy cheater help",
     );
 
@@ -572,6 +603,10 @@ pub fn run(ctx: &mut Ctx<'_>, act: Act) {
         Act::OpenDataFolder => {
             let d = host::data_directory(ctx.host);
             host::open_folder(ctx.host, &d);
+        }
+        Act::FullMatches => {
+            ctx.navigate(Page::Replays);
+            ctx.state.replays_tab = 2;
         }
         Act::MoveOverlay => overlay_editor::open(ctx),
         Act::ReplayIntro => {

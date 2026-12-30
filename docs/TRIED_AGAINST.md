@@ -3,7 +3,7 @@
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
 the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5). This list is for whoever works on the checks: Vigil itself does not show it.
 
-* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot in 1.8.9) alert only if the player switched that on.
+* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
 * **Unnoticed**: nothing was written down. The last column says why.
 * For honest play, **Silent** is right and **Wrong** is not.
@@ -29,7 +29,7 @@ words, never as a setting to copy.
 | ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
 | SilentAim | Turns the view onto the opponent for the hit only; its owner does not see it. |
 | Reach | Lets its owner hit from further away. |
-| Throwpot | Takes healing potions, throws them and puts the old item back. |
+| Throwpot | Takes healing potions, throws them, and puts the old item back. |
 | AutoAnchor | Charges respawn anchors and sets them off by itself. |
 | CrystalAura | Places crystals and blows them up by itself. |
 | AutoTotem | Puts the next totem into the other hand by itself, or into both hands. |
@@ -43,8 +43,8 @@ words, never as a setting to copy.
 
 | Module | What it does for its owner | Why there is no check |
 |---|---|---|
-| KeepSprint | Keeps its owner's speed when they hit somebody while sprinting; the game takes 40 % of it away. | On the ground honest players are between 0.3 and 1.5 times as fast after such a hit as before it, because they turn, let go and press again: nothing stands out. In the air it would, but only while nobody hits them back. In about 11 minutes of real matches in 1.8.9 (139 hits) that happened three times, to three players: never often enough to say anything of one of them. (2026-12-25) |
-| Throwpot, in 1.21.11 | Takes healing potions, throws them and puts the old item back. | There is a check in 1.8.9. In 1.21.11 nobody sees the potions in the hand either (at 50 of 52), but a quick hand hides 12 of 16 as well, and whoever holds the key down can hide more. What gives it away in 1.8.9, the next thing after the same time, is missing here: it follows after 2 to 4 ticks (3 at 34 and 38 of 51 and 52), and even with a fixed time and a direct connection after 3 or 4 (30 and 20 of 52). A hand is as even as that. If it scrolls to the potions, everybody sees them. (2026-12-25) |
+| KeepSprint | Keeps its owner's speed when they hit somebody while sprinting; the game takes 40 % of it away. | On the ground honest players are between 0.3 and 1.5 times as fast after such a hit as before it, because they turn, let go, and press again: nothing stands out. In the air it would, but only while nobody hits them back. In about 11 minutes of real matches in 1.8.9 (139 hits) that happened three times, to three players: never often enough to say anything of one of them. (2026-12-25) |
+| Throwpot, in 1.21.11 | Takes healing potions, throws them, and puts the old item back. | There is a check in 1.8.9. In 1.21.11 nobody sees the potions in the hand either (at 50 of 52), but a quick hand hides 12 of 16 as well, and whoever holds the key down can hide more. What gives it away in 1.8.9, the next thing after the same time, is missing here: it follows after 2 to 4 ticks (3 at 34 and 38 of 51 and 52), and even with a fixed time and a direct connection after 3 or 4 (30 and 20 of 52). A hand is as even as that. If it scrolls to the potions, everybody sees them. (2026-12-25) |
 
 ## Minecraft 1.8.9
 
@@ -258,7 +258,7 @@ player who clicks while turning did so 0 to 4 ticks later, 19 of 19 times. That 
 |---|---|---|---:|---:|---:|---|
 | HitBoxes | Second client, three blocks wider | Alert | 9 | 1 | 46 |  |
 | HitBoxes | Second client, half a block to one and a half wider | Unnoticed | 0 | 0 | 46 | These hits are 0.2 to 0.35 blocks beside the body, and an honest connection does that too. |
-| Honest play | Real matches with more than 150 players | Silent | 0 | 0 | | With a weapon in the hand about one hit of 14 is beside the body, with pearls, wind charges and fists more. |
+| Honest play | Real matches with more than 150 players | Silent | 0 | 0 | | With a weapon in the hand about one hit of 14 is beside the body, with pearls, wind charges, and fists more. |
 
 ### AimAssist
 
@@ -309,13 +309,13 @@ which hides how smooth a turn was.
 | CrystalAura | Places and blows up by itself, a little slower | Evidence | 3 | 0 | 62 |  |
 | CrystalAura | Only helps its owner with the crystals | Unnoticed | 0 | 0 | 31 | A practised hand is as quick. |
 | CrystalAura | Second client | Alert | 10 | 1 | 31 |  |
-| HitCrystal | Second client, key held down | Alert | 15 | 2 | 46 | Obsidian, crystal and explosion within four ticks. |
+| HitCrystal | Second client, key held down | Alert | 15 | 2 | 46 | Obsidian, crystal, and explosion within four ticks. |
 
 ### AutoAnchor
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
-| AutoAnchor | Second client, key held down | Alert | 14 | 3 | 97 | Anchor, glowstone and explosion within four ticks. |
+| AutoAnchor | Second client, key held down | Alert | 14 | 3 | 97 | Anchor, glowstone, and explosion within four ticks. |
 | AutoAnchor | Second client, items changed for the server only | Unnoticed | 0 | 0 | 111 | Nobody ever sees the anchor or the glowstone in the hand. |
 | AutoAnchor | Charges and sets off respawn anchors, with the pauses of a hand | Unnoticed | 0 | 0 | 27 | Its keys come at the same times as those of a practised hand. |
 

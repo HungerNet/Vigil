@@ -203,17 +203,17 @@ impl Host for Core {
         if has(part::RECORDINGS) && self.trace.active() {
             return false;
         }
-        let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+        let folders = storage::places(&self.data_dir, &self.chosen(storage::CHECKS), storage::CHECKS.1);
         let of = |what: i32, list: Vec<PathBuf>| if has(what) { list } else { Vec::new() };
         let sessions = of(part::DETECTIONS, files(&self.data_dir.join("sessions"), &[".jsonl"]));
         let kept = |kind: (&str, &str)| storage::places(&self.data_dir, &self.chosen(kind), kind.1);
         let within = |folder: PathBuf, end: &str| files(&folder, &[end]);
         // (The list has only those that are whole.)
-        let films = kept(storage::FILMS);
+        let films = kept(storage::REPLAYS);
         let film = |f: &vigil_app::host::FilmInfo| films.iter().map(|at| at.join(&f.file)).find(|f| f.is_file());
         let mut whole = vec![
-            ("matches", of(part::MATCHES, self.films.list.iter().filter_map(film).collect())),
-            ("tapes", of(part::TAPES, within(self.data_dir.join("tapes"), ".vtape"))),
+            (storage::REPLAYS.1, of(part::REPLAYS, self.films.list.iter().filter_map(film).collect())),
+            (storage::DEVELOPER, of(part::DEVELOPER, within(self.data_dir.join(storage::DEVELOPER), ".vdev"))),
         ];
         if has(part::RECORDS) {
             for (name, folder) in
@@ -242,7 +242,7 @@ impl Host for Core {
     fn copy_trace(&mut self, names: bool) -> bool {
         let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
         let Some(last) = last.or_else(|| {
-            let folders = storage::places(&self.data_dir, &self.chosen(storage::TRACES), storage::TRACES.1);
+            let folders = storage::places(&self.data_dir, &self.chosen(storage::CHECKS), storage::CHECKS.1);
             folders.iter().find_map(|f| crate::copy_to_send::recordings(f).pop())
         }) else {
             return false;
@@ -258,7 +258,7 @@ impl Host for Core {
         if self.trace.active() {
             return true;
         }
-        let name = format!("Vigil recording {}.vtrace", match_recorder::dated(&stamp()));
+        let name = match_recorder::name_by_hand(&stamp());
         self.record_to(&name)
     }
 }

@@ -77,10 +77,15 @@ impl Packet {
     /// `name` and `lore` are what a pointer over it says.
     #[must_use]
     pub fn item(self, item: &Item, name: &[u8], lore: &[&[u8]]) -> Packet {
+        self.items(1, item, name, lore)
+    }
+
+    /// So many of an item.
+    pub fn items(self, n: u8, item: &Item, name: &[u8], lore: &[&[u8]]) -> Packet {
         if item.id < 1 {
             return self.short(-1);
         }
-        let p = self.short(item.id.min(i32::from(i16::MAX)) as i16).byte(1).short(item.data as i16);
+        let p = self.short(item.id.min(i32::from(i16::MAX)) as i16).byte(n).short(item.data as i16);
         if name.is_empty() && item.color.is_none() && !item.shines {
             return p.byte(0);
         }

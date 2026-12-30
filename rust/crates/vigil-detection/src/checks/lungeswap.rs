@@ -44,7 +44,7 @@ pub fn make() -> Check {
         "LungeSwap",
         CheckCategory::Movement,
         "Lunges with a spear as evenly as a machine",
-        "A spear with Lunge throws its owner forward. Software takes the spear, lunges and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
+        "A spear with Lunge throws its owner forward. Software takes the spear, lunges, and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
@@ -77,7 +77,7 @@ impl CheckImpl for LungeSwap {
         self.i_at_once = r.indicator(
             "atonce",
             "Swap and lunge at once",
-            "Again and again the spear came, was used and went within two ticks, the lunge in the very tick in which it came.",
+            "Again and again the spear came, was used, and went within two ticks, the lunge in the very tick in which it came.",
             1.6,
         );
         self.alike = r.float(
@@ -163,9 +163,9 @@ impl LungeSwap {
             t,
             self.i_at_once,
             again.severity(),
-            text("Took the spear, lunged and put it away at once"),
+            text("Took the spear, lunged, and put it away at once"),
             fmt!(
-                "At %d of the last %d lunges the spear came and was used in the same tick, and was gone within %d ms. Those are a key, a click and another key: a hand does not do all three at once every time.",
+                "At %d of the last %d lunges the spear came and was used in the same tick, and was gone within %d ms. Those are a key, a click, and another key: a hand does not do all three at once every time.",
                 again.such,
                 again.all,
                 AT_ONCE * 50

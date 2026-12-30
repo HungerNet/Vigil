@@ -150,8 +150,12 @@ fn editor(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     }
     ctx.state.theme_hex = typed;
     let choices = accent_choices();
+    const SWATCH: f32 = 32.0;
+    let per_line = (((rw + 8.0) / SWATCH) as usize).max(1);
+    let below = top + 96.0 + SWATCH * ((choices.len() - 2) / per_line) as f32;
     for (i, (name, color)) in choices.iter().skip(1).enumerate() {
-        let rc = Rect::new(rx + i as f32 * 32.0, top + 54.0, 24.0, 24.0);
+        let (col, line) = ((i % per_line) as f32, (i / per_line) as f32);
+        let rc = Rect::new(rx + col * SWATCH, top + 54.0 + line * SWATCH, 24.0, 24.0);
         let id = hash_id_seed(name, 4646);
         let (clicked, h, _) = ctx.ui.pressable(id, &rc);
         ctx.ui.r.circle(rc.cx(), rc.cy(), if h { 11.5 } else { 10.0 }, *color);
@@ -172,8 +176,8 @@ fn editor(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     };
     let words = if ratio < 3.0 && light { "This accent is hard to see on your cards. Make it darker." } else { words };
     let ui = &mut *ctx.ui;
-    draw_icon(&mut ui.r, icon, rx, top + 97.0, 15.0, tone, 1.7);
-    ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rx + 22.0, top + 96.0, rw - 22.0, words, t.text_muted, 2.0, 4);
+    draw_icon(&mut ui.r, icon, rx, below + 1.0, 15.0, tone, 1.7);
+    ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rx + 22.0, below, rw - 22.0, words, t.text_muted, 2.0, 4);
 
     // The code.
     let yy = field.b() + 50.0;
@@ -319,7 +323,10 @@ pub fn draw(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let ch = 136.0f32;
     let tiles = custom_index + 1;
     let rows = (tiles + cols - 1) / cols;
-    let accent_h = if is_custom { 0.0 } else { 52.0 };
+    // The accents, in as many lines as they need.
+    const SWATCH: f32 = 38.0;
+    let per_line = (((w - 160.0 - 18.0) / SWATCH) as usize).max(1);
+    let accent_h = if is_custom { 0.0 } else { 52.0 + SWATCH * ((accent_choices().len() - 1) / per_line) as f32 };
     let card_h = 46.0 + rows as f32 * ch + (rows - 1) as f32 * gap + 22.0 + accent_h;
     card(ctx.ui, Rect::new(x, y, w, card_h), false, -1.0);
     section_header(ctx.ui, x + 22.0, y + 16.0, "THEME", "");
@@ -351,11 +358,11 @@ pub fn draw(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         let tip = accent_i.map(|i| ctx.settings.get(i).tooltip.clone()).unwrap_or_default();
         let aw = tw(ui, ty::BODY_STRONG, "Accent");
         info_icon(ui, hash_id("accent-info"), x + 28.0 + aw + 7.0, yy + 0.5, tip);
-        let mut sx = x + 160.0;
         let acc = accent_choices();
         let theme_now = theme_i.map_or(0, |i| ctx.settings.get(i).i());
         for (i, (aname, acolor)) in acc.iter().enumerate() {
-            let sw = Rect::new(sx, yy - 6.0, 30.0, 30.0);
+            let (col, line) = ((i % per_line) as f32, (i / per_line) as f32);
+            let sw = Rect::new(x + 160.0 + SWATCH * col, yy - 6.0 + SWATCH * line, 30.0, 30.0);
             let id = hash_id_seed(aname, 4545);
             let (clicked, h, _) = ctx.ui.pressable(id, &sw);
             if clicked {
@@ -386,7 +393,6 @@ pub fn draw(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
                 ui.r.ring(sw.cx(), sw.cy(), 9.0, 1.5, cur.text.alpha(0.5));
             }
             ui.tooltip(mix_id(id, 2), &sw, aname.to_string());
-            sx += 42.0;
         }
     }
     let mut total = card_h + 14.0;

@@ -17,6 +17,7 @@ use crate::common::{contains, epoch_ago_label, page_header, page_purpose};
 use crate::evidence_card::date_text;
 use crate::matches::{PastMatch, PastPlayer, Tally, mode_name, tallies};
 use crate::pages::records::{action_banner, saved_tabs};
+use crate::pages::replays;
 use crate::records::{OF_A_MATCH, Snapshot};
 use crate::state::{Ctx, Page, ProfileTab, play, s, txt, txta};
 use crate::suspicion::{HaloStyle, mark_chip, marks_of, player_halo, suspicion_label};
@@ -104,7 +105,7 @@ fn list(ctx: &mut Ctx<'_>, rc: Rect) {
         let (title, body) = if query.trim().is_empty() {
             ("No matches yet", "Each match is added when it ends. (An SMP has none.)")
         } else {
-            ("Nothing found", "Try another server, mode or player.")
+            ("Nothing found", "Try another server, mode, or player.")
         };
         empty_state(ctx.ui, view, Icon::History, title, body);
         return;
@@ -155,6 +156,7 @@ fn list(ctx: &mut Ctx<'_>, rc: Rect) {
             ctx.state.selected_match = shown[to].when;
             ctx.state.match_profile.clear();
         }
+        let films = crate::host::films(ctx.host);
         for m in &shown {
             let row = place();
             if row.b() < view.y || row.y > view.b() {
@@ -196,9 +198,14 @@ fn list(ctx: &mut Ctx<'_>, rc: Rect) {
                 row.w - 120.0,
             );
             let sub = format!("{} \u{b7} {}", m.server, epoch_ago_label(m.when + m.length_ms));
-            txta(ui, ty::CAPTION, row.x + 54.0, row.y + 29.0, &sub, t.text_faint, Align::Left, row.w - 70.0);
+            txta(ui, ty::CAPTION, row.x + 54.0, row.y + 29.0, &sub, t.text_faint, Align::Left, row.w - 90.0);
             let l = format_clock(m.length_ms / 1000.0);
             txta(ui, ty::NUMERIC_CAPTION, row.r() - 14.0, row.y + 11.0, &l, t.text_faint, Align::Right, 0.0);
+            if replays::film_of(&films, m.when, m.length_ms).is_some() {
+                let mark = Rect::new(row.r() - 28.0, row.y + 29.0, 14.0, 14.0);
+                draw_icon(&mut ui.r, Icon::Play, mark.x, mark.y, 14.0, t.accent, 1.7);
+                ui.tooltip(hash_id_seed("match-film", m.when.to_bits()), &mark, "Can be watched in Minecraft".into());
+            }
         }
     }
     end_scroll(ctx.ui, sid, view, y - (view.y + off) + 6.0);
@@ -266,15 +273,43 @@ fn flagged_row(ctx: &mut Ctx<'_>, m: &PastMatch, p: &PastPlayer, row: Rect) {
     txta(ui, ty::SMALL, x, row.y + 32.0, &line, t.text_muted, Align::Left, right - x);
 }
 
+/// Left of `right`: the button that shows this match in the game again, or the one that has the next ones saved. Where it begins.
+fn watch(ctx: &mut Ctx<'_>, m: &PastMatch, right: f32, y: f32) -> f32 {
+    let films = crate::host::films(ctx.host);
+    if !films.supported {
+        return right;
+    }
+    if let Some(f) = replays::film_of(&films, m.when, m.length_ms) {
+        let rc = Rect::new(right - replays::watch_width(ctx.ui), y, replays::watch_width(ctx.ui), 34.0);
+        replays::watch_button(ctx, &films, f, rc);
+        return rc.x - 10.0;
+    }
+    let saved = ctx.settings.get_bool("data.films", false);
+    let label = if saved { "Watch in Minecraft" } else { "Save matches as replays" };
+    let bw = button_width(ctx.ui, label, true);
+    let rc = Rect::new(right - bw, y, bw, 34.0);
+    ctx.ui.disabled = saved;
+    let clicked = button(ctx.ui, hash_id("match-save"), rc, label, ButtonKind::Secondary, Some(Icon::Play));
+    ctx.ui.disabled = false;
+    let tip = if saved { "There is no replay of this match." } else { "Watch your next matches again, in Minecraft." };
+    ctx.ui.tooltip(hash_id("match-save-tip"), &rc, tip.into());
+    if clicked {
+        ctx.settings.set_key(ctx.host, "data.films", 1.0);
+        play(ctx.settings, Sound::Confirm);
+    }
+    rc.x - 10.0
+}
+
 fn match_detail(ctx: &mut Ctx<'_>, m: &PastMatch, area: Rect) {
     let t = ctx.ui.th();
     let head = Rect::new(area.x, area.y, area.w, 138.0);
     card(ctx.ui, head, false, -1.0);
     let (x, w) = (head.x + 22.0, head.w - 44.0);
+    let title_w = watch(ctx, m, head.r() - 60.0, head.y + 16.0) - x;
     let ui = &mut *ctx.ui;
-    txta(ui, ty::HEADING, x, head.y + 14.0, &mode_name(&m.mode), t.text, Align::Left, w - 50.0);
+    txta(ui, ty::HEADING, x, head.y + 14.0, &mode_name(&m.mode), t.text, Align::Left, title_w);
     let sub = format!("{} \u{b7} {}", m.server, date_text(m.when));
-    txta(ui, ty::SMALL, x, head.y + 48.0, &sub, t.text_muted, Align::Left, w);
+    txta(ui, ty::SMALL, x, head.y + 48.0, &sub, t.text_muted, Align::Left, title_w);
     let armed_id = hash_id_seed("match-forget-armed", m.when.to_bits());
     let armed = ui.time - f64::from(*ui.value(armed_id, -100.0)) < 3.0;
     let (icon, tip) = if armed {

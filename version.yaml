@@ -1,28 +1,43 @@
 run: true
-version: '1.0-alpha.13'
+version: '1.0-alpha.14'
 description: |
-  **Help**
-  - Choose everything: one file with all that Vigil keeps, also your records, settings and recorded matches. Your Bordic key stays out
-  - Emails go to support@vigilclient.com now
+  **Easier to find**
+  - Matches: **Watch in Minecraft** plays a recorded match again, in your own game
+  - Settings: a field that finds a setting. The search begins with what is wanted often
 
-  **Files**
-  - New matches and recordings have names that say when they were made, such as `Vigil match 2026-12-29 18.40.05.vfilm`. Older ones work as before
+  **Sounds and looks**
+  - Alerts have their own volume, and a card in Settings › Sounds lets you try every sound
+  - Nine more accent colors
+  - The logo is drawn right, and no more bars while a theme changes
+
+  **Replays in Minecraft**
+  - Pearls, arrows, and wind charges fly smoothly
+  - The buttons are clearer: green is playing, red is paused
+
+  **Auto GG and Auto GLHF**
+  - Both are said at once. A wait of your own is kept
+  - More ways in which servers announce the end of a match are recognised
+
+  **Servers and files**
+  - Matches on Minemen Club and PvPHQ are recognised
+  - Clearer names: replays end in `.vreplay`, check recordings in `.vcheck`, and developer recordings in `.vdev`. Your older files are renamed by themselves
 
   **Good to know**
-  - The checks judge as in 1.0-alpha.12
+  - The checks judge as in 1.0-alpha.13
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
   - Pasting the file into an email was not tried in every mail program. If yours does not take it, use Save as a file and attach it
   - Recording whole matches was tried in every version on Linux, in small test worlds. Not yet on big servers, nor in the game on Windows and macOS: tell us how it goes
+  - Auto GG and Auto GLHF were tried on a small test server only, and matches on Minemen Club and PvPHQ not yet on the real servers: tell us if something is late or missing
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.13-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.13-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.13-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.13.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.14-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.14-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.14-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.14.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.13.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.14.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

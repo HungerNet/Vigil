@@ -222,7 +222,7 @@ impl CheckImpl for AutoMace {
         self.i_even = r.indicator(
             "even",
             "Mace always for equally long",
-            "The mace is taken, hits and is put away after exactly the same few ticks, again and again.",
+            "The mace is taken, hits, and is put away after exactly the same few ticks, again and again.",
             2.4,
         );
         self.jump = r.float(

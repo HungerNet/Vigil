@@ -594,7 +594,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
             "general.runIn.game",
             "In games",
             true,
-            "During matches: Bed Wars, Duels, SkyWars and similar.",
+            "During matches: Bed Wars, Duels, SkyWars, and similar.",
             "Where checks run",
             false,
         ),
@@ -661,7 +661,7 @@ fn register_global_params(s: &mut SchemaBuilder) -> GlobalParams {
         "Teleport grace",
         20,
         range(0.0, 100.0, 1.0, 0, "ticks"),
-        "Movement checks ignore a player for this long after a respawn, pearl or teleport.",
+        "Movement checks ignore a player for this long after a respawn, pearl, or teleport.",
         "Exemptions",
         true,
     );

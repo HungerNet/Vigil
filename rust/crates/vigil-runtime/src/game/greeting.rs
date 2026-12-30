@@ -75,6 +75,19 @@ pub fn announces_start(clean_line: &[u8]) -> bool {
     WORDS.iter().filter_map(|w| line.strip_prefix(w)).any(|rest| rest.is_empty() || rest.starts_with(['!', '.']))
 }
 
+/// "The game starts in 1 second!": the last line of a countdown.
+pub fn announces_last_second(clean_line: &[u8]) -> bool {
+    let line = String::from_utf8_lossy(clean_line).to_lowercase();
+    let line = line.trim().trim_end_matches(['!', '.']);
+    let line = line.strip_prefix("the ").unwrap_or(line);
+    ["game", "match"].iter().filter_map(|w| line.strip_prefix(w)).any(|rest| {
+        let rest = rest.trim_start_matches(" is").trim_start();
+        ["starts in", "starting in", "begins in"]
+            .iter()
+            .any(|w| rest.strip_prefix(w).is_some_and(|n| matches!(n.trim(), "1 second" | "1 seconds" | "1s" | "1")))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +103,26 @@ mod tests {
         assert!(g.due(1100.0) && !g.due(1150.0));
         g.place(InGame, false, Some(1000.0), 200_000.0);
         assert!(!g.due(300_000.0), "once a match");
+    }
+
+    #[test]
+    fn the_last_second_of_a_countdown() {
+        for yes in ["The game starts in 1 second!", " Match starting in 1s", "the match begins in 1 seconds."] {
+            assert!(announces_last_second(yes.as_bytes()), "{yes}");
+        }
+        for no in
+            ["The game starts in 10 seconds!", "Kestrel: The game starts in 1 second!", "The game starts in 1 minute!"]
+        {
+            assert!(!announces_last_second(no.as_bytes()), "{no}");
+        }
+        // The sidebar changes after it: that is the same beginning.
+        let mut g = Greeting::default();
+        g.place(Pregame, false, Some(0.0), 0.0);
+        g.announced(Some(1000.0), 100.0);
+        g.place(Pregame, false, Some(0.0), 600.0);
+        assert!(!g.due(1050.0) && g.due(1100.0));
+        g.place(InGame, false, Some(0.0), 1400.0);
+        assert!(!g.due(1500.0));
     }
 
     #[test]

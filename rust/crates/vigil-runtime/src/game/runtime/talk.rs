@@ -5,7 +5,7 @@ use super::super::alerts::{
     ReportClick, alert_marks, build_alert_json, build_alert_legacy, build_reminder_json, chat_prefix,
 };
 use super::super::chat_language::{NickInfo, briefing_line, build_briefing, resolve_player};
-use super::super::greeting::announces_start;
+use super::super::greeting::{announces_last_second, announces_start};
 use super::super::mc::{play_sound, print_chat, print_json_chat, send_chat_message};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::super::presence::{self, Scene, Shares};
@@ -44,13 +44,15 @@ impl Core {
     /// So long to wait before "glhf"; `None`: it is not to be said here.
     fn glhf_wait(&self) -> Option<f64> {
         let wanted = self.on("utilities.autoGlhf") && self.servers.kind() != Kind::Smp;
-        wanted.then(|| self.settings.get_number("utilities.autoGlhf.delay", 1000.0))
+        wanted.then(|| self.settings.get_number("utilities.autoGlhf.wait", 0.0))
     }
 
-    /// The server's word that the match begins. On Hypixel the sidebar says it better.
+    /// The server's word that the match begins, or that it does in a second. (On Hypixel the sidebar says so as well, but later.)
     fn hear_the_start(&mut self, line: &[u8], now: f64) {
-        if !self.hypixel && announces_start(line) {
-            let wait = self.glhf_wait();
+        let wait = self.glhf_wait();
+        if announces_last_second(line) {
+            self.greeting.announced(wait.map(|wait| wait + 1000.0), now);
+        } else if !self.hypixel && announces_start(line) {
             self.greeting.announced(wait, now);
         }
     }
@@ -79,7 +81,7 @@ impl Core {
         if !matches_game_end(line) || !self.host.query_state().in_match || self.servers.kind() == Kind::Smp {
             return;
         }
-        let gg = self.on("utilities.autoGg").then(|| self.settings.get_number("utilities.autoGg.delay", 1000.0));
+        let gg = self.on("utilities.autoGg").then(|| self.settings.get_number("utilities.autoGg.wait", 0.0));
         let (count, remind) = (self.host.query_state().match_count, self.on("utilities.reportReminder"));
         self.greeting.ended();
         self.after_match.ended(count, &self.server_host, gg, remind, now);

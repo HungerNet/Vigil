@@ -32,6 +32,7 @@ packet s set_action_bar_text 85
 packet s set_camera 91
 packet s set_chunk_cache_center 92
 packet s set_entity_data 97
+packet s set_entity_motion 99
 packet s set_equipment 100
 packet s set_experience 101
 packet s set_held_slot 103
@@ -86,6 +87,7 @@ item compass 1034
 item gray_dye 1073
 item lime_dye 1071
 item player_head 1235
+item red_dye 1080
 item slime_ball 1030
 item sugar 1084
 component custom_name 6

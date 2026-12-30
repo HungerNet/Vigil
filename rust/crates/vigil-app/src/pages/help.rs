@@ -15,6 +15,8 @@ use crate::host::{self, CopyState, part};
 use crate::pages::status::build_diagnostics_report;
 use crate::state::{Ctx, Page, Then, txt, txta};
 
+/// The setting is in the settings too: there with how much room they get.
+const EVERY_MATCH: &str = "data.recordMatches";
 /// Who reads it.
 const ADDRESS: &str = "support@vigilclient.com";
 /// Most mailboxes take no more than this with one email.
@@ -22,14 +24,14 @@ const MOST_BYTES: u64 = 20 << 20;
 
 /// What can go into the file: its part, its name, and what is in it.
 const PARTS: [(i32, &str, &str); 8] = [
-    (part::REPORT, "Report", "Versions, settings and errors. No names."),
+    (part::REPORT, "Report", "Versions, settings, and errors. No names."),
     (part::LOGS, "Logs", "What Vigil did, with players' names."),
     (part::DETECTIONS, "Detections", "Whom Vigil flagged and why, with names."),
-    (part::RECORDINGS, "Recordings", "All that you made. No chat."),
-    (part::RECORDS, "Records", "Players, your notes, past matches, profiles and evidence cards."),
+    (part::RECORDINGS, "Check recordings", "What the checks saw. No chat."),
+    (part::RECORDS, "Records", "Players, your notes, past matches, profiles, and evidence cards."),
     (part::SETTINGS, "Settings", "All but your Bordic key."),
-    (part::MATCHES, "Matches", "All that you recorded to watch again, with names, and the chat if you record it."),
-    (part::TAPES, "Tapes", "Everything between Vigil and the game, with names and chat."),
+    (part::REPLAYS, "Replays", "Your saved matches, with names, and the chat if you keep it."),
+    (part::DEVELOPER, "Developer recordings", "Everything between Vigil and the game, with names and chat."),
 ];
 
 /// `text` as it stands in a link.
@@ -109,18 +111,22 @@ fn send_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let working = matches!(ti.copy, CopyState::Working(_));
     let has_match = !host::films(ctx.host).list.is_empty();
     if ctx.state.help_tape.is_none() {
-        let tapes = std::path::Path::new(&host::data_directory(ctx.host)).join("tapes");
+        let tapes = std::path::Path::new(&host::data_directory(ctx.host)).join(storage::DEVELOPER);
         let mut files = std::fs::read_dir(tapes).into_iter().flatten().flatten();
-        ctx.state.help_tape = Some(files.any(|f| f.path().extension().is_some_and(|e| e == "vtape")));
+        ctx.state.help_tape = Some(files.any(|f| f.path().extension().is_some_and(|e| e == "vdev")));
     }
     let has_tape = ctx.state.help_tape == Some(true);
     let there = |part: i32| match part {
         part::RECORDINGS => ti.supported,
-        part::MATCHES => has_match,
-        part::TAPES => has_tape,
+        part::REPLAYS => has_match,
+        part::DEVELOPER => has_tape,
         _ => true,
     };
     let parts: Vec<_> = PARTS.iter().filter(|p| there(p.0)).collect();
+    let all = parts.iter().fold(0, |all, p| all | p.0);
+    // (Few have these: a row only for who chooses everything.)
+    let seen = |part: i32| part != part::DEVELOPER || ctx.state.help_parts & part != 0;
+    let parts: Vec<_> = parts.into_iter().filter(|p| seen(p.0)).collect();
     let (says, news) = words(ctx, &ti.copy);
     let color = if news { t.sev_clear } else { t.text_muted };
     let says_h = ctx.ui.fonts.wrap(&ty::SMALL, &says, w - 40.0).len() as f32 * (ty::SMALL.size + 6.0);
@@ -137,12 +143,11 @@ fn send_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             ctx.state.help_parts ^= bit;
         }
         let nw = txt(ctx.ui, ty::BODY_STRONG, c.x + 72.0, row + 12.0, name, if on { t.text } else { t.text_muted });
-        let sx = c.x + 72.0 + f32::max(nw, 90.0) + 16.0;
+        let sx = c.x + 72.0 + f32::max(nw, 128.0) + 16.0;
         txta(ctx.ui, ty::SMALL, sx, row + 14.0, what, t.text_faint, Align::Left, c.r() - 20.0 - sx);
         row += 44.0;
     }
     divider(ctx.ui, c.x + 20.0, c.r() - 20.0, row);
-    let all = parts.iter().fold(0, |all, p| all | p.0);
     let chosen = ctx.state.help_parts & all;
     let (by, mut bx) = (row + 14.0, c.x + 20.0);
     let mut press = |ctx: &mut Ctx<'_>, id: &str, label: &str, kind: ButtonKind, icon: Icon| {
@@ -204,7 +209,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         return 0.0;
     }
     let ui = &mut *ctx.ui;
-    let record = if ti.active { "Stop recording" } else { "Record this session" };
+    let record = if ti.active { "Stop recording" } else { "Record now" };
     let send = "Make a copy to send";
     let (b1, b2, folder) = (button_width(ui, record, true), button_width(ui, send, true), 34.0);
     let buttons = b1 + b2 + folder + 16.0;
@@ -234,8 +239,8 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             ),
             CopyState::Failed(why) => ("The copy could not be made", why.clone(), t.sev_notice),
             CopyState::Idle => (
-                "Help improve the checks",
-                "Record a session and send a copy of it. The copy holds no chat, and names only if you want. Vigil sends nothing itself."
+                "Check recordings",
+                "A cheater was missed, or somebody was flagged wrongly? Record what the checks see, and send a copy. It holds no chat, and names only if you want."
                     .to_string(),
                 t.text_muted,
             ),
@@ -246,7 +251,8 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let lines = ui.fonts.wrap(&ty::CAPTION, &note, words).len() as f32;
     let text_h = 24.0 + lines * (ty::CAPTION.size + 5.0);
     let above = if beside { f32::max(76.0, text_h + 32.0) } else { text_h + 32.0 + 42.0 };
-    let h = above + 44.0;
+    let every_match = ctx.settings.find(EVERY_MATCH).map(|s| s.b());
+    let h = above + if every_match.is_some() { 88.0 } else { 44.0 };
     let c = Rect::new(x, y, w, h);
     card(ui, c, false, -1.0);
     let top = if beside { c.y + (above - text_h) * 0.5 } else { c.y + 16.0 };
@@ -263,7 +269,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         hash_id("record-tip"),
         &Rect::new(bx, by, b1, 32.0),
         format!(
-            "Records what Vigil sees: positions, hits, items and the chat. It stays on your computer. It stops by itself after {} minutes or \
+            "Records what Vigil sees: positions, hits, items, and the chat. It stays on your computer. It stops by itself after {} minutes or \
              {} MB; Settings \u{203a} Data changes that.",
             limit("data.recordMinutes"),
             limit("data.recordSize"),
@@ -288,16 +294,16 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         if ctx.state.copy_names {
             "Makes a small copy of your last recording, with the players' names. The chat is left out."
         } else {
-            "Makes a small copy of your last recording: names become Player1, Player2 and so on, and the chat is left out."
+            "Makes a small copy of your last recording: names become Player1, Player2, and so on, and the chat is left out."
         }
         .to_string(),
     );
     bx += b2 + 8.0;
     let at = Rect::new(bx, by + 1.0, 30.0, 30.0);
     if icon_button(ctx.ui, hash_id("record-folder"), at, Icon::Folder, "Open the folder with the recordings", false) {
-        let chosen = ctx.settings.find(storage::TRACES.0).map_or(String::new(), |s| s.text.clone());
+        let chosen = ctx.settings.find(storage::CHECKS.0).map_or(String::new(), |s| s.text.clone());
         let mut dir =
-            storage::place(std::path::Path::new(&host::data_directory(ctx.host)), &chosen, storage::TRACES.1).0;
+            storage::place(std::path::Path::new(&host::data_directory(ctx.host)), &chosen, storage::CHECKS.1).0;
         if let CopyState::Done(copy) = &ti.copy {
             dir = std::path::Path::new(copy).parent().map_or(dir, std::path::Path::to_path_buf);
         }
@@ -324,6 +330,18 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     );
     if toggle(ui, id, Rect::new(c.x + 20.0, ty_ + 6.0, 38.0, 22.0), names) {
         ctx.state.copy_names = !names;
+    }
+    if let Some(on) = every_match {
+        let y = ty_ + 44.0;
+        divider(ctx.ui, c.x + 20.0, c.r() - 20.0, y - 2.0);
+        let color = if on { t.text } else { t.text_muted };
+        let ww = txt(ctx.ui, ty::SMALL, c.x + 66.0, y + 9.0, "Record every match", color);
+        let sx = c.x + 66.0 + ww + 14.0;
+        let says = "By itself. The oldest make room for new ones.";
+        txta(ctx.ui, ty::CAPTION, sx, y + 10.0, says, t.text_faint, Align::Left, c.r() - 20.0 - sx);
+        if toggle(ctx.ui, hash_id("record-every"), Rect::new(c.x + 20.0, y + 6.0, 38.0, 22.0), on) {
+            ctx.settings.set_key(ctx.host, EVERY_MATCH, if on { 0.0 } else { 1.0 });
+        }
     }
     h + 14.0
 }

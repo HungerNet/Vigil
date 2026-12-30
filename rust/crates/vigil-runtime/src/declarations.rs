@@ -89,6 +89,10 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
+fn accent_names() -> Vec<String> {
+    vigil_ui::theme::accent_choices().iter().map(|(name, _)| (*name).to_string()).collect()
+}
+
 /// The interface's sounds: whether, which, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
@@ -96,14 +100,14 @@ fn register_sound_settings(s: &mut Settings) {
         "Interface sounds",
         0,
         names(&["Off", "On"]),
-        "Quiet sounds for alerts, the match briefing, saved profiles and errors.",
+        "Quiet sounds for alerts, the match briefing, saved profiles, and errors.",
     );
     s.meta(mode).group = "Sounds".into();
     let i = s.add_bool(
         "ui.clickSounds",
         "Click sounds",
         true,
-        "Buttons, switches and sliders in the menu, and opening and closing it.",
+        "Buttons, switches, and sliders in the menu, and opening and closing it.",
     );
     grp(s, i, "Sounds", false);
     let i = s.add_choice(
@@ -111,7 +115,7 @@ fn register_sound_settings(s: &mut Settings) {
         "Sounds for touches",
         0,
         names(&vigil_ui::sound::Pack::NAMES),
-        "Clicks, switches, sliders, opening and closing. Choosing one plays it.",
+        "Clicks, switches, sliders, opening, and closing. Choosing one plays it.",
     );
     grp(s, i, "Sounds", false);
     let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
@@ -125,10 +129,18 @@ fn register_sound_settings(s: &mut Settings) {
     grp(s, i, "Sounds", false);
     let i = s.add_float(
         "ui.soundVolume",
-        "Sound volume",
+        "Volume of touches",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
-        "Loudness of interface sounds, relative to your system volume.",
+        "Compared to your system volume.",
+    );
+    grp(s, i, "Sounds", false);
+    let i = s.add_float(
+        "ui.alertSoundVolume",
+        "Volume of alerts",
+        0.5,
+        range(0.05, 1.0, 0.05, 2, ""),
+        "Compared to your system volume.",
     );
     grp(s, i, "Sounds", false);
 }
@@ -220,9 +232,9 @@ fn register_utility_settings(s: &mut Settings) {
     let i = s.add_text("utilities.autoGlhf.message", "Message", b"glhf", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
-        "utilities.autoGlhf.delay",
+        "utilities.autoGlhf.wait",
         "Wait",
-        1000,
+        0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
         "How long after the match begins it is said. If you have left the match by then, it is not.",
     );
@@ -240,9 +252,9 @@ fn register_utility_settings(s: &mut Settings) {
     let i = s.add_text("utilities.autoGg.message", "Message", b"gg", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
-        "utilities.autoGg.delay",
+        "utilities.autoGg.wait",
         "Wait",
-        1000,
+        0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
         "How long after the announcement it is said. If you are back in the lobby by then, it is not.",
     );
@@ -318,8 +330,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.accent",
         "Accent",
         0,
-        names(&["Theme", "Iris", "Gold", "Mint", "Coral", "Violet", "Sky"]),
-        "Accent color used for focus, selection and charts. \"Theme\" keeps each theme's own signature color.",
+        accent_names(),
+        "Accent color used for focus, selection, and charts. \"Theme\" keeps each theme's own signature color.",
     );
     grp(s, i, "Appearance", false);
     let i = s.add_float(
@@ -396,7 +408,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Notification size",
         0,
         names(&["Compact", "Detailed"]),
-        "Compact: who, which check and why. Detailed: also the confidence of the last minute.",
+        "Compact: who, which check, and why. Detailed: also the confidence of the last minute.",
     );
     grp(s, i, "On screen", false);
     let i = s.add_choice(
@@ -404,7 +416,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Match briefing",
         1,
         names(&["Off", "On screen", "Screen and chat"]),
-        "Who to look out for when a match starts: confirmed, watched, flagged before or nicked.",
+        "Who to look out for when a match starts: confirmed, watched, flagged before, or nicked.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_key(
@@ -444,7 +456,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Accent hue",
         228.0,
         range(0.0, 360.0, 0.1, 1, "\u{B0}"),
-        "Hue of the accent color, used for focus, selection and charts.",
+        "Hue of the accent color, used for focus, selection, and charts.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -500,7 +512,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Corner radius",
         1.0,
         range(0.5, 1.5, 0.05, 2, "x"),
-        "Roundness of windows, cards and controls.",
+        "Roundness of windows, cards, and controls.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -550,8 +562,12 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Goes on while more evidence follows, up to a minute.",
     );
     grp(s, i, "Replays", false);
-    let i =
-        s.add_bool("data.matches", "Match history", true, "Your last 500 matches: server, length and who was flagged.");
+    let i = s.add_bool(
+        "data.matches",
+        "Match history",
+        true,
+        "Your last 500 matches: server, length, and who was flagged.",
+    );
     grp(s, i, "Data", false);
     register_utility_settings(s);
     register_identity_settings(s);
@@ -625,28 +641,28 @@ pub fn register_combat_setting(s: &mut Settings) {
 pub fn register_film_settings(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::FILMS,
-        "Record whole matches",
+        "Save matches as replays",
         false,
-        "Watch them again in Minecraft, from the Replays page: blocks, players and items. Stays on this computer.",
+        "Watch them again in Minecraft, from the Replays page. Stays on this computer.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
         crate::match_recorder::FILM_SMPS,
-        "Record on SMPs, too",
+        "Save SMPs, too",
         false,
         "Everything you see there, in parts of half an hour. SMPs are the ones under Servers.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
         crate::match_recorder::FILM_CHAT,
-        "Record the chat",
+        "Keep the chat in replays",
         false,
         "Private messages too, so think before you share one.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_float(
         crate::match_recorder::FILM_ROOM,
-        "Room for whole matches",
+        "Room for replays",
         crate::match_recorder::USUAL_FILM_ROOM,
         range(64.0, 8192.0, 64.0, 0, " MB"),
         "The oldest ones are deleted when this is full.",
@@ -656,9 +672,9 @@ pub fn register_film_settings(s: &mut Settings) {
 
 /// Where the larger files go.
 pub fn register_storage_settings(s: &mut Settings) {
-    use vigil_formats::storage::{CARDS, EXPORTS, FILMS, TRACES};
+    use vigil_formats::storage::{CARDS, CHECKS, EXPORTS, REPLAYS};
     let all =
-        [(FILMS, "Whole matches"), (TRACES, "Recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
+        [(REPLAYS, "Replays"), (CHECKS, "Check recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
     for ((key, _), label) in all {
         let i = s.add_text(key, label, b"", "");
         grp(s, i, "Storage", false);
@@ -669,19 +685,19 @@ pub fn register_storage_settings(s: &mut Settings) {
 pub fn register_recorder_setting(s: &mut Settings) {
     let i = s.add_bool(
         crate::match_recorder::SETTING,
-        "Record my matches",
+        "Record every match",
         false,
-        "Records each Hypixel match, to help improve the beta checks. Stays on this computer; holds player names and chat.",
+        "What the checks see in each match, to help improve them. Stays on this computer; holds player names and chat.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let i = s.add_float(
         crate::match_recorder::ROOM,
-        "Room for recorded matches",
+        "Room for matches",
         crate::match_recorder::USUAL_ROOM,
         range(256.0, 20480.0, 256.0, 0, " MB"),
         "The oldest recorded matches are deleted when this is full. Recordings you started yourself stay.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
 }
 
 /// What Discord may show of the game (`game/presence.rs`). Nothing, until the player wants it.
@@ -690,7 +706,7 @@ fn register_discord_settings(s: &mut Settings) {
         presence::ON,
         "Show Vigil on Discord",
         false,
-        "Your Discord profile shows that you play with Vigil, your Minecraft version and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
+        "Your Discord profile shows that you play with Vigil, your Minecraft version, and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
     );
     grp(s, on, "Discord", false);
     let i = s.add_bool(
@@ -738,7 +754,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         range(10.0, 720.0, 10.0, 0, " min"),
         "A recording stops after this time.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let i = s.add_float(
         crate::match_recorder::SIZE,
         "Largest recording",
@@ -746,7 +762,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         range(64.0, 8192.0, 64.0, 0, " MB"),
         "A recording stops at this size. A minute takes 1 to 2 MB.",
     );
-    grp(s, i, "Recordings", false);
+    grp(s, i, "Check recordings", false);
     let h = "Suspect Highlight";
     let i = s.add_bool("highlight.enabled", "Suspect Highlight", true, "Outlines suspicious players. Only you see it.");
     grp(s, i, h, false);
@@ -787,8 +803,8 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "Run outside Hypixel",
         false,
         if crate::names::is_modern() {
-            "Observe on other servers too. There Vigil cannot know what is a match: the checks begin with the first hit between two players, and \
-             end when you change the world or the server."
+            "Observe on other servers too. The checks begin when the match does or with the first hit between two players, and end with the \
+             match or when you change the world."
         } else {
             "Allow Vigil to observe on servers other than hypixel.net. Game-context detection is tuned for Hypixel's \
              scoreboards."
@@ -825,9 +841,9 @@ pub fn register_runtime_settings(s: &mut Settings) {
     register_discord_settings(s);
     s.add_bool(
         "diagnostics.recordTape",
-        "Record the runtime tape",
+        "Developer recording",
         false,
-        "Record the runtime's boundary to the tapes folder (at most 10 minutes or 256 MB; contains names and chat). \
+        "Record the runtime's boundary to the folder developer recordings (at most 10 minutes or 256 MB; contains names and chat). \
          Read at start.",
     );
 }

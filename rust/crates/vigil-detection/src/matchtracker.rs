@@ -27,7 +27,7 @@ pub fn game_phase_name(p: GamePhase) -> &'static str {
 
 /// End-of-game announcements; player chat (`Name: winner: me`) never matches.
 pub fn matches_game_end(clean_line: &[u8]) -> bool {
-    const TRIGGERS: [&[u8]; 8] = [
+    const TRIGGERS: [&[u8]; 14] = [
         b"1st killer",
         b"reward summary",
         b"winner:",
@@ -36,6 +36,13 @@ pub fn matches_game_end(clean_line: &[u8]) -> bool {
         b"winners -",
         b"victory!",
         b"game over!",
+        // (Hypixel's Duels say this at once, and "Reward Summary" some seconds later.)
+        b"winner!",
+        b"winning team:",
+        b"winning team -",
+        b"1st place:",
+        b"1st place -",
+        b" - damage dealt - ",
     ];
     if clean_line.is_empty() {
         return false;

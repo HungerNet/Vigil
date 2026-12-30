@@ -170,7 +170,7 @@ impl TriggerBot {
             0.85,
             fmt!("Hit %d times in a row after %d ms, a tick more or less", such, middle as i32 * 50),
             fmt!(
-                "%d of the last %d pauses between two hits were no more than 50 ms shorter or longer than usual. Hands are now and then early, late or beside.",
+                "%d of the last %d pauses between two hits were no more than 50 ms shorter or longer than usual. Hands are now and then early, late, or beside.",
                 such,
                 ROW as i32
             ),

@@ -137,7 +137,7 @@ impl CheckImpl for BreachSwap {
             if likely <= NOT_BY_HAND / 10.0 { 1.0 } else { 0.85 },
             fmt!("Took the mace for a hit for exactly %.0f ms, again and again", held),
             fmt!(
-                "At %d of the last %d hits the mace came, hit and was gone after exactly the same moments. Quick hands are quick, but never equally quick every time.",
+                "At %d of the last %d hits the mace came, hit, and was gone after exactly the same moments. Quick hands are quick, but never equally quick every time.",
                 alike,
                 all
             ),

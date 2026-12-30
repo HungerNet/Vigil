@@ -472,7 +472,7 @@ pub fn themes() -> [Theme; 9] {
 }
 
 /// The accent choices (index 0 = theme default, its color unused).
-pub fn accent_choices() -> [(&'static str, Color); 7] {
+pub fn accent_choices() -> [(&'static str, Color); 16] {
     [
         ("Theme", Color::black()),
         ("Iris", h(0x8FA8FF)),
@@ -481,6 +481,15 @@ pub fn accent_choices() -> [(&'static str, Color); 7] {
         ("Coral", h(0xFF8A73)),
         ("Violet", h(0xB48CFF)),
         ("Sky", h(0x5EB8FF)),
+        ("Teal", h(0x2FD6C8)),
+        ("Lime", h(0xB5E04C)),
+        ("Lemon", h(0xFFE066)),
+        ("Orange", h(0xFFA247)),
+        ("Red", h(0xFF5F6D)),
+        ("Rose", h(0xFF85A8)),
+        ("Pink", h(0xF58BE4)),
+        ("Blue", h(0x5C86FF)),
+        ("Silver", h(0xC3CBD9)),
     ]
 }
 

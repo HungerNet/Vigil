@@ -12,7 +12,7 @@ What is still to do, in this order. What is done: [HISTORY.md](docs/HISTORY.md).
 | B2 | Reference tests that serve today's Vigil instead of the C++ code | **Done**: how they work is in [VALIDATION.md](docs/VALIDATION.md) |
 | B3 | Technical debt: leftover settings in `config.json`; settings changed during a trace; a clipboard that tests can use (**done**). The probe game required on GitHub ([TECH_DEBT.md](docs/TECH_DEBT.md)) | It has been stable there for a while |
 | C1 | Longer runs for what only collected evidence so far: shield breaking, lunges, hits into the past, a longer reach | **Done**: all alert but the longer reach, and honest play stays silent ([TRIED_AGAINST.md](docs/TRIED_AGAINST.md)) |
-| C2 | AutoClicker for modern combat, NoSlow and FastEat by the items' own times | **Done, without a new check**: NoSlow goes by them already; modern clicks look like a hand's, and those that wait for the weapon are TriggerBot's; FastEat works only on a server that is a 1.8, and waits for a recording of one |
+| C2 | AutoClicker for modern combat, NoSlow, and FastEat by the items' own times | **Done, without a new check**: NoSlow goes by them already; modern clicks look like a hand's, and those that wait for the weapon are TriggerBot's; FastEat works only on a server that is a 1.8, and waits for a recording of one |
 | C3 | Reach in newer versions: remember far hits for longer | Known how often honest players do it, from many more real matches |
 
 ## Needs people
@@ -25,7 +25,7 @@ What is still to do, in this order. What is done: [HISTORY.md](docs/HISTORY.md).
 
 ## Later
 
-* ElytraFly, Step and Phase as part of Fly; FastEat and FastBow on servers that are a 1.8; attribute swapping. What gives each away: [DETECTION_FRAMEWORK.md](docs/DETECTION_FRAMEWORK.md).
+* ElytraFly, Step, and Phase as part of Fly; FastEat and FastBow on servers that are a 1.8; attribute swapping. What gives each away: [DETECTION_FRAMEWORK.md](docs/DETECTION_FRAMEWORK.md).
 * More limits of their own for each set of combat rules, and for opponents who play another version.
 * Vigil Inject writes the line for Java into a launcher by itself, after asking.
 
@@ -33,7 +33,7 @@ What is still to do, in this order. What is done: [HISTORY.md](docs/HISTORY.md).
 
 1. Stun slams and attribute swapping by hand are allowed on some servers. Does a profile say what its server allows?
 2. Do Records and history stay one list for all servers, or one for each?
-3. **Modrinth and CurseForge.** Modrinth forbids mods with unfair advantages. Whether Fast Buy, the denickers and the highlight count is to be asked first. Until then: GitHub.
+3. **Modrinth and CurseForge.** Modrinth forbids mods with unfair advantages. Whether Fast Buy, the denickers, and the highlight count is to be asked first. Until then: GitHub.
 4. **A signature for Windows.** SignPath Foundation is free for open source, and accepts programs that load themselves into others; it wants a known project and two-factor sign-in for everyone with
    write access. Certum costs about 49 euros a year. A certificate for hundreds of dollars was decided against. A signature does not end the warning at once either.
 

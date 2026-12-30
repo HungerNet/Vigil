@@ -3,14 +3,15 @@
 
 use vigil_detection::marks::MarkKind;
 use vigil_ui::anim::motion;
-use vigil_ui::cpp::{clampi, maxf};
+use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
 use vigil_ui::gfx::Rect;
 use vigil_ui::icons::{Icon, draw_icon, draw_logo};
+use vigil_ui::sound::Sound;
 use vigil_ui::theme::themes;
 use vigil_ui::widgets::{
-    ButtonKind, begin_scroll, button, button_width, card, end_scroll, hash_id, hash_id_seed, icon_button, keycap,
-    keycap_width, scroll_to_flash, section_header,
+    ButtonKind, begin_scroll, button, button_width, card, empty_state, end_scroll, hash_id, hash_id_seed, icon_button,
+    keycap, keycap_width, scroll_to_flash, section_header, segmented, slider, text_field, toggle,
 };
 
 use crate::common::{page_header, page_purpose};
@@ -21,7 +22,7 @@ use crate::overlay_editor;
 use crate::pages::{appearance, servers};
 use crate::rows::{setting_row, setting_row_height};
 use crate::settings::{Setting, SettingType};
-use crate::state::{Ctx, MarkEdit, Page, lh, s, txt, txta};
+use crate::state::{Ctx, MarkEdit, Page, lh, preview, s, txt, txta};
 
 struct Section {
     /// What the tabs from this one on are about.
@@ -94,7 +95,7 @@ const SECTIONS: [Section; 18] = [
         name: "Accessibility",
         icon: Icon::Accessibility,
         groups: &["Accessibility"],
-        blurb: "Motion, contrast and keyboard focus.",
+        blurb: "Motion, contrast, and keyboard focus.",
     },
     Section {
         over: None,
@@ -126,10 +127,10 @@ const SECTIONS: [Section; 18] = [
     },
     Section {
         over: None,
-        name: "Recordings",
+        name: "Check recordings",
         icon: Icon::Clock,
-        groups: &["Recordings"],
-        blurb: "For finding faults in Vigil. Start one on the Status page.",
+        groups: &["Check recordings"],
+        blurb: "What the checks see, to find out why they missed somebody or were wrong. Start one on the Help page.",
     },
     Section {
         over: Some("MORE"),
@@ -220,6 +221,7 @@ pub fn reveal_setting(ctx: &mut Ctx<'_>, key: &str) {
     if st.advanced {
         ctx.state.show_advanced = true;
     }
+    ctx.state.settings_search.clear();
     ctx.state.focus_setting = key.to_string();
     ctx.state.focus_at = ctx.ui.time;
 }
@@ -415,6 +417,81 @@ fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
 }
 
 /// Where the notifications and cards appear in the game: they are dragged there.
+/// What the menu is made of, to hear what each of it sounds like, with the sounds off as well.
+fn sounds_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let t = ctx.ui.th();
+    let (c, left, gap) = (Rect::new(x, y, w, 0.0), x + 22.0, 10.0);
+    let touches = [("Button", Sound::Click), ("Open", Sound::Open), ("Close", Sound::Close)];
+    let alerts = [
+        ("Alert", Sound::Notify),
+        ("Briefing", Sound::Briefing),
+        ("Confirmed", Sound::Confirm),
+        ("Saved", Sound::Saved),
+        ("Error", Sound::Error),
+    ];
+    // The buttons go into as many lines as they need.
+    let mut places: Vec<(&str, Sound, Rect)> = Vec::new();
+    let (top, mut heads) = (y + 44.0, [0.0; 2]);
+    let mut at = (left, top + 22.0);
+    for (i, group) in [&touches[..], &alerts[..]].into_iter().enumerate() {
+        heads[i] = at.1 - 20.0;
+        for &(label, sound) in group {
+            let bw = button_width(ctx.ui, label, false);
+            if at.0 > left && at.0 + bw > c.r() - 22.0 {
+                at = (left, at.1 + 42.0);
+            }
+            places.push((label, sound, Rect::new(at.0, at.1, bw, 34.0)));
+            at.0 += bw + gap;
+        }
+        // (A switch, a choice, and a slider, below the buttons of touches.)
+        at = (left, at.1 + if i == 0 { 42.0 + 34.0 + 34.0 } else { 34.0 });
+    }
+    let c = Rect { h: at.1 + 18.0 - y, ..c };
+    card(ctx.ui, c, false, -1.0);
+    section_header(ctx.ui, left, y + 18.0, "TRY THEM", "");
+    let outside = ctx.ui.heard.take();
+    let ui = &mut *ctx.ui;
+    for (head, at) in ["Touches", "Alerts"].into_iter().zip(heads) {
+        txt(ui, ty::SMALL, left, at, head, t.text_muted);
+    }
+    let mut heard = None;
+    for &(label, sound, rc) in &places {
+        if button(ui, hash_id_seed(label, 8181), rc, label, ButtonKind::Secondary, None) {
+            heard = Some(sound);
+        }
+    }
+    let cy = places[touches.len() - 1].2.b() + 8.0 + 17.0;
+    let state = |name| hash_id_seed(name, 8282);
+    let on = *ui.value(state("switch"), 1.0) > 0.5;
+    if toggle(ui, hash_id("try-switch"), Rect::new(left, cy - 12.0, 44.0, 24.0), on) {
+        *ui.value(state("switch"), 1.0) = if on { 0.0 } else { 1.0 };
+    }
+    let mut choice = *ui.value(state("choice"), 0.0) as i32;
+    let choices = ["One", "Two"].map(String::from);
+    segmented(ui, hash_id("try-choice"), Rect::new(left + 62.0, cy - 15.0, 120.0, 30.0), &choices, &mut choice);
+    *ui.value(state("choice"), 0.0) = choice as f32;
+    let mut at = f64::from(*ui.value(state("slider"), 0.5));
+    let long = minf(200.0, c.r() - 22.0 - (left + 204.0));
+    slider(
+        ui,
+        hash_id("try-slider"),
+        Rect::new(left + 204.0, cy - 10.0, long, 20.0),
+        &mut at,
+        0.0,
+        1.0,
+        0.1,
+        0.5,
+        false,
+    );
+    *ui.value(state("slider"), 0.5) = at as f32;
+    let touched = ui.heard.take();
+    ui.heard = outside;
+    if let Some(sound) = heard.or(touched) {
+        preview(ctx.settings, sound);
+    }
+    c.h + 14.0
+}
+
 fn overlay_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let c = Rect::new(x, y, w, 76.0);
@@ -540,7 +617,7 @@ fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         ty::SMALL,
         c.x + 22.0,
         c.y + 66.0,
-        "Listed, but no evidence, alerts or highlight.",
+        "Listed, but no evidence, alerts, or highlight.",
         t.text_muted,
         Align::Left,
         c.w - 44.0,
@@ -689,7 +766,7 @@ fn about(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
     yy += 54.0;
     let paras = [
         "Vigil compares how the players around you play with what vanilla Minecraft allows. Every alert comes with its evidence: what was measured, and the limit.",
-        "Vigil has no analytics, telemetry or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Updates. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
+        "Vigil has no analytics, telemetry, or usage tracking and never reports anyone on its own. It contacts the network for the identity tools you enable (Mojang's public profile service and, with your key, Bordic; only for nicked players), and GitHub for what is switched on under Updates. If you show Vigil on Discord, the Discord app on this computer is told what you share.",
         "Typography: Inter, by Rasmus Andersson and the Inter Project Authors, used under the SIL Open Font License 1.1.",
     ];
     let ui = &mut *ctx.ui;
@@ -734,6 +811,7 @@ fn tabs(ctx: &mut Ctx<'_>, nav: Rect) {
         let (clicked, h, _) = ui.pressable(hash_id_seed(sec.name, 1212), &rc);
         if clicked {
             ctx.state.settings_section = i as i32;
+            ctx.state.settings_search.clear();
         }
         let sel = ctx.state.settings_section == i as i32;
         if h && !sel {
@@ -747,13 +825,95 @@ fn tabs(ctx: &mut Ctx<'_>, nav: Rect) {
     end_scroll(ctx.ui, sid, nav, end);
 }
 
+/// Whether each word is somewhere in one of these texts.
+fn says(query: &str, texts: &[&str]) -> bool {
+    let all = texts.join(" ").to_lowercase();
+    query.to_lowercase().split_whitespace().all(|word| all.contains(word))
+}
+
+/// The sections and settings that have these words, each setting as it is in its own section.
+fn found(ctx: &mut Ctx<'_>, query: &str, panel: Rect) {
+    let t = ctx.ui.th();
+    let sections: Vec<usize> =
+        (0..SECTIONS.len()).filter(|&i| says(query, &[SECTIONS[i].name, SECTIONS[i].blurb])).collect();
+    // (Those of the checks and the utilities have pages of their own; the keys, the theme, and the accent have other rows.)
+    let elsewhere = |st: &Setting| {
+        st.group.is_empty()
+            || st.ty == SettingType::Key
+            || matches!(st.group.as_str(), "Utilities" | "Identity" | "Theme editor")
+            || matches!(st.key.as_str(), "ui.theme" | "ui.accent")
+            || st.key.starts_with("checks.")
+            || st.key.starts_with("servers.")
+    };
+    let rows: Vec<usize> = (0..ctx.settings.all().len())
+        .filter(|&i| {
+            let st = ctx.settings.get(i);
+            !elsewhere(st) && says(query, &[&st.label, &st.tooltip, &st.group])
+        })
+        .collect();
+    if sections.is_empty() && rows.is_empty() {
+        card(ctx.ui, panel, false, -1.0);
+        let body = "The checks and the utilities have their settings on their own pages.";
+        empty_state(ctx.ui, panel, Icon::Search, "Nothing found", body);
+        return;
+    }
+    let sid = hash_id("settings-found");
+    let off = begin_scroll(ctx.ui, sid, panel);
+    let (mut y, w) = (panel.y + off, panel.w - 8.0);
+    for i in sections {
+        let sec = &SECTIONS[i];
+        let rc = Rect::new(panel.x, y, w, 52.0);
+        card(ctx.ui, rc, false, -1.0);
+        let (clicked, h, _) = ctx.ui.pressable(hash_id_seed(sec.name, 1313), &rc);
+        let ui = &mut *ctx.ui;
+        if h {
+            ui.r.round_rect(rc, t.radius_card, t.surface_hover.alpha(0.7));
+        }
+        draw_icon(&mut ui.r, sec.icon, rc.x + 20.0, rc.cy() - 9.0, 18.0, t.accent, 1.6);
+        txt(ui, ty::BODY_STRONG, rc.x + 52.0, rc.y + 8.0, sec.name, t.text);
+        txta(ui, ty::SMALL, rc.x + 52.0, rc.y + 28.0, sec.blurb, t.text_muted, Align::Left, rc.w - 90.0);
+        draw_icon(&mut ui.r, Icon::ChevronRight, rc.r() - 30.0, rc.cy() - 7.0, 14.0, t.text_faint, 1.6);
+        if clicked {
+            ctx.state.settings_section = i as i32;
+            ctx.state.settings_search.clear();
+        }
+        y += rc.h + 10.0;
+    }
+    let mut groups: Vec<String> = Vec::new();
+    for &i in &rows {
+        let group = &ctx.settings.get(i).group;
+        if !groups.contains(group) {
+            groups.push(group.clone());
+        }
+    }
+    for g in groups {
+        let of: Vec<usize> = rows.iter().copied().filter(|&i| ctx.settings.get(i).group == g).collect();
+        y += rows_card(ctx, &g, "", &of, panel.x, y, w);
+    }
+    end_scroll(ctx.ui, sid, panel, y - (panel.y + off));
+}
+
 pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let t = ctx.ui.th();
     let top = page_header(ctx.ui, area, "Settings", page_purpose(Page::Settings));
     let nav = Rect::new(area.x, top, 212.0, area.b() - top);
     ctx.state.settings_section = clampi(ctx.state.settings_section, 0, SECTIONS.len() as i32 - 1);
 
-    tabs(ctx, nav);
+    // (Whatever leads to another section ends the search.)
+    if ctx.state.settings_section_seen != ctx.state.settings_section {
+        ctx.state.settings_search.clear();
+        ctx.state.settings_section_seen = ctx.state.settings_section;
+    }
+    let field = Rect::new(nav.x, nav.y, nav.w - 8.0, 32.0);
+    let id = hash_id("settings-search");
+    let mut query = std::mem::take(&mut ctx.state.settings_search);
+    text_field(ctx.ui, id, field, &mut query, "Find a setting", Icon::Search, false, 40);
+    ctx.state.settings_search = query.clone();
+    tabs(ctx, Rect::new(nav.x, nav.y + 42.0, nav.w, nav.h - 42.0));
+    if !query.trim().is_empty() {
+        found(ctx, &query, Rect::new(nav.r() + 16.0, top, area.r() - nav.r() - 16.0, area.b() - top));
+        return;
+    }
 
     let sec = &SECTIONS[ctx.state.settings_section as usize];
     let panel = Rect::new(nav.r() + 16.0, top, area.r() - nav.r() - 16.0, area.b() - top);
@@ -789,6 +949,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         y += group_card(ctx, g, panel.x, y, w);
         if *g == "On screen" {
             y += overlay_card(ctx, panel.x, y, w);
+        }
+        if *g == "Sounds" {
+            y += sounds_card(ctx, panel.x, y, w);
         }
         if *g == "Your servers" {
             y += servers::draw(ctx, panel.x, y, w);

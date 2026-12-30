@@ -181,7 +181,7 @@ impl Body {
     /// From [`Body::numbers`]. Nothing of a player is negative or that large.
     pub(crate) fn of(numbers: [f64; 6], flags: u8, hurt_by: HurtBy) -> Result<Body, String> {
         if let Some(v) = numbers.iter().find(|v| !(0.0..=1000.0).contains(*v)) {
-            return Err(format!("bodies: {v} is no size, reach or speed"));
+            return Err(format!("bodies: {v} is no size, reach, or speed"));
         }
         let [eye, half_width, height, reach, margin, use_speed] = numbers;
         Ok(Body {

@@ -1,7 +1,7 @@
 //! 1.21.11 and later, with the numbers of [`Numbers`]. What is also written in another way there, the protocol's number tells ([`V26_1_2`]).
 
 use super::numbers::Numbers;
-use super::voice::{Comes, Control, Heard, Link, VIEWER, Voice, WINDOW};
+use super::voice::{Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW};
 use super::wire::{Packet, Read, varint};
 use std::io;
 use vigil_formats::film::{self, Act, Head, Item, Look, Place, Section, Sign, Thing};
@@ -14,6 +14,7 @@ const V26_4: u64 = 778;
 
 /// What flies, and points where it flies.
 const ARROWS: [&str; 3] = ["arrow", "spectral_arrow", "trident"];
+const SLOWED: [&str; 6] = ["egg", "ender_pearl", "experience_bottle", "lingering_potion", "snowball", "splash_potion"];
 const THROWN: [&str; 16] = [
     "breeze_wind_charge",
     "dragon_fireball",
@@ -47,6 +48,7 @@ pub struct New {
     /// The kinds of things that fly, and of these the ones that point.
     thrown: Vec<u8>,
     arrows: Vec<u8>,
+    slowed: Vec<u8>,
 }
 
 impl New {
@@ -62,7 +64,8 @@ impl New {
             known.filter_map(|(i, _)| u8::try_from(i).ok()).collect::<Vec<u8>>()
         };
         let (arrows, thrown) = (kinds(&ARROWS), kinds(&THROWN));
-        Some(New { n, low: head.low, world, from, high, sky, thrown, arrows })
+        let slowed = kinds(&SLOWED);
+        Some(New { n, low: head.low, world, from, high, sky, thrown, arrows, slowed })
     }
 
     fn p(&self, name: &'static str) -> Packet {
@@ -70,12 +73,17 @@ impl New {
     }
 
     fn stack(&self, p: Packet, item: &Item, name: &[u8], lore: &[&[u8]]) -> Packet {
+        self.stacked(p, 1, item, name, lore)
+    }
+
+    /// So many of an item.
+    fn stacked(&self, p: Packet, n: u8, item: &Item, name: &[u8], lore: &[&[u8]]) -> Packet {
         if item.id < 1 {
             return p.var(0);
         }
         let more = [!name.is_empty(), !lore.is_empty(), item.color.is_some(), item.shines];
         let part = |name: &str| self.n.number(&format!("component {name}"));
-        let mut p = p.var(1).var(item.id).var(more.iter().filter(|m| **m).count() as i32).var(0);
+        let mut p = p.var(i32::from(n)).var(item.id).var(more.iter().filter(|m| **m).count() as i32).var(0);
         if !name.is_empty() {
             p = p.var(part("custom_name")).line(name);
         }
@@ -131,14 +139,14 @@ impl New {
     }
 
     /// Where somebody is, how fast they are, and which way they look.
-    fn stands(p: Packet, place: Place, yaw: f64, pitch: f64) -> Packet {
+    fn stands(p: Packet, place: Place, speed: [f64; 3], yaw: f64, pitch: f64) -> Packet {
         let p = place.pos().iter().fold(p, |p, v| p.double(*v));
-        p.double(0.0).double(0.0).double(0.0).float(yaw as f32).float(pitch as f32)
+        speed.iter().fold(p, |p, v| p.double(*v)).float(yaw as f32).float(pitch as f32)
     }
 
-    fn moved(&self, id: i32, place: Place, (yaw, pitch): (f64, f64), ground: bool) -> Vec<Packet> {
+    fn moved(&self, id: i32, place: Place, (yaw, pitch): (f64, f64), speed: [f64; 3], ground: bool) -> Vec<Packet> {
         // (Nothing of it is relative to where they were.)
-        let p = New::stands(self.p("teleport_entity").var(id), place, yaw, pitch).int(0).yes(ground);
+        let p = New::stands(self.p("teleport_entity").var(id), place, speed, yaw, pitch).int(0).yes(ground);
         vec![p, self.p("rotate_head").var(id).angle(yaw)]
     }
 
@@ -240,7 +248,14 @@ impl Voice for New {
         vec![self.p("player_abilities").byte(7).float(0.08).float(0.1)]
     }
     fn go(&self, to: Place) -> Packet {
-        New::stands(self.p("player_position").var(1), to, f64::from(to.yaw) / 100.0, f64::from(to.pitch) / 100.0).int(0)
+        New::stands(
+            self.p("player_position").var(1),
+            to,
+            [0.0; 3],
+            f64::from(to.yaw) / 100.0,
+            f64::from(to.pitch) / 100.0,
+        )
+        .int(0)
     }
     fn hand(&self, slot: i16) -> Packet {
         self.p("set_held_slot").var(i32::from(slot))
@@ -328,12 +343,12 @@ impl Voice for New {
         sign.lines.iter().fold(p, |p, line| p.string(line)).byte(0).byte(0)
     }
 
-    fn thing(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Option<Vec<Packet>> {
+    fn thing(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Option<Vec<Packet>> {
         let name = *self.n.kinds.get(usize::from(thing.kind))?;
         let mut uuid = *b"VigilT\x40\0\x80\0\0\0\0\0\0\0";
         uuid[12..].copy_from_slice(&id.to_be_bytes());
-        let turn = self.turns(thing, place, speed);
-        let mut all = vec![self.added(id, uuid, i32::from(thing.kind), place, turn, speed)];
+        let turn = self.turns(thing, place, flight.way);
+        let mut all = vec![self.added(id, uuid, i32::from(thing.kind), place, turn, flight.step)];
         // (It is where the film says, and does not fall by itself.)
         let mut data = self.data(self.p("set_entity_data").var(id), "gravity").yes(true);
         if name == "item" {
@@ -342,8 +357,13 @@ impl Voice for New {
         all.push(data.byte(255));
         Some(all)
     }
-    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Vec<Packet> {
-        self.moved(id, place, self.turns(thing, place, speed), false)
+    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Vec<Packet> {
+        self.moved(id, place, self.turns(thing, place, flight.way), flight.step, false)
+    }
+    fn thing_goes_on(&self, id: i32, thing: &Thing, step: [f64; 3]) -> Packet {
+        // (The air slows these before they move.)
+        let slowed = self.slowed.contains(&thing.kind);
+        self.p("set_entity_motion").var(id).speed(step.map(|v| if slowed { v / 0.99 } else { v }))
     }
     fn flies(&self, thing: &Thing) -> bool {
         self.thrown.contains(&thing.kind) || self.arrows.contains(&thing.kind)
@@ -367,7 +387,7 @@ impl Voice for New {
         ]
     }
     fn moves(&self, id: i32, place: Place) -> Vec<Packet> {
-        self.moved(id, place, (f64::from(place.yaw) / 100.0, f64::from(place.pitch) / 100.0), true)
+        self.moved(id, place, (f64::from(place.yaw) / 100.0, f64::from(place.pitch) / 100.0), [0.0; 3], true)
     }
     fn looks(&self, id: i32, flags: u8) -> Packet {
         self.looks_like(id, flags, false)
@@ -411,18 +431,19 @@ impl Voice for New {
         self.p("container_close").var(i32::from(WINDOW))
     }
 
-    fn control(&self, slot: i16, what: Control, name: &[u8]) -> Packet {
+    fn control(&self, slot: i16, what: Control, name: &[u8], n: u8) -> Packet {
         let item = match what {
             Control::Players => "compass",
             Control::Slower => "slime_ball",
             Control::Jump => "arrow",
-            Control::Pause => "gray_dye",
-            Control::Play => "lime_dye",
+            // (The colour says how it is, as a lamp does, and the name what a press does.)
+            Control::Runs => "lime_dye",
+            Control::Stands => "red_dye",
             Control::Faster => "sugar",
             Control::Evidence => "book",
         };
         let item = Item { id: self.n.number(&format!("item {item}")), ..Item::default() };
-        self.stack(self.p("container_set_slot").var(0).var(0).short(36 + slot), &item, name, &[])
+        self.stacked(self.p("container_set_slot").var(0).var(0).short(36 + slot), n, &item, name, &[])
     }
     fn nothing_at_the_pointer(&self) -> Option<Packet> {
         Some(self.p("set_cursor_item").var(0))

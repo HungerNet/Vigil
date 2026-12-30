@@ -1,7 +1,7 @@
 //! One viewer: joins, flies about in the film, and has its controls in the hand. What is said to the game for that, its version decides
 //! ([`Voice`]).
 
-use super::voice::{self, Comes, Control, Heard, Link, VIEWER, Voice, WINDOW, ended};
+use super::voice::{self, Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW, ended};
 use super::wire::{self, Packet, Read};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
@@ -32,6 +32,9 @@ const LEAD: f64 = 5.0 * 20.0;
 /// The game says a held button again every 200 ms: that is one press.
 const ONE_PRESS: Duration = Duration::from_millis(230);
 
+/// For so many steps a thing flies on by itself before the game is told again where it is: a second.
+const STEPS_ALONE: u32 = 20;
+
 const PLAYERS: i16 = 0;
 const SLOWER: i16 = 2;
 const BACK: i16 = 3;
@@ -58,6 +61,14 @@ pub fn serve(stream: TcpStream, film: &Film, voice: &dyn Voice, stop: &AtomicBoo
     result
 }
 
+/// A thing as the game was told of it last, and for how many steps it was not told where that is.
+#[derive(Clone, Copy, Debug)]
+struct Shown {
+    place: Place,
+    flight: Flight,
+    steps: u32,
+}
+
 struct Session<'f> {
     stream: TcpStream,
     film: &'f Film,
@@ -73,8 +84,8 @@ struct Session<'f> {
     middle: Option<(i32, i32)>,
     /// What each actor is shown as; `None`: not at all.
     shown: Vec<Option<(Place, Look)>>,
-    /// Which things are shown, and where.
-    things: BTreeMap<usize, Place>,
+    /// Which things are shown, where, and how they go on.
+    things: BTreeMap<usize, Shown>,
     /// Whose eyes the viewer sees through.
     through: Option<usize>,
     at: [f64; 3],
@@ -364,20 +375,35 @@ impl<'f> Session<'f> {
             if t.from > now {
                 break;
             }
-            let place = if t.here(now) { t.place(now) } else { Place::default() };
+            let place = if t.here(now) { t.place_at(self.now) } else { Place::default() };
             if !t.here(now) || !near(&place) {
                 if self.things.remove(&i).is_some() {
                     self.send_all(self.voice.goes(THINGS + i as i32, None))?;
                 }
                 continue;
             }
-            match self.things.insert(i, place) {
+            let flight = self.flight_of(t);
+            let steps = self.things.get(&i).map_or(0, |s| s.steps + 1);
+            match self.things.insert(i, Shown { place, flight, steps }) {
                 None => {
-                    if !self.spawn_thing(i, t, place)? {
+                    if !self.spawn_thing(i, t, place, flight)? {
                         self.things.remove(&i);
                     }
                 }
-                Some(before) if before != place => self.move_thing(i, place)?,
+                // The game draws a new place at once, in the middle of its own way there: what flies on is told its speed only.
+                Some(was)
+                    if was.steps < STEPS_ALONE
+                        && self.voice.flies(&t.thing)
+                        && flight.step != [0.0; 3]
+                        && was.flight.leads(was.place, place) =>
+                {
+                    // (Each time: the game slows it by itself.)
+                    self.send(self.voice.thing_goes_on(THINGS + i as i32, &t.thing, flight.step))?;
+                }
+                Some(was) if (was.place, was.flight) != (place, flight) => {
+                    self.things.insert(i, Shown { place, flight, steps: 0 });
+                    self.move_thing(i, place, flight)?;
+                }
                 Some(_) => {}
             }
         }
@@ -396,30 +422,35 @@ impl<'f> Session<'f> {
             .things
             .iter()
             .map(|(i, p)| (*i, *p))
-            .filter(|(i, _)| self.voice.flies(&self.film.things[*i].thing))
+            .filter(|(i, s)| s.flight.step != [0.0; 3] || self.voice.flies(&self.film.things[*i].thing))
             .collect();
-        flying.into_iter().try_for_each(|(i, place)| self.move_thing(i, place))
+        flying.into_iter().try_for_each(|(i, Shown { place, flight, .. })| {
+            let flight = Flight { step: [0.0; 3], ..flight };
+            self.things.insert(i, Shown { place, flight, steps: 0 });
+            self.move_thing(i, place, flight)
+        })
     }
 
-    /// How far it goes in a tick from now on: an arrow points that way.
-    fn speed_of(&self, t: &ThingSeen) -> [f64; 3] {
-        let now = self.now as u32;
-        let next = t.places.partition_point(|p| p.0 <= now);
-        let (Some((_, from)), Some((tick, to))) = (next.checked_sub(1).map(|i| t.places[i]), t.places.get(next)) else {
-            return [0.0; 3];
-        };
-        let (a, b) = (from.pos(), to.pos());
-        [0, 1, 2].map(|k| (b[k] - a[k]) / f64::from(*tick - now))
+    fn flight_of(&self, t: &ThingSeen) -> Flight {
+        let here = t.place_at(self.now).pos();
+        let far = |a: [f64; 3], b: [f64; 3]| [0, 1, 2].map(|k| b[k] - a[k]);
+        let last = f64::from(t.to.saturating_sub(1));
+        let until = |ticks: f64| far(here, t.place_at((self.now + ticks).min(last)).pos());
+        let mut way = until(1.0);
+        if way == [0.0; 3] {
+            // (It ends here, or lies: as it came.)
+            way = far(t.place_at((self.now - 1.0).max(f64::from(t.from))).pos(), here);
+        }
+        Flight { way, step: if self.playing { until(SPEEDS[self.speed]) } else { [0.0; 3] } }
     }
 
-    fn move_thing(&mut self, i: usize, place: Place) -> io::Result<()> {
-        let t = &self.film.things[i];
-        self.send_all(self.voice.thing_moves(THINGS + i as i32, &t.thing, place, self.speed_of(t)))
+    fn move_thing(&mut self, i: usize, place: Place, flight: Flight) -> io::Result<()> {
+        self.send_all(self.voice.thing_moves(THINGS + i as i32, &self.film.things[i].thing, place, flight))
     }
 
     /// No: the game cannot be shown one of these.
-    fn spawn_thing(&mut self, i: usize, t: &ThingSeen, place: Place) -> io::Result<bool> {
-        match self.voice.thing(THINGS + i as i32, &t.thing, place, self.speed_of(t)) {
+    fn spawn_thing(&mut self, i: usize, t: &ThingSeen, place: Place, flight: Flight) -> io::Result<bool> {
+        match self.voice.thing(THINGS + i as i32, &t.thing, place, flight) {
             Some(all) => self.send_all(all).map(|()| true),
             None => Ok(false),
         }
@@ -576,6 +607,7 @@ impl<'f> Session<'f> {
             SLOWER | FASTER => {
                 self.speed =
                     if slot == SLOWER { self.speed.saturating_sub(1) } else { (self.speed + 1).min(SPEEDS.len() - 1) };
+                self.items()?;
             }
             BACK => self.jump(self.now - JUMP)?,
             ON => self.jump(self.now + JUMP)?,
@@ -616,8 +648,9 @@ impl<'f> Session<'f> {
             ("speed", Some(speed)) if speed.parse::<f64>().is_ok_and(|s| SPEEDS.contains(&s)) => {
                 let wanted = speed.parse().unwrap_or(1.0);
                 self.speed = SPEEDS.iter().position(|s| *s == wanted).unwrap_or(self.speed);
+                self.items()?;
             }
-            _ => self.say(b"\xC2\xA77/pause, /jump 3:20, /speed 0.5 (0.1, 0.25, 0.5, 1, 2 or 4)")?,
+            _ => self.say(b"\xC2\xA77/pause, /jump 3:20, /speed 0.5 (0.1, 0.25, 0.5, 1, 2, or 4)")?,
         }
         self.tell_time(true)
     }
@@ -635,20 +668,24 @@ impl<'f> Session<'f> {
 
     /// What is in the viewer's hands.
     fn items(&mut self) -> io::Result<()> {
-        let (pause, name) = if self.playing { (Control::Pause, "Pause") } else { (Control::Play, "Play") };
+        let (state, name) = if self.playing { (Control::Runs, "Playing") } else { (Control::Stands, "\u{a7}cPaused") };
+        let (hint, speed) = ("\u{a7}7", format!("now {}x", SPEEDS[self.speed]));
+        let press = if self.playing { "click to pause" } else { "click to play" };
+        let seconds = (JUMP / 20.0) as u8;
         let controls = [
-            (PLAYERS, Control::Players, "Players"),
-            (SLOWER, Control::Slower, "Slower"),
-            (BACK, Control::Jump, "Back 10 seconds"),
-            (PAUSE, pause, name),
-            (ON, Control::Jump, "Forward 10 seconds"),
-            (FASTER, Control::Faster, "Faster"),
-            (EARLIER, Control::Evidence, "Earlier evidence"),
-            (LATER, Control::Evidence, "Later evidence"),
+            (PLAYERS, Control::Players, "Players", "go to them, or see through their eyes", 1),
+            (SLOWER, Control::Slower, "Slower", &speed, 1),
+            (BACK, Control::Jump, "Back", "10 seconds", seconds),
+            (PAUSE, state, name, press, 1),
+            (ON, Control::Jump, "Forward", "10 seconds", seconds),
+            (FASTER, Control::Faster, "Faster", &speed, 1),
+            (EARLIER, Control::Evidence, "Earlier evidence", "", 1),
+            (LATER, Control::Evidence, "Later evidence", "", 1),
         ];
-        for (slot, what, name) in controls {
+        for (slot, what, name, more, n) in controls {
             if slot < EARLIER || !self.film.marks.is_empty() {
-                self.send(self.voice.control(slot, what, format!("\u{a7}f{name}").as_bytes()))?;
+                let line = if more.is_empty() { name.to_string() } else { format!("{name} {hint}\u{b7} {more}") };
+                self.send(self.voice.control(slot, what, format!("\u{a7}f{line}").as_bytes(), n))?;
             }
         }
         Ok(())
@@ -872,6 +909,34 @@ mod tests {
         assert_eq!(g.hears(|p| p[0] == id("set_camera")), camera(VIEWER));
         drop(server);
         g.hears(|p| p[0] == id("disconnect"));
+    }
+
+    /// In the middle of its way a pearl is told its speed only: a new place would make it jump.
+    #[test]
+    fn a_pearl_flies_by_itself() {
+        let head = Head { game: b"1.8.9".to_vec(), ..Head::default() };
+        let mut w = Writer::new(Vec::new(), &head).unwrap();
+        w.section((0, 0, 3), &[16; 4096]).unwrap();
+        let who = Who { local: true, name: b"You".to_vec(), ..Who::default() };
+        w.comes(&who, Place::new([8.0, 64.0, 8.0], 0.0, 0.0), Look::default());
+        for n in 0..200 {
+            w.tick(1).unwrap();
+            // (After 100 ticks it is somewhere else at once.)
+            let x = f64::from(n) * 0.1 + if n < 100 { 0.0 } else { 5.0 };
+            w.thing(7, film::Thing { kind: 14, ..Default::default() }, Place::new([x, 70.0, 9.0], 0.0, 0.0));
+        }
+        let server = Server::start(film::read(&w.end().unwrap()).unwrap(), 0).unwrap();
+        let mut g = Game::joins(&server, 47, 2);
+        g.says(Packet::new(0).text(b"Viewer"));
+        g.hears(|p| p[0] == 0x0E);
+        let (mut placed, mut told) = (Vec::new(), 0);
+        while told < 150 {
+            match g.hears(|p| p[0] == 0x18 || p[0] == 0x12)[0] {
+                0x12 => told += 1,
+                _ => placed.push(told),
+            }
+        }
+        assert!((5..=10).contains(&placed.len()), "a place now and then: {placed:?}");
     }
 
     #[test]

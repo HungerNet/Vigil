@@ -58,7 +58,7 @@ pub fn make() -> Check {
         "AutoPearlCatch",
         CheckCategory::Movement,
         "Catches ender pearls faster than a hand can",
-        "A wind charge thrown right after an ender pearl catches it and carries its owner up. Software takes both, throws them and has the former item back within a tick each, every time. Vigil looks at how long the two are in the hand. Catching pearls by hand is a good way to move and does not count.",
+        "A wind charge thrown right after an ender pearl catches it and carries its owner up. Software takes both, throws them, and has the former item back within a tick each, every time. Vigil looks at how long the two are in the hand. Catching pearls by hand is a good way to move and does not count.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
@@ -168,7 +168,7 @@ impl CheckImpl for AutoPearlCatch {
             if likely <= UNLIKELY / 10.0 { 1.0 } else { 0.85 },
             fmt!("Threw a pearl and a wind charge within a tick each, %d times", such),
             fmt!(
-                "At %d of the last %d catches the pearl or the wind charge was in the hand for a single tick. A hand needs longer to take it, throw it and change again.",
+                "At %d of the last %d catches the pearl or the wind charge was in the hand for a single tick. A hand needs longer to take it, throw it, and change again.",
                 such,
                 all
             ),

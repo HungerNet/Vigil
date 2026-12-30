@@ -516,6 +516,20 @@ impl Runtime {
             s.save();
         }
         {
+            let data = c.data_dir.clone();
+            let chosen = [c.chosen(vigil_formats::storage::REPLAYS), c.chosen(vigil_formats::storage::CHECKS)];
+            let port = move || {
+                let n = crate::old_names::port(&data, &chosen);
+                if n > 0 {
+                    logf(
+                        b"vigil",
+                        format!("{n} replays and recordings have the names and folders of this version now"),
+                    );
+                }
+            };
+            let _ = std::thread::Builder::new().name("vigil-old-names".into()).spawn(port);
+        }
+        {
             let history = c.data_dir.join("history");
             let files = HostFiles {
                 history: history.join("players.json"),
@@ -646,6 +660,7 @@ impl Runtime {
         }
         if sampled {
             frame.time_ms = now;
+            frame.chat = std::mem::take(&mut c.pending_chat);
             let mut bodies = c.sampler.take_bodies();
             if !crate::names::is_modern() && c.throws.may_have_thrown(&frame, world_changed) {
                 let potions = c.extras_1_8_9.potions(env, mc);
@@ -661,7 +676,6 @@ impl Runtime {
                 c.context.anywhere(&frame, &bodies)
             };
             (frame.context, frame.context_detail) = (context, detail.to_vec());
-            frame.chat = std::mem::take(&mut c.pending_chat);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
