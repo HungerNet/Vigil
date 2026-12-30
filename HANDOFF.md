@@ -38,7 +38,16 @@ One topic for each commit, each with its tests. Not one large change.
 
 ## Recordings of honest play
 
-The user sends these. **Ask for each file who in it did not play honestly, and with what.** Whoever is not known to be honest is no honest sample.
+**Who does what** (agreed with the user):
+- **The user** sends honest fights: `.vcheck`, and `.vreplay` of the same matches if possible. One set serves H, I, L, and E, and as usual matches also D, F, G, and M.
+- **The next session** does the rest on the user's computer, with their mouse and keyboard: both clients, and honest play wherever the game itself sets the
+  limit (mining, sprinting, falling, walls, reach). There a script in a game without any client is a fair honest sample.
+- **Only a person** can show what quick hands do: god bridging, walling in, covering a bed, changing tools by hotkey. Until there are such recordings,
+  A, B, and the tool swap of C stay in beta. Ask for one session of Bed Wars when they are built, not before.
+- Mouse and keyboard through screenshots are far too slow for a fight. Use them to set the clients up; let the modules and `tests/real-game`'s driver do the
+  moving and hitting. Do not take over the computer while the user is at it.
+
+Of each file the user sends, **ask for each file who in it did not play honestly, and with what.** Whoever is not known to be honest is no honest sample.
 
 | File | Holds | Does not hold |
 |---|---|---|
