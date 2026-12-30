@@ -1,0 +1,44 @@
+# Only on this branch: records what needs Windows, and hands it over as an artifact. The branch goes away afterwards.
+name: Record references
+on:
+  push:
+    branches: [claude/record-references]
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - working-directory: rust
+        run: rustup toolchain install
+      - run: cmake -S . -B build -A x64 -DVIGIL_WARNINGS_AS_ERRORS=ON -DVIGIL_BUILD_RUST=ON
+      - run: cmake --build build --config Release --parallel
+      - name: Engine
+        run: python tools/ci/engine_parity.py --testgen build/cargo/release/vigil-testgen.exe --rust build/cargo/release/vigil-parity.exe --reference tests/fixtures/engine-reference --work engine --record
+      - name: Outcomes
+        if: always()
+        working-directory: rust
+        env:
+          VIGIL_RECORD: '1'
+        run: cargo test --release -p vigil-detection
+      - name: Toolkit
+        if: always()
+        run: python tools/ci/toolkit_parity.py --rust build/cargo/release/vigil-preview.exe --scenes tests/fixtures/ui/gallery --work toolkit --soft --record
+      - name: Launcher
+        if: always()
+        run: python tools/ci/launcher_parity.py --build build/Release --rust-dir build/cargo/launcher --scratch launcher --only render --record
+      - name: Launcher again
+        run: python tools/ci/launcher_parity.py --build build/Release --rust-dir build/cargo/launcher --scratch launcher2 --only render
+      - name: Hand over
+        if: always()
+        shell: bash
+        run: |
+          git config user.name recorder && git config user.email recorder@users.noreply.github.com
+          git add -A tests rust/crates/vigil-detection/tests
+          git commit -m "Temporary: the references as recorded on Windows" && git push origin HEAD:claude/record-references
