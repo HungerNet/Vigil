@@ -10,9 +10,9 @@ repository names none, see `docs/TRIED_AGAINST.md`). They come first: **measure 
 | Asked for | Today | Plan |
 |---|---|---|
 | Bed Wars building: walled in at once, several clutch blocks in one fall | Nothing | A |
-| Instant bed defense | Nothing | A |
-| Bridging with a locked or snapping head | `keepy`, `flatscaff`, `legitscaff` look at pace, jumps, and sneaking, never at the head | B |
-| Mining: no pause between blocks, tool swapped at once; FastMine | `nuker` looks only at *which* block | C |
+| Instant bed defense | Nothing | **Dropped by the user** |
+| Bridging with a snapping head (locked: **dropped by the user**) | `keepy`, `flatscaff`, `legitscaff` look at pace, jumps, and sneaking, never at the head | B |
+| Mining: no pause between blocks, FastMine (tool swapped at once: **dropped by the user**) | `nuker` looks only at *which* block | C |
 | Hits through walls | Nothing; the engine knows no walls between two players | D |
 | Knockback displaced by turning away at the hit | Nothing. KillAura's "view back again" (`glanced`, 1.21.11 and later) is the opposite move: onto the victim for the hit, then away | E |
 | Fly in 1.8.9 | `fly` runs from 1.21.11 on only: the 1.8.9 reader does not fill `Body::below` | F |
@@ -42,8 +42,8 @@ One topic for each commit, each with its tests. Not one large change.
 - **The user** sends honest fights: `.vcheck`, and `.vreplay` of the same matches if possible. One set serves H, I, L, and E, and as usual matches also D, F, G, and M.
 - **The next session** does the rest on the user's computer, with their mouse and keyboard: both clients, and honest play wherever the game itself sets the
   limit (mining, sprinting, falling, walls, reach). There a script in a game without any client is a fair honest sample.
-- **Only a person** can show what quick hands do: god bridging, walling in, covering a bed, changing tools by hotkey. Until there are such recordings,
-  A, B, and the tool swap of C stay in beta. Ask for one session of Bed Wars when they are built, not before.
+- **Only a person** can show what quick hands do. The user records walling in, usual bridging, clutches, and mining, in a newer version first, then in 1.8.9.
+- **Dropped, because nobody can play the honest side:** god bridging and bridging with a locked head, fast bed defense, tools changed by hotkey. Build no check for these.
 - Mouse and keyboard through screenshots are far too slow for a fight. Use them to set the clients up; let the modules and `tests/real-game`'s driver do the
   moving and hitting. Do not take over the computer while the user is at it.
 
@@ -59,8 +59,8 @@ For each file the user sends, **ask who in it did not play honestly, and with wh
 |---|---|---|---|
 | H AimAssist, I sensitivity, E | `.vcheck` | Fights: 200 hits or more for each player, good and average players, close and strafing. H also needs the same with the software | H: both. I: 1.21.11 or later |
 | L Reach | `.vcheck` | The same fights, some with a bad connection | Both |
-| A, B | Both, of the same match | Bridging in every way, god bridging too, walling in, covering a bed as fast as possible, clutches, ready-made towers | 1.8.9 |
-| C | Both, of the same match | Mining with and without good tools, tools changed by hotkey, a bed through its cover | 1.8.9, then newer |
+| A, B | Both, of the same match | Walling in as fast as possible, usual bridging, clutches, ready-made towers | Newer, then 1.8.9 |
+| C | Both, of the same match | Mining with and without good tools, a bed through its cover | Newer, then 1.8.9 |
 | D | Both, of the same match | Fights around corners, doors, and stairs | Both |
 | F, G, M | Both, of the same match | Whole usual matches: jumping, stairs, water, ladders, slime, pushes, pearls | Both |
 
@@ -116,16 +116,13 @@ Numbers are where to begin measuring, not limits. Those marked * come from the p
 ### A. Building in Bed Wars (1.8.9 first)
 - **Walled in:** four sides in 10 ticks*, or three in 6*. By hand three are said to take 12 and more*. Walls that were there before count as a side
   only together with new ones. Look out for: ready-made towers and other items that build by themselves. They place many blocks at once and swing once.
-- **Bed defense:** 7 blocks* against a bed within 10 ticks*. The same items, and two teammates who build together, must stay silent.
 - **Clutch:** 4 blocks* under the feet in one fall after a hit. One is normal.
-- One check "AutoBuild" with three indicators, unless the measurements say that they need different limits.
+- One check "AutoBuild" with two indicators, unless the measurements say that they need different limits.
 
 ### B. Bridging by the head
-- **Locked:** bridging backwards at 4 blocks a second or more, the head within 5°* for 5 blocks*, no sneaking.
 - **Snapping:** turns of 60° and more* in one update, for at least every second block. Others see a turn only every second tick, so count updates.
 - **Back to the very same angle:** after each block the head returns to where it was, to the step (1.4°).
-- God bridging by hand holds the head very still. That is the honest case to beat: "locked" may be worth nothing without a second sign, such as an angle
-  to the block that cannot place it. Have a person who can do it play it.
+- God bridging holds the head still and must stay silent here. No honest sample of it exists: never count a head that does not move as a sign.
 - As indicators of the scaffold check that fits, or a check "Scaffold (Head)".
 
 ### C. Mining
@@ -134,8 +131,7 @@ Numbers are where to begin measuring, not limits. Those marked * come from the p
 - **FastMine:** the server itself counts the stages that Vigil sees (`Mining::stage`), and as far as we know it accepts a block that is only about 70 %
   done. So look at the stage at which a block goes away, again and again, before looking at the time. That needs no knowledge of tool, Efficiency, or Haste.
   Confirm the 70 % in the game first. Another overlay had to pause such a check because it flagged honest players: be strict, and test bad connections.
-- **Tool swapped:** the tool comes on the first crack and is gone within 3 ticks* of the end, equally each time. A hotbar key by hand can do it now and then.
-- A check "FastBreak" for the first two. The tool is weak by itself: only as support.
+- A check "FastBreak" for both.
 
 ### D. Hits through walls
 - For each hit: is every line from the attacker's eye to the victim's body blocked by whole blocks? Try several points of the body, not three.
@@ -272,6 +268,6 @@ could have moved so.
 Stats and cheater tags of the lobby, tracer lines, recording one's own inventory and chests, plugins, and anything else.
 
 ## Open for the user
-1. Who plays the honest side by hand, above all god bridging and fast bed defense? Without that no check leaves beta.
+1. Answered: the user plays the honest side, except for what was dropped above.
 2. Is step 1 of M wanted before the new checks, as planned here, or after them?
 3. Still untested from alpha.14: Auto GG and Auto GLHF on Hypixel, Minemen Club, PvPHQ, and replays in the game on Windows and macOS.
