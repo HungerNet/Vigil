@@ -150,7 +150,9 @@ fn row_height(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
 fn needs(key: &str) -> &'static [&'static str] {
     match key {
         // (Alerts can have the pack of the touches, so that one does not wait for click sounds.)
-        "ui.clickSounds" | "ui.soundPack" | "ui.alertSoundPack" | "ui.soundVolume" => &["ui.sounds"],
+        "ui.clickSounds" | "ui.soundPack" | "ui.alertSoundPack" | "ui.soundVolume" | "ui.alertSoundVolume" => {
+            &["ui.sounds"]
+        }
         "alerts.clickReport" => &["alerts.chat"],
         "data.replayBefore" | "data.replayAfter" => &["data.replays"],
         "data.recordRoom" => &["data.recordMatches"],

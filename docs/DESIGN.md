@@ -10,7 +10,7 @@ The toolkit (`vigil-ui`) records a frame as a list of triangles; a back end draw
 | Part | File |
 |---|---|
 | The list: corners, commands, changes of textures | `draw.rs` |
-| Shapes, text and clipping, which write it | `gfx.rs`, `font.rs` |
+| Shapes, text, and clipping, which write it | `gfx.rs`, `font.rs` |
 | Old OpenGL: 1.8.9 and the launcher | `gl1.rs` |
 | Modern OpenGL, 3.2 core and later | `gl3.rs`, `sys/modern.rs` |
 | In memory, without a graphics card: tests, and the launcher on Linux and macOS | `soft.rs` |
@@ -30,7 +30,7 @@ MCP's names for 1.8.9, Mojang's of 1.21.11 for everything later.
 | Game | Names in it | Table |
 |---|---|---|
 | Lunar Client 1.8.9 | readable | none |
-| Vanilla, Forge and Fabric 1.8.9 | scrambled; members only; Fabric's own | `names/1.8.9.txt` |
+| Vanilla, Forge, and Fabric 1.8.9 | scrambled; members only; Fabric's own | `names/1.8.9.txt` |
 | 1.21.11 with NeoForge, Forge, Lunar Client | Mojang's | none |
 | Vanilla and Fabric 1.21.11 | scrambled; Fabric's own | `names/1.21.11.txt` |
 | 26.1 and later, every loader | readable, with some renamed since 1.21.11 | `names/26.txt`, a column for each version |
@@ -56,7 +56,7 @@ checks stay one code. Items and blocks are mapped onto the numbers of 1.8.9; wha
 * Which rules of combat hold depends on the server, not the version. How honest players of a version play is learned from recordings: until then a check is in Beta.
 
 **Drawn by the game itself.** 26.4 draws with Vulkan. There, and on Linux and macOS always, Vigil gives its frame to the game's own interface renderer (`picture.rs`,
-`java/src/VigilPicture.java`): the same corners, textures and shader arithmetic, so it needs to know neither OpenGL nor Vulkan nor Metal.
+`java/src/VigilPicture.java`): the same corners, textures, and shader arithmetic, so it needs to know neither OpenGL nor Vulkan nor Metal.
 
 * The game asks its notes in the corner (`ToastManager`) last in every frame. A class made from it takes its place, and from there Vigil is called: the substitute for the `SwapBuffers` hook.
 * A triangle is a quad whose last two corners are the same. The game leaves out what shows its back and cuts only in whole units, so `flat.rs` turns and cuts by itself.
@@ -64,7 +64,7 @@ checks stay one code. Items and blocks are mapped onto the numbers of 1.8.9; wha
 
 ## Linux and macOS
 
-**Ask the game, not the system.** The game has solved windows, input, clipboard and drawing for every system, and Java's code is the same on all of them.
+**Ask the game, not the system.** The game has solved windows, input, clipboard, and drawing for every system, and Java's code is the same on all of them.
 
 | | Windows | Linux and macOS |
 |---|---|---|
@@ -84,7 +84,7 @@ The library for Linux is built on Ubuntu 22.04 and asks for nothing newer than G
 
 ## Vigil Inject
 
-One program for each system, from one crate (`vigil-launcher`): the same window, questions, waiting Vigil and settings. Only the system's part is written for each (`src/windows`,
+One program for each system, from one crate (`vigil-launcher`): the same window, questions, waiting Vigil, and settings. Only the system's part is written for each (`src/windows`,
 `src/unix`, `src/unix/mac`).
 
 ### The way into the game
@@ -95,7 +95,7 @@ On Windows: `CreateRemoteThread(LoadLibraryW)`. On Linux and macOS (`vigil-attac
    right is needed that the player does not have. Java 21 and later warn about it, and a later one will refuse ([JEP 451](https://openjdk.org/jeps/451)).
 2. **`-javaagent:`, when the game starts**: for the day when the first is refused. The player writes the line that `vigil-inject --install` shows into their launcher.
 
-Not `ptrace`, `LD_PRELOAD` or `DYLD_INSERT_LIBRARIES`: they need more rights or look like an attack. **Lunar Client** starts its Java with `-XX:+DisableAttachMechanism`; Vigil respects that and does not look for
+Not `ptrace`, `LD_PRELOAD`, or `DYLD_INSERT_LIBRARIES`: they need more rights or look like an attack. **Lunar Client** starts its Java with `-XX:+DisableAttachMechanism`; Vigil respects that and does not look for
 a way around.
 
 The program for Linux needs nothing from the system, not even its C library: it speaks X11 and D-Bus itself, and asks `curl` or `wget` for the list of versions. On macOS it is an application in a
@@ -105,7 +105,7 @@ disk image, which Apple has not signed.
 
 | Decision | Why |
 |---|---|
-| No installer: the program copies itself into a folder of the user's. No administrator rights, service, driver or scheduled task | The one file that is downloaded stays the only one |
+| No installer: the program copies itself into a folder of the user's. No administrator rights, service, driver, or scheduled task | The one file that is downloaded stays the only one |
 | The game's version is checked **before** Vigil is loaded; any other game is left alone | Every LWJGL or GLFW window would else be taken for the game |
 | One waiting Vigil for each user; it only looks at the list of windows, every two seconds | It runs all day: under 0.1 % of one core |
 | A game that was tried is not tried again until somebody opens the window | A failure must not repeat every two seconds |
@@ -135,7 +135,7 @@ On Windows: `%LOCALAPPDATA%\Programs\Vigil`, a shortcut, an entry in the list of
 
 ## Vigil Mod
 
-One file for Fabric, NeoForge and Forge (`tools/make_mod.py`), with the same library as Vigil Inject for every system: each loader looks for its own description and leaves the others' alone. Its classes are Java 8
+One file for Fabric, NeoForge, and Forge (`tools/make_mod.py`), with the same library as Vigil Inject for every system: each loader looks for its own description and leaves the others' alone. Its classes are Java 8
 bytecode, compiled against stubs, so no loader is downloaded and no Gradle needed.
 
 `Library.java` writes the library into Vigil's folder (`mod/<hash>`, because Windows does not let go of one that another game uses) and has Java load it. Whatever goes wrong is one line in the
@@ -167,27 +167,28 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
 
 * **Recording** (`game/film_recorder`, with one pair of `Eyes` for each kind of game): the game's thread reads up to 12 of the 17 × 17 columns around the player each tick (272 × 272 blocks in all, from the bottom to the top), and at once what is near players who
   move their arm; a section comes as one array and is compared with the last one. Each part of the work has a time after which it goes on with the next tick: 0.3 ms for blocks, 0.25 ms for what is no player, 0.08 ms
-  for signs. Another thread finds the folder, makes room, packs and writes, so a slow drive never holds the game. In a flat test world this took 0.17 ms a tick, and with 600 items on the ground 0.24 ms.
+  for signs. Another thread finds the folder, makes room, packs, and writes, so a slow drive never holds the game. In a flat test world this took 0.17 ms a tick, and with 600 items on the ground 0.24 ms.
 * **1.21.11 and later**: the game writes each section into a buffer, as it would for the network; the game's thread copies that once and compares a checksum, and the film's thread unpacks what is new. Its world is 24 sections deep: what is more than four sections below the player comes
   when they go down there. In a flat test world this took 0.18 ms a tick; with a ground of random blocks and 600 items, 0.44 ms.
 * **SMPs** (`data.filmSmps`): there is no match there, so everything is recorded, in parts of half an hour. Each part has the whole world around the player in it. What is far away is forgotten while recording and
   compared when it is seen again. A portal ends the film and begins another: the Nether has its blocks at the same places.
 * **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
   chat only with a switch of its own, for it has private messages in it.
-* **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries and tags are in a table for each version, `film/26.3.txt` and so on, which
+* **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries, and tags are in a table for each version, `film/26.3.txt` and so on, which
   `tools/replay/make_tables.py` makes from Mojang's server. A film is only watched in the version that it was recorded in.
+* **What flies** (pearls, arrows, wind charges) is told its speed in each step and its place once a second only. The game draws a new place at once, in the middle of its own way there: told in every step, a pearl jerked.
 * **The next version** needs its table, a look at which of these packets it writes in another way (`new.rs` asks the protocol's number for that), and a test in the real game.
 
 ## Where files go
 
-The larger kinds of files can each go to a folder of the user's (`vigil-formats/src/storage.rs`): there Vigil makes `Vigil/replays`, `Vigil/check recordings`, `Vigil/cards` and `Vigil/exports`. A chosen folder has to be there: Vigil never
+The larger kinds of files can each go to a folder of the user's (`vigil-formats/src/storage.rs`): there Vigil makes `Vigil/replays`, `Vigil/check recordings`, `Vigil/cards`, and `Vigil/exports`. A chosen folder has to be there: Vigil never
 makes one, for a drive that is not plugged in would otherwise become a folder on another one. While it is missing, files go to Vigil's own folder. Both places are read, so older files stay in the lists.
 A trace is written in Vigil's own folder and moved when it is whole. Everything small stays with the settings.
 
-Until 1.0-alpha.13 the folders were `films`, `traces` and `tapes`, and the files ended with `.vfilm`, `.vtrace` and `.vtape`. `old_names.rs` renames them at each start.
+Until 1.0-alpha.13 the folders were `films`, `traces`, and `tapes`, and the files ended with `.vfilm`, `.vtrace`, and `.vtape`. `old_names.rs` renames them at each start.
 
 ## Secrets
 
-Recordings are made to be looked at by others. Check recordings (`*.vcheck`; "traces" in the source) hold what a player's game could see, and "Make a copy to send" leaves names, chat and addresses out. Developer recordings (`*.vdev`; "tapes"), for finding faults in
+Recordings are made to be looked at by others. Check recordings (`*.vcheck`; "traces" in the source) hold what a player's game could see, and "Make a copy to send" leaves names, chat, and addresses out. Developer recordings (`*.vdev`; "tapes"), for finding faults in
 Vigil, hold every call, but never the Bordic key, what is typed into a text field, or the command line beyond what is known to be harmless (`secrets.rs`). The key is as many stars as it has characters, so that a tape still
 replays exactly.

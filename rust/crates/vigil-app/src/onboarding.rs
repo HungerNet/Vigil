@@ -112,7 +112,7 @@ fn heading(ui: &mut Ui, x: f32, y: f32, w: f32, over: &str, title: &str, body: &
 fn hint_of(p: Page) -> &'static str {
     match p {
         Page::Overview => "Whoever stands out in your game is listed here. Click a player to see why, and to decide.",
-        Page::Players => "Open a player for the evidence, how they play and who they might be.",
+        Page::Players => "Open a player for the evidence, how they play, and who they might be.",
         Page::Records => "Whom you mark stays here after the game is closed. Add a note to remember why.",
         Page::Matches => "Matches are added when they end. Open one to see whom Vigil flagged.",
         Page::Replays => {
@@ -269,7 +269,7 @@ fn welcome(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         w - 130.0,
         "WELCOME",
         "Vigil is running",
-        "Vigil watches how the players around you move, aim and fight, and tells you when something does not look like \
+        "Vigil watches how the players around you move, aim, and fight, and tells you when something does not look like \
          vanilla Minecraft. It only tells you: it never reports anyone by itself.",
     );
     y += 22.0;
@@ -870,7 +870,7 @@ fn extras(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
         keycap(ui, Rect::new(kx, y, kw, 20.0), key);
         kx += kw + 5.0;
     }
-    txt(ui, ty::SMALL, kx + 5.0, y + 2.0, "finds any player, check or setting.", t.text_muted);
+    txt(ui, ty::SMALL, kx + 5.0, y + 2.0, "finds any player, check, or setting.", t.text_muted);
     y + 22.0
 }
 

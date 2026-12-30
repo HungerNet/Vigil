@@ -28,7 +28,7 @@ pub fn make() -> Check {
         "AutoAnchor",
         CheckCategory::Combat,
         "Sets down and charges anchors faster than hands can",
-        "Whoever fights with respawn anchors takes one, sets it down, takes glowstone, charges it and takes something else to set it off. Software does all of it within a few ticks, every time. Vigil measures how long that takes.",
+        "Whoever fights with respawn anchors takes one, sets it down, takes glowstone, charges it, and takes something else to set it off. Software does all of it within a few ticks, every time. Vigil measures how long that takes.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
@@ -102,7 +102,7 @@ impl CheckImpl for AutoAnchor {
             again.severity(),
             fmt!("Set down and charged an anchor within %d ms", took * 50),
             fmt!(
-                "So at %d of the last %d anchors. A hand has to change to the anchor, click, change to the glowstone, click and change again.",
+                "So at %d of the last %d anchors. A hand has to change to the anchor, click, change to the glowstone, click, and change again.",
                 again.such,
                 again.all
             ),

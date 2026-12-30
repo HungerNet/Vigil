@@ -364,7 +364,7 @@ fn profiles(ctx: &mut Ctx<'_>, server: &str, x: f32, y: f32, w: f32) -> f32 {
     let heights: Vec<f32> = drafts.iter().zip(&missing).map(|(d, m)| height(d, m.is_some(), has_combat)).collect();
     let (left, inner) = (x + 22.0, w - 44.0);
     let ui = &mut *ctx.ui;
-    let about = "For a name of its own, several addresses, combat rules or a report command. Profiles come before the list above.";
+    let about = "For a name of its own, several addresses, combat rules, or a report command. Profiles come before the list above.";
     let about_h = ui.fonts.wrap(&ty::SMALL, about, inner).len() as f32 * (lh(ui, ty::SMALL) + 2.0);
     let top = 44.0 + about_h + 12.0;
     let gaps = drafts.len() as f32 * 8.0;

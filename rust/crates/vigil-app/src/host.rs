@@ -804,7 +804,7 @@ pub mod part {
     pub const REPLAYS: i32 = 32;
     /// Every call between Vigil and the game.
     pub const DEVELOPER: i32 = 64;
-    /// Players, notes, past matches, profiles and evidence cards.
+    /// Players, notes, past matches, profiles, and evidence cards.
     pub const RECORDS: i32 = 128;
     /// Without the user's key.
     pub const SETTINGS: i32 = 256;

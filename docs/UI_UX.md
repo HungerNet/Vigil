@@ -15,9 +15,9 @@ through the window-procedure hook.
 | Typography | `vigil-ui/src/font.rs` | Embedded Inter (Regular, Medium, SemiBold, Display SemiBold) rasterized through GDI glyph outlines at exact pixel sizes; kerning; ellipsis and wrapping. A text that had to be shortened is shown in full in a tooltip, under the mouse or with the keyboard's focus; `font.rs` notes it, so no page can forget it. `tools/ci/ui_cuts.py` lists such texts |
 | Icons & mark | `vigil-ui/src/icons.rs` | Original stroke icons on a 20-unit grid; the Vigil mark |
 | Motion | `vigil-ui/src/anim.rs` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
-| Themes | `vigil-ui/src/theme.rs` | Nine themes, accent choices and one theme of the user's own, which a line of text can hold (`vigil-theme …`) |
+| Themes | `vigil-ui/src/theme.rs` | Nine themes, accent choices, and one theme of the user's own, which a line of text can hold (`vigil-theme …`) |
 | No bands | `vigil-ui/src/dither.rs` | The window's background passes through few steps of brightness, each a visible stripe. Its pixels are mixed from two neighbouring steps instead, and a faint grain hides the steps of the blur |
-| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in eleven packs, one for touches and one for alerts; off until the user wants them. What happened out of view is never cut off by a click. On Windows `sys/wave.rs` plays them and writes into `vigil.log` how that went |
+| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in eleven packs, one for touches and one for alerts, each with its volume; off until the user wants them. What happened out of view is never cut off by a click. On Windows `sys/wave.rs` plays them and writes into `vigil.log` how that went |
 | Widgets | `vigil-ui/src/widgets` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
 | Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, nine pages |
 
@@ -28,20 +28,20 @@ Layout is in density-independent units; the scale follows the window height and 
 
 | Page | Purpose |
 |---|---|
-| **Overview** | One question: who is worth a look? One list (most suspicious or latest first), each player with the reason and what is left to do ("Decide", or the mark you set); above it how many are in this game, to decide and decided |
+| **Overview** | One question: who is worth a look? One list (most suspicious or latest first), each player with the reason and what is left to do ("Decide", or the mark you set); above it how many are in this game, to decide, and decided |
 | **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each, and a replay of the seconds around it), Behavior, Identity |
-| **Records** | Marked players, saved profiles, exports and imports |
-| **Matches** | Past matches: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
-| **Replays** | Every replay that is kept: those of this session, and those in the profiles of past matches and in saved ones. The list on the left, the replay on the right. Matches: whole matches, which the game itself plays again |
+| **Records** | Marked players, saved profiles, exports, and imports |
+| **Matches** | Past matches, each with **Watch in Minecraft** if its replay was saved: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
+| **Replays** | Every replay that is kept: those of this session, and those in the profiles of past matches and in saved ones. The list on the left, the replay on the right. Full matches: those that the game itself plays again |
 | **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
 | **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker |
-| **Settings** | Tabs under headings. Detection: General, Servers, Players. Alerts: Alerts, On screen, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Replays, Data, Storage, Recordings. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
+| **Settings** | Tabs under headings, and a field that finds a setting in all of them. Detection: General, Servers, Players. Alerts: Alerts, On screen, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Replays, Data, Storage, Recordings. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
 | **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
 | **Help** | Something is wrong, or a cheater was missed: what is needed goes into one file and an email is begun; recording a session, and a copy of it |
 
 ## The first start
 
-Four steps, about a minute, skippable at every step and repeatable from Settings → About or the search
+Four steps, about a minute, skippable at every step, and repeatable from Settings → About or the search
 (`vigil-app/src/onboarding.rs`):
 
 1. **Vigil is running**: in which game, with how many checks, and the key that opens it.
@@ -91,7 +91,7 @@ The menu key also closes the menu, unless a text field has the keyboard.
 | Segmented control | Selection pill glides between options |
 | Feed items | Slide in from the left and fade as they arrive |
 | Confidence rings, metrics | Values ease toward targets (count-up) |
-| Tooltips | 350 ms intent delay, fade and 4 dp rise |
+| Tooltips | 350 ms intent delay, fade, and 4 dp rise |
 | Toasts | Slide in from the right on a spring, restack smoothly, drain a time hairline |
 | Detections | Badge pulse on the Evidence nav item |
 
@@ -108,7 +108,7 @@ The menu key also closes the menu, unless a text field has the keyboard.
 | Aurora | Blue-violet depth, cyan signal, stronger accent glow |
 
 Each theme defines surfaces, borders, highlights, radii, shadow strength, glow, backdrop tint and
-blur, severity scale and chart palette. Accents override the signature color and are darkened
+blur, severity scale, and chart palette. Accents override the signature color and are darkened
 automatically on light surfaces to keep contrast.
 
 ## In game
@@ -119,14 +119,14 @@ automatically on light surfaces to keep contrast.
 - **Chat alert**: `[Vigil] Name · Check 82%`; hover shows the evidence; click reports the player (or
   opens them in Vigil when *Click to report* is off). A report is the server's command: `/wdr <player>` on Hypixel, `/report <player>` elsewhere, or what
   the server's profile says; one with `<reason>` in it asks for the reason first.
-- **After a match** (Utilities, off until turned on): a card with its length, who was flagged and whom you reported; and in chat, a line to
+- **After a match** (Utilities, off until turned on): a card with its length, who was flagged, and whom you reported; and in chat, a line to
   click for each player you confirmed but have not reported.
 - **Suspect Highlight**: outlines players above the threshold in world space, colored from
   amber to red by suspicion, with an optional faint tinted volume.
 
 ## Replays and cards
 
-- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, as a top view, a side view or in 3D (`replay/space.rs`: simple figures on the ground somebody stood on, a camera that flies freely, follows the suspect, or sees through the eyes of either): where the suspect and the target
+- **Replay** (`vigil-app/src/pages/replay.rs`): the seconds around a piece of evidence, as a top view, a side view, or in 3D (`replay/space.rs`: simple figures on the ground somebody stood on, a camera that flies freely, follows the suspect, or sees through the eyes of either): where the suspect and the target
   stood and looked, their way, and each hit with its distance. Play, step by single ticks, slower. One click opens it: "Replay" at a player on the
   Overview (their latest evidence), the play symbol at the strongest evidence of a profile's Summary, "Watch the latest replay" in the search, and "Watch replay" at each
   observation. The buttons say "Replay", because "watch" alone means the watchlist. The engine keeps them (`vigil-detection/src/engine/clips.rs`) from what the checks read

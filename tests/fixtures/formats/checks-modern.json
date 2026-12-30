@@ -108,7 +108,7 @@
       "name": "Velocity",
       "category": "Combat",
       "summary": "Reduced or cancelled knockback",
-      "about": "Knockback lifts a grounded player about 0.4 blocks per tick and pushes them away from the attacker. Vigil waits for the victim's response to arrive (their ping plus the server's relay) and compares the rise and push with vanilla physics. Hits that may not be melee, and victims who are burning, against a wall, under a ceiling, in water, cobwebs or on ladders, are skipped.",
+      "about": "Knockback lifts a grounded player about 0.4 blocks per tick and pushes them away from the attacker. Vigil waits for the victim's response to arrive (their ping plus the server's relay) and compares the rise and push with vanilla physics. Hits that may not be melee, and victims who are burning, against a wall, under a ceiling, in water, cobwebs, or on ladders, are skipped.",
       "requirements": [
         "Server positions",
         "Hurt animations",
@@ -190,7 +190,7 @@
       "name": "Speed",
       "category": "Movement",
       "summary": "Movement faster than vanilla allows",
-      "about": "Compares horizontal speed with the vanilla envelope: about 0.28 blocks per tick sprinting on the ground and 0.36 sprint-jumping, scaled by the player's movement-speed attribute and Speed effects. Speeds are measured between received positions, so lag catch-ups don't count. Knockback, teleports, ice, slime, liquids, ladders, cobwebs, riding, flight, low ceilings and server lag are skipped; stairs and slabs are tolerated.",
+      "about": "Compares horizontal speed with the vanilla envelope: about 0.28 blocks per tick sprinting on the ground and 0.36 sprint-jumping, scaled by the player's movement-speed attribute and Speed effects. Speeds are measured between received positions, so lag catch-ups don't count. Knockback, teleports, ice, slime, liquids, ladders, cobwebs, riding, flight, low ceilings, and server lag are skipped; stairs and slabs are tolerated.",
       "requirements": [
         "Server positions",
         "Movement attribute or potion effects",
@@ -230,7 +230,7 @@
       "name": "BHop",
       "category": "Movement",
       "summary": "Jump physics that vanilla cannot produce",
-      "about": "A vanilla jump on flat ground stays airborne for about 12 ticks, and in the air a player can add only 0.026 blocks per tick while momentum decays by 9% per tick. Vigil flags low hops, hop chains faster than vanilla, and mid-air turns or acceleration beyond air control. Jumps under ceilings (anywhere over the hitbox), with Jump Boost, after knockback, into walls or with lag gaps are skipped.",
+      "about": "A vanilla jump on flat ground stays airborne for about 12 ticks, and in the air a player can add only 0.026 blocks per tick while momentum decays by 9% per tick. Vigil flags low hops, hop chains faster than vanilla, and mid-air turns or acceleration beyond air control. Jumps under ceilings (anywhere over the hitbox), with Jump Boost, after knockback, into walls, or with lag gaps are skipped.",
       "requirements": [
         "Server positions",
         "Ground state",
@@ -269,8 +269,8 @@
       "id": "noslow",
       "name": "NoSlow",
       "category": "Movement",
-      "summary": "No slowdown while eating, drinking, blocking or drawing a bow",
-      "about": "Using an item slows movement to a fifth and ends sprinting. Vigil flags players who keep sprinting for several ticks while using an item, or who keep moving fast on the ground after their momentum should have bled off. Lag catch-ups, ice, slime, knockback and server lag are skipped.",
+      "summary": "No slowdown while eating, drinking, blocking, or drawing a bow",
+      "about": "Using an item slows movement to a fifth and ends sprinting. Vigil flags players who keep sprinting for several ticks while using an item, or who keep moving fast on the ground after their momentum should have bled off. Lag catch-ups, ice, slime, knockback, and server lag are skipped.",
       "requirements": [],
       "tickSampling": true,
       "preset": "checks.noslow.preset",
@@ -429,7 +429,7 @@
       "name": "Fly",
       "category": "Movement",
       "summary": "Moving where nothing carries anybody",
-      "about": "Gravity pulls everyone down in every tick. Vigil looks for players who stay at one height over nothing, who walk on water, or who rise along a wall evenly, and leaves out whatever can really do that: elytras, tridents, wind charges, slime, ladders, boats, knockback, a bad connection and everyone who may fly.",
+      "about": "Gravity pulls everyone down in every tick. Vigil looks for players who stay at one height over nothing, who walk on water, or who rise along a wall evenly, and leaves out whatever can really do that: elytras, tridents, wind charges, slime, ladders, boats, knockback, a bad connection, and everyone who may fly.",
       "requirements": [
         "Server positions",
         "Block probes"
@@ -689,7 +689,7 @@
       "name": "ShieldBreaker",
       "category": "Combat",
       "summary": "Breaks shields as evenly as a machine",
-      "about": "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
+      "about": "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits, and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
       "requirements": [
         "Held items"
       ],
@@ -721,7 +721,7 @@
       "name": "LungeSwap",
       "category": "Movement",
       "summary": "Lunges with a spear as evenly as a machine",
-      "about": "A spear with Lunge throws its owner forward. Software takes the spear, lunges and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
+      "about": "A spear with Lunge throws its owner forward. Software takes the spear, lunges, and has the former item back after exactly the same time, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to move.",
       "requirements": [
         "Held items"
       ],
@@ -753,7 +753,7 @@
       "name": "AutoPearlCatch",
       "category": "Movement",
       "summary": "Catches ender pearls faster than a hand can",
-      "about": "A wind charge thrown right after an ender pearl catches it and carries its owner up. Software takes both, throws them and has the former item back within a tick each, every time. Vigil looks at how long the two are in the hand. Catching pearls by hand is a good way to move and does not count.",
+      "about": "A wind charge thrown right after an ender pearl catches it and carries its owner up. Software takes both, throws them, and has the former item back within a tick each, every time. Vigil looks at how long the two are in the hand. Catching pearls by hand is a good way to move and does not count.",
       "requirements": [
         "Held items"
       ],
@@ -884,7 +884,7 @@
       "name": "AutoAnchor",
       "category": "Combat",
       "summary": "Sets down and charges anchors faster than hands can",
-      "about": "Whoever fights with respawn anchors takes one, sets it down, takes glowstone, charges it and takes something else to set it off. Software does all of it within a few ticks, every time. Vigil measures how long that takes.",
+      "about": "Whoever fights with respawn anchors takes one, sets it down, takes glowstone, charges it, and takes something else to set it off. Software does all of it within a few ticks, every time. Vigil measures how long that takes.",
       "requirements": [
         "Held items"
       ],

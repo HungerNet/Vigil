@@ -480,6 +480,24 @@ impl ThingSeen {
     pub fn place(&self, tick: u32) -> Place {
         latest(&self.places, tick).map_or_else(Place::default, |i| self.places[i].1)
     }
+
+    /// Where it is between two ticks. Vigil does not come round to everything in every tick: a short gap is filled, and in a long one it
+    /// lay still.
+    pub fn place_at(&self, tick: f64) -> Place {
+        const GAP: u32 = 5;
+        let Some(i) = latest(&self.places, tick as u32) else { return Place::default() };
+        let (from, a) = self.places[i];
+        let Some((to, b)) = self.places.get(i + 1).filter(|n| n.0 - from <= GAP) else { return a };
+        let part = ((tick - f64::from(from)) / f64::from(to - from)).clamp(0.0, 1.0);
+        let between = |a: i32, b: i32| a + (f64::from(b - a) * part).round() as i32;
+        // (The shorter way round.)
+        let turn = (b.yaw - a.yaw + 18_000).rem_euclid(36_000) - 18_000;
+        Place {
+            at: [0, 1, 2].map(|k| between(a.at[k], b.at[k])),
+            yaw: a.yaw + (f64::from(turn) * part).round() as i32,
+            ..a
+        }
+    }
 }
 
 /// What a sign says from a tick on.
@@ -851,6 +869,20 @@ mod tests {
         let mut a = Actor { to: 9, ..Actor::default() };
         a.places = vec![(0, Place { yaw: 35_900, ..Place::default() }), (1, Place { yaw: 100, ..Place::default() })];
         assert_eq!(a.place(0.5).yaw, 36_000);
+    }
+
+    /// Seen in every third tick, a pearl flies evenly; what lay for long does not begin to creep.
+    #[test]
+    fn a_thing_flies_between_two_ticks() {
+        let at = |x: f64| Place::new([x, 64.0, 0.0], 0.0, 0.0);
+        let t = ThingSeen {
+            from: 0,
+            to: 60,
+            places: vec![(0, at(0.0)), (3, at(6.0)), (50, at(7.0))],
+            ..Default::default()
+        };
+        let x = |tick: f64| t.place_at(tick).pos()[0];
+        assert_eq!([0.0, 1.0, 1.5, 3.0, 40.0, 50.0, 55.0].map(x), [0.0, 2.0, 3.0, 6.0, 6.0, 7.0, 7.0]);
     }
 
     /// Not told to end, for the game crashed: up to the last seconds everything is there.

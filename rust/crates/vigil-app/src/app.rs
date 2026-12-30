@@ -134,6 +134,8 @@ pub struct App {
     /// The sound pack of the last frame: another one is heard as soon as it is chosen.
     /// For touches and for alerts, as they were in the last frame.
     sound_packs: Option<[i32; 2]>,
+    /// The alerts' volume, and when it last changed, until it is heard.
+    alert_volume: Option<(i32, Option<f64>)>,
     /// When the history last asked who was reported.
     reports_asked_at: f64,
     last_scene: i32,
@@ -196,6 +198,7 @@ impl App {
             briefing_scene: -1,
             matches: Follower::default(),
             sound_packs: None,
+            alert_volume: None,
             reports_asked_at: -100.0,
             last_scene: -1,
             pending_tabs: 0,
@@ -556,11 +559,29 @@ impl App {
         if let Some(before) = before.filter(|_| self.shell.open) {
             self.ui.heard = None;
             play_sample(&self.settings, before[0] != packs[0]);
+        } else if self.alert_volume_heard() {
+            self.ui.heard = None;
         } else if let Some(heard) = self.ui.heard.take() {
             play(&self.settings, heard);
         }
         self.ui.fonts.collect(&mut self.ui.r);
         self.ui.r.end();
+    }
+
+    /// The alerts' volume has a sound of its own, as soon as its slider rests: the ticks of a slider have the volume of touches.
+    fn alert_volume_heard(&mut self) -> bool {
+        const RESTS: f64 = 0.15;
+        let now = self.ui.time;
+        let volume = self.settings.find("ui.alertSoundVolume").map_or(0, |s| (s.f() * 100.0).round() as i32);
+        let (before, moved) = self.alert_volume.unwrap_or((volume, None));
+        let changed = before != volume && self.shell.open;
+        let moved = if changed { Some(now) } else { moved };
+        let rests = moved.is_some_and(|at| now - at >= RESTS);
+        self.alert_volume = Some((volume, moved.filter(|_| !rests)));
+        if rests {
+            play_sample(&self.settings, false);
+        }
+        changed
     }
 
     fn draw_menu(&mut self, h: &mut dyn Host, e: &Engine) {
@@ -1211,7 +1232,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     // Brand.
     let (lx, ly) = (rail.x + 22.0, rail.y + 24.0);
     if t.glow > 0.0 {
-        ui.r.circle(lx + 15.0, ly + 9.0, 16.0, t.accent.with_alpha(0.10 * t.glow));
+        ui.r.shadow(Rect::new(lx + 14.0, ly + 14.0, 2.0, 2.0), 1.0, 40.0, t.accent.with_alpha(0.14 * t.glow), 0.0, 0.0);
     }
     draw_logo(&mut ui.r, lx, ly, 30.0, t.text, t.accent);
     txt(ui, ty::WORDMARK, lx + 42.0, ly + 2.0, "VIGIL", t.text);
@@ -1347,7 +1368,7 @@ fn draw_rail(ctx: &mut Ctx<'_>, rail: Rect) {
     let session_sec = (ctx.e.last_time_ms() - ctx.e.session().start_ms()) / 1000.0;
     draw_icon(&mut ui.r, Icon::Clock, sc.x + 11.0, sc.y + 56.0, 14.0, t.text_faint, 1.4);
     txt(ui, ty::CAPTION, sc.x + 31.0, sc.y + 57.0, &format!("Session {}", format_clock(session_sec)), t.text_faint);
-    ui.tooltip(mix_id(sid, 2), &sc, "Open Status: injection, hooks, detection engine and signals.".to_string());
+    ui.tooltip(mix_id(sid, 2), &sc, "Open Status: injection, hooks, detection engine, and signals.".to_string());
 }
 
 fn draw_top_bar(ctx: &mut Ctx<'_>, bar: Rect, want_close: &mut bool) {

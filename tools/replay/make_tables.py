@@ -26,13 +26,13 @@ from pathlib import Path
 SENT = """add_entity block_entity_data block_update chunk_batch_finished chunk_batch_start container_close container_set_content
 container_set_slot set_cursor_item disconnect forget_level_chunk game_event hurt_animation keep_alive level_chunk_with_light login open_screen
 player_abilities player_info_remove player_info_update player_position remove_entities rotate_head set_action_bar_text set_camera
-set_chunk_cache_center set_entity_data set_equipment set_experience set_held_slot set_player_team set_subtitle_text set_time
+set_chunk_cache_center set_entity_data set_entity_motion set_equipment set_experience set_held_slot set_player_team set_subtitle_text set_time
 set_title_text set_titles_animation animate swing_animation system_chat teleport_entity""".split()
 HEARD = """attack chat chat_command container_click interact move_player_pos move_player_pos_rot player_action player_input
 set_carried_item use_item use_item_on""".split()
 CONFIGURING = ["registry_data", "select_known_packs", "update_tags", "finish_configuration"]
 CONFIGURED = ["select_known_packs", "finish_configuration"]
-ITEMS = "air arrow book compass gray_dye lime_dye player_head slime_ball sugar".split()
+ITEMS = "air arrow book compass gray_dye lime_dye player_head red_dye slime_ball sugar".split()
 COMPONENTS = "custom_name lore dyed_color enchantment_glint_override".split()
 
 

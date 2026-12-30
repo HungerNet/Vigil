@@ -739,7 +739,7 @@ fn in_space(ui: &mut Ui, clip: &Clip, view: View, st: &mut Replay, scene: Rect) 
         st.camera.seat = space::SEATS[seat.clamp(0, 3) as usize].0;
     }
     let free = st.camera.seat == space::Seat::Free;
-    let how = if free { "Drag to look, WASD and Q E to fly" } else { "Free: fly on from here" };
+    let how = if free { "Drag to look, WASD, and Q E to fly" } else { "Free: fly on from here" };
     let how_x = row.r() + 14.0;
     txta(ui, ty::SMALL, how_x, scene.y + 7.0, how, t.text_faint, Align::Left, maxf(0.0, scene.r() - how_x));
     let rc = Rect::new(scene.x, scene.y + 38.0, scene.w, scene.h - 38.0);

@@ -6,9 +6,9 @@ What only a person in a real game can check, beside what the tests ([VALIDATION.
 
 | Tool | Where | Use it to |
 |---|---|---|
-| **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, what was found in the game, the engine, services and changed settings. No names, keys or notes. Paste it into the issue |
+| **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, what was found in the game, the engine, services, and changed settings. No names, keys, or notes. Paste it into the issue |
 | **Recording** | Help → Record now, then "Make a copy to send" | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
-| **Runtime tape** | `"diagnostics.recordTape": true` in `config.json`, set with the game closed (Windows) | Record every call between Vigil and the game, for the first 10 minutes or 256 MB after each start; `vigil-runtime-harness replay` replays it. Holds names, chat and server addresses: only for finding a fault in Vigil, never in public. Set it back afterwards |
+| **Runtime tape** | `"diagnostics.recordTape": true` in `config.json`, set with the game closed (Windows) | Record every call between Vigil and the game, for the first 10 minutes or 256 MB after each start; `vigil-runtime-harness replay` replays it. Holds names, chat, and server addresses: only for finding a fault in Vigil, never in public. Set it back afterwards |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log`, `vigil.log`, `runtime.log`, `detections.log` |
 | **Self-check** | `Vigil-Inject-<version>-windows.exe --self-check report.json` | Prove that the downloaded file is whole, without starting anything |
 
@@ -22,7 +22,7 @@ What only a person in a real game can check, beside what the tests ([VALIDATION.
 
 ## When something goes wrong
 
-1. **Collect** the diagnostics report, the logs and what you saw; for a detection a recording. A crash of the game: also its `hs_err_pid*.log`.
+1. **Collect** the diagnostics report, the logs, and what you saw; for a detection a recording. A crash of the game: also its `hs_err_pid*.log`.
 2. **Reproduce** without the game: `replay-check <recording> <outcome.json> --engine`, `vigil-runtime-harness replay <tape>`, `vigil-app-preview` for the interface, `vigil-launcher-harness` for the launcher.
 3. **Fix** it, and keep the recording (or a made one like it) as a test.
 
@@ -49,7 +49,7 @@ next game (steps 1 to 3). Open: another version of Minecraft, signing in to Wind
 
 ### L39: Minecraft 1.21.11 on Hypixel
 
-One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. The more of the three, the better.
+One match on Hypixel in Vanilla, Fabric, or NeoForge 1.21.11, about ten minutes. The more of the three, the better.
 
 1. Start the game. An installed Vigil connects by itself; otherwise start `Vigil.exe`. Status says "1.21.11" and "should work".
 2. Help → Record now, before the match begins. It stays on this computer. These recordings decide the limits of the checks.
@@ -62,7 +62,7 @@ One match on Hypixel in Vanilla, Fabric or NeoForge 1.21.11, about ten minutes. 
 
 **Result:** open for Hypixel. On 2026-12-23 1.0-dev.45 ran in Lunar Client 1.21.11 (without Fabric, OpenGL, AMD), in a world of its own: named "Lunar Client 1.21.11", client pump 49 a second and again after leaving the world and joining it (the log says that the game threw Vigil's task away),
 no issues in Status, F11 both ways and Alt+F4 with the menu open, `/vigil` and its words suggested.
-The same in Lunar Client 1.21.11 **with** its Fabric (client pump 53 a second, F11 three times and Alt+F4 with the menu open).
+The same in Lunar Client 1.21.11 **with** its Fabric (client pump 53 a second, F11 three times, and Alt+F4 with the menu open).
 
 On 2026-12-24 the released 1.0-dev.47 there again, without Fabric, with Fabric, and as the mod with Fabric: no issues in Status, none of 60 clicks lost,
 F11 four times and Alt+F4 with the menu open, the search field, `/vigil` suggested and run.
@@ -80,10 +80,10 @@ In the game and with the loader that you would normally use, best with your usua
 
 **Pass:** each step does what it says.
 
-**Result:** on 2026-12-23 (1.0-dev.44, Fabric 26.4.1 with Sodium, Fabric API, Mod Menu and Placeholder API) everything but the match: no issues.
+**Result:** on 2026-12-23 (1.0-dev.44, Fabric 26.4.1 with Sodium, Fabric API, Mod Menu, and Placeholder API) everything but the match: no issues.
 The chat did not suggest `/vigil`: added in 1.0-dev.45. Open: step 3.
 
-On 2026-12-24 (the 1.0-dev.47 candidate) steps 1, 2 and 5 in Lunar Client 26.4.1, 26.4, 26.3, 26.2 and 26.1.2 with Fabric, each in a world of its own:
+On 2026-12-24 (the 1.0-dev.47 candidate) steps 1, 2, and 5 in Lunar Client 26.4.1, 26.4, 26.3, 26.2, and 26.1.2 with Fabric, each in a world of its own:
 no issues, none of 60 clicks lost in any, F11 four times with the menu open, and the game closed within five seconds with Alt+F4.
 
 ### L42: asking before it connects

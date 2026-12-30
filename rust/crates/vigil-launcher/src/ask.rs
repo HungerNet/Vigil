@@ -84,7 +84,7 @@ impl Ask {
             Installed::Nothing => ("Install Vigil?".to_string(), words::INSTALLS, true, "Install"),
             Installed::Older(v) => (
                 format!("Replace Vigil {v}?"),
-                "This Vigil is newer than the installed one. Settings, records and history stay as they are.",
+                "This Vigil is newer than the installed one. Settings, records, and history stay as they are.",
                 install::starts_itself(&setting.places),
                 "Replace",
             ),
@@ -124,7 +124,7 @@ impl Ask {
             headline: "Remove Vigil?".to_string(),
             text: words::REMOVES.to_string(),
             boxes: vec![Check {
-                label: "Delete settings, records and history too",
+                label: "Delete settings, records, and history too",
                 note: "They cannot be brought back.",
                 on: false,
             }],
@@ -295,7 +295,7 @@ fn new_version(offer: &Offer, signed: bool) -> Page {
         ("A running game keeps its Vigil until it is started again.", "Update")
     } else {
         (
-            "Download it and start it. It then offers to replace this Vigil. Settings, records and history stay as they are.",
+            "Download it and start it. It then offers to replace this Vigil. Settings, records, and history stay as they are.",
             "Open page",
         )
     };
@@ -312,7 +312,7 @@ fn new_version(offer: &Offer, signed: bool) -> Page {
 fn removed(data: &Path, kept: bool, left: &[PathBuf]) -> Page {
     let mut text = Vec::new();
     if kept {
-        text.push(format!("Settings, records and history are still in {}.", data.display()));
+        text.push(format!("Settings, records, and history are still in {}.", data.display()));
     }
     if !left.is_empty() {
         let names: Vec<String> = left.iter().map(|p| p.display().to_string()).collect();

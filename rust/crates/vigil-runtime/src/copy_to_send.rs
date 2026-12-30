@@ -25,7 +25,7 @@ It is for finding out how cheats look, and where Vigil is wrong. It holds what V
 moved, their hits and what they held.\r
 \r
 Vigil has left out of this copy:\r
-- names and accounts: everybody is \"Player1\", \"Player2\" and so on;\r
+- names and accounts: everybody is \"Player1\", \"Player2\", and so on;\r
 - the chat;\r
 - the server's address, unless it was Hypixel, and the time of day.\r
 \r

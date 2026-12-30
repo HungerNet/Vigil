@@ -420,7 +420,7 @@ impl CheckImpl for KillAura {
                 again.severity(),
                 fmt!("Looked at %s for the hit only, %d times of %d", &hit.victim, again.such, again.all),
                 fmt!(
-                    "Their view was %.0f° beside %s, came onto them for the hit and was back where it had been within %d ms. A hand that turns there and back ends somewhere else.",
+                    "Their view was %.0f° beside %s, came onto them for the hit, and was back where it had been within %d ms. A hand that turns there and back ends somewhere else.",
                     aside,
                     &hit.victim,
                     FOR_THE_HIT as i32 * 50

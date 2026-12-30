@@ -355,7 +355,7 @@ fn record_list(ctx: &mut Ctx<'_>, rc: Rect) {
                 _ => Icon::Records,
             },
             if searching { "No matches" } else { titles[tab as usize] },
-            if searching { "Try another name, note or reason." } else { bodies[tab as usize] },
+            if searching { "Try another name, note, or reason." } else { bodies[tab as usize] },
         );
         return;
     }
@@ -753,7 +753,7 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             section_header(ctx.ui, x, cy, "EXEMPTION", "your decision");
             cy += 28.0;
             let text = format!(
-                "Exempt {}. Listed, but never judged: no evidence, detections, alerts, briefing or highlight.",
+                "Exempt {}. Listed, but never judged: no evidence, detections, alerts, briefing, or highlight.",
                 epoch_ago_label(if cur.exempt_at_epoch_ms > 0.0 {
                     cur.exempt_at_epoch_ms
                 } else {
@@ -960,7 +960,7 @@ fn snapshot_view(
         hash_id_seed("snap-sub", ih),
         &Rect::new(nx, c.y + 46.0, c.r() - beside - nx, 22.0),
         format!(
-            "A saved profile is frozen at the moment it was saved: confidence, evidence and detections as Vigil saw them then. It never changes. Saved by Vigil {}.",
+            "A saved profile is frozen at the moment it was saved: confidence, evidence, and detections as Vigil saw them then. It never changes. Saved by Vigil {}.",
             if s_.vigil_version.is_empty() { "?".into() } else { s(&s_.vigil_version) }
         ),
     );
@@ -1270,7 +1270,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             main,
             Icon::Records,
             "Your records",
-            "Everything here is yours and stays on this computer: who you confirmed, watch or exempted, and the profiles you saved. Vigil never adds to it on its own.",
+            "Everything here is yours and stays on this computer: who you confirmed, watch, or exempted, and the profiles you saved. Vigil never adds to it on its own.",
         );
     } else if ctx.state.records_tab == 3 {
         let id = s(&ctx.state.selected_record).into_owned();

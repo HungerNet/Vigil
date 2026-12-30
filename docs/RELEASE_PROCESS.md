@@ -37,7 +37,7 @@ push to master
         ├─ gate: run == true and tag does not exist
         └─ publish (contents: write, only job with write access)
              download artifact → self-check again → same runtime hash and version
-             → Vigil-Inject-<version>-windows.exe, -linux and -macos.dmg + Vigil-Mod-<version>.jar + SHA256SUMS (+ Vigil.update, Vigil-Mod.update, §7) → GitHub release → verify assets and size
+             → Vigil-Inject-<version>-windows.exe, -linux, and -macos.dmg + Vigil-Mod-<version>.jar + SHA256SUMS (+ Vigil.update, Vigil-Mod.update, §7) → GitHub release → verify assets and size
 ```
 
 Pull requests and other branches run Validate only (read-only token). Releases are serialized
@@ -58,7 +58,7 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 | Rust code that is unformatted or has lint warnings | `cargo fmt --check`, `cargo clippy -D warnings` |
 | `Vigil.exe` embedding a stale or foreign `Vigil.dll` | self-check (version + build ID of the embedded runtime) and SHA-256 of the embedded runtime == the DLL built in this run |
 | A binary not built from the released commit | build ID must start with the SHA of the commit that was tested |
-| Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash, version and the commit it was built from |
+| Publishing something other than what was validated | publish downloads the validated artifact, re-runs the self-check, compares hash, version, and the commit it was built from |
 | Leaving tests to a run that did not do them | `tested_run.py --tests`: that run did the tests itself; when in doubt they run |
 | Taking an earlier run for a test of this source | `tested_run.py`: the same source, a push to this repository, every required check passed |
 | A switch for Discord that does nothing | `validate_repo.py discord` in the gate: `APPLICATION_ID` is set (§8) |
@@ -73,11 +73,11 @@ Pull requests and other branches run Validate only (read-only token). Releases a
 |---|---|
 | `Vigil-Inject-<version>-windows.exe` | **Vigil injection** for Windows: the only file its users run |
 | `Vigil-<version>.exe` | The same file once more, for the updates of copies up to 1.0-alpha.3 |
-| `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge or Forge (Windows, Linux, macOS) |
+| `Vigil-Mod-<version>.jar` | **Vigil mod**: goes into the folder `mods` of Fabric, NeoForge, or Forge (Windows, Linux, macOS) |
 | `Vigil-Inject-<version>-linux` | **Vigil injection** for Linux x64: one program, with the mod's file inside. It installs itself (`~/.local/lib/vigil`) |
 | `Vigil-Inject-<version>-macos.dmg` | **Vigil injection** for macOS: a disk image with `Vigil.app` for both kinds of Mac (`tools/make_mac_app.py`), which installs itself. Signed by nobody: macOS asks at its first start |
 | `SHA256SUMS` | `sha256  <file>` for each of the files above, verifiable with `Get-FileHash` or `sha256sum -c` |
-| `Vigil.update` | What installed copies read: version, size, SHA-256 and news, signed (§7). Only when there is a key |
+| `Vigil.update` | What installed copies read: version, size, SHA-256, and news, signed (§7). Only when there is a key |
 | `Vigil-Mod.update` | The same for the mod, whose key is in `java/mod/src/vigil/mod/Newer.java` ([DESIGN.md](DESIGN.md)) |
 
 **One version for all.** The injection and the mod carry the same library, and every release publishes them with one number, also when a change
@@ -118,7 +118,7 @@ is a function. They are not published with the release.
 ## 6. Version numbers
 
 `version.yaml` is the single source. CMake derives the numeric file version (`1.0.9`) for the
-Windows version resource, the full string (`1.0-dev.9`) for the UI, logs and release, and the build
+Windows version resource, the full string (`1.0-dev.9`) for the UI, logs, and release, and the build
 ID (`<commit>.<UTC configure time>`) stamped into both binaries' version resources (`VigilBuild`).
 
 ## 7. The key for updates
@@ -134,7 +134,7 @@ How the owner of the repository made it, and makes another one if need be:
 2. `python tools/ci/sign_update.py public --key private.pem` prints 128 digits: the public key. It goes into `KEY`, and is no secret.
 3. On GitHub: Settings → Environments → New environment, named `release`. *Required reviewers*: yourself. *Deployment branches*: `master` only.
    Add the secret `VIGIL_UPDATE_KEY` with the whole text of `private.pem`.
-4. Keep `private.pem` where you keep passwords, and delete the file. Never put it into the repository, a message or a screenshot.
+4. Keep `private.pem` where you keep passwords, and delete the file. Never put it into the repository, a message, or a screenshot.
 
 With a required reviewer each release waits for that click before it is signed and published (`release.yml`, job Publish).
 

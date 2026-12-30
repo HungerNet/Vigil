@@ -275,7 +275,8 @@ pub fn mark_chip(ui: &mut Ui, x: f32, y: f32, m: &PlayerMarks) -> f32 {
         ui.tooltip(
             hash_id_seed("exempt-chip-tip", seed),
             &rc,
-            "Exempt by you: listed, but Vigil never judges this player (no evidence, alerts or highlight).".to_string(),
+            "Exempt by you: listed, but Vigil never judges this player (no evidence, alerts, or highlight)."
+                .to_string(),
         );
     }
     w

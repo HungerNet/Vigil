@@ -18,7 +18,7 @@
       "label": "In games",
       "group": "Where checks run",
       "advanced": false,
-      "tooltip": "During matches: Bed Wars, Duels, SkyWars and similar."
+      "tooltip": "During matches: Bed Wars, Duels, SkyWars, and similar."
     },
     {
       "key": "general.runIn.replay",
@@ -95,7 +95,7 @@
       "label": "Teleport grace",
       "group": "Exemptions",
       "advanced": true,
-      "tooltip": "Movement checks ignore a player for this long after a respawn, pearl or teleport."
+      "tooltip": "Movement checks ignore a player for this long after a respawn, pearl, or teleport."
     },
     {
       "key": "exempt.iceTicks",
@@ -2368,7 +2368,7 @@
       "label": "Enabled",
       "group": "General",
       "advanced": false,
-      "tooltip": "No slowdown while eating, drinking, blocking or drawing a bow"
+      "tooltip": "No slowdown while eating, drinking, blocking, or drawing a bow"
     },
     {
       "key": "checks.noslow.preset",

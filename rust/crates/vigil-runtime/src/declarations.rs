@@ -89,6 +89,10 @@ fn names(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_string()).collect()
 }
 
+fn accent_names() -> Vec<String> {
+    vigil_ui::theme::accent_choices().iter().map(|(name, _)| (*name).to_string()).collect()
+}
+
 /// The interface's sounds: whether, which, and how loud.
 fn register_sound_settings(s: &mut Settings) {
     let mode = s.add_choice(
@@ -96,14 +100,14 @@ fn register_sound_settings(s: &mut Settings) {
         "Interface sounds",
         0,
         names(&["Off", "On"]),
-        "Quiet sounds for alerts, the match briefing, saved profiles and errors.",
+        "Quiet sounds for alerts, the match briefing, saved profiles, and errors.",
     );
     s.meta(mode).group = "Sounds".into();
     let i = s.add_bool(
         "ui.clickSounds",
         "Click sounds",
         true,
-        "Buttons, switches and sliders in the menu, and opening and closing it.",
+        "Buttons, switches, and sliders in the menu, and opening and closing it.",
     );
     grp(s, i, "Sounds", false);
     let i = s.add_choice(
@@ -111,7 +115,7 @@ fn register_sound_settings(s: &mut Settings) {
         "Sounds for touches",
         0,
         names(&vigil_ui::sound::Pack::NAMES),
-        "Clicks, switches, sliders, opening and closing. Choosing one plays it.",
+        "Clicks, switches, sliders, opening, and closing. Choosing one plays it.",
     );
     grp(s, i, "Sounds", false);
     let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
@@ -125,10 +129,18 @@ fn register_sound_settings(s: &mut Settings) {
     grp(s, i, "Sounds", false);
     let i = s.add_float(
         "ui.soundVolume",
-        "Sound volume",
+        "Volume of touches",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
-        "Loudness of interface sounds, relative to your system volume.",
+        "Compared to your system volume.",
+    );
+    grp(s, i, "Sounds", false);
+    let i = s.add_float(
+        "ui.alertSoundVolume",
+        "Volume of alerts",
+        0.5,
+        range(0.05, 1.0, 0.05, 2, ""),
+        "Compared to your system volume.",
     );
     grp(s, i, "Sounds", false);
 }
@@ -220,9 +232,9 @@ fn register_utility_settings(s: &mut Settings) {
     let i = s.add_text("utilities.autoGlhf.message", "Message", b"glhf", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
-        "utilities.autoGlhf.delay",
+        "utilities.autoGlhf.wait",
         "Wait",
-        1000,
+        0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
         "How long after the match begins it is said. If you have left the match by then, it is not.",
     );
@@ -240,9 +252,9 @@ fn register_utility_settings(s: &mut Settings) {
     let i = s.add_text("utilities.autoGg.message", "Message", b"gg", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
     let i = s.add_int(
-        "utilities.autoGg.delay",
+        "utilities.autoGg.wait",
         "Wait",
-        1000,
+        0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
         "How long after the announcement it is said. If you are back in the lobby by then, it is not.",
     );
@@ -318,8 +330,8 @@ pub fn register_interface_settings(s: &mut Settings) {
         "ui.accent",
         "Accent",
         0,
-        names(&["Theme", "Iris", "Gold", "Mint", "Coral", "Violet", "Sky"]),
-        "Accent color used for focus, selection and charts. \"Theme\" keeps each theme's own signature color.",
+        accent_names(),
+        "Accent color used for focus, selection, and charts. \"Theme\" keeps each theme's own signature color.",
     );
     grp(s, i, "Appearance", false);
     let i = s.add_float(
@@ -396,7 +408,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Notification size",
         0,
         names(&["Compact", "Detailed"]),
-        "Compact: who, which check and why. Detailed: also the confidence of the last minute.",
+        "Compact: who, which check, and why. Detailed: also the confidence of the last minute.",
     );
     grp(s, i, "On screen", false);
     let i = s.add_choice(
@@ -404,7 +416,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Match briefing",
         1,
         names(&["Off", "On screen", "Screen and chat"]),
-        "Who to look out for when a match starts: confirmed, watched, flagged before or nicked.",
+        "Who to look out for when a match starts: confirmed, watched, flagged before, or nicked.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_key(
@@ -444,7 +456,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Accent hue",
         228.0,
         range(0.0, 360.0, 0.1, 1, "\u{B0}"),
-        "Hue of the accent color, used for focus, selection and charts.",
+        "Hue of the accent color, used for focus, selection, and charts.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -500,7 +512,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Corner radius",
         1.0,
         range(0.5, 1.5, 0.05, 2, "x"),
-        "Roundness of windows, cards and controls.",
+        "Roundness of windows, cards, and controls.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -550,8 +562,12 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Goes on while more evidence follows, up to a minute.",
     );
     grp(s, i, "Replays", false);
-    let i =
-        s.add_bool("data.matches", "Match history", true, "Your last 500 matches: server, length and who was flagged.");
+    let i = s.add_bool(
+        "data.matches",
+        "Match history",
+        true,
+        "Your last 500 matches: server, length, and who was flagged.",
+    );
     grp(s, i, "Data", false);
     register_utility_settings(s);
     register_identity_settings(s);
@@ -690,7 +706,7 @@ fn register_discord_settings(s: &mut Settings) {
         presence::ON,
         "Show Vigil on Discord",
         false,
-        "Your Discord profile shows that you play with Vigil, your Minecraft version and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
+        "Your Discord profile shows that you play with Vigil, your Minecraft version, and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
     );
     grp(s, on, "Discord", false);
     let i = s.add_bool(

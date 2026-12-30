@@ -1,6 +1,6 @@
 //! 1.8.9 (protocol 47).
 
-use super::voice::{Comes, Control, Heard, Link, VIEWER, Voice, WINDOW};
+use super::voice::{Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW};
 use super::wire::{Packet, Read};
 use std::io;
 use vigil_formats::film::{self, Act, Item, Place, Section, Sign, Thing};
@@ -53,6 +53,11 @@ fn angles(place: Place) -> (f64, f64) {
 pub fn text_of(id: [u8; 16]) -> String {
     let hex: String = id.iter().map(|b| format!("{b:02x}")).collect();
     [&hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]].join("-")
+}
+
+/// How far something goes in a tick, in 1/8000 of a block.
+fn goes(p: Packet, step: [f64; 3]) -> Packet {
+    step.iter().fold(p, |p, v| p.short((v * 8000.0).clamp(-31_200.0, 31_200.0) as i16))
 }
 
 impl Voice for Old {
@@ -134,10 +139,9 @@ impl Voice for Old {
         sign.lines.iter().fold(Packet::new(0x33).block(sign.at), |p, line| p.says(line))
     }
 
-    fn thing(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Option<Vec<Packet>> {
+    fn thing(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Option<Vec<Packet>> {
         let yaw = angles(place).0;
-        // (In 1/8000 of a block a tick.)
-        let fast = |p: Packet| speed.iter().fold(p, |p, v| p.short((v * 8000.0).clamp(-31_200.0, 31_200.0) as i16));
+        let fast = |p: Packet| goes(p, flight.step);
         if is_a_mob(thing.kind) {
             let p = Packet::new(0x0F).var(id).byte(thing.kind).at(place.pos()).angle(yaw).angle(0.0).angle(yaw);
             return Some(vec![fast(p).byte(127)]);
@@ -152,13 +156,18 @@ impl Voice for Old {
         Some(all)
     }
 
-    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, _speed: [f64; 3]) -> Vec<Packet> {
+    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Vec<Packet> {
         let yaw = angles(place).0;
         let mut all = vec![Packet::new(0x18).var(id).at(place.pos()).angle(yaw).angle(0.0).yes(false)];
         if is_a_mob(thing.kind) {
             all.push(Packet::new(0x19).var(id).angle(yaw));
+        } else {
+            all.push(self.thing_goes_on(id, thing, flight.step));
         }
         all
+    }
+    fn thing_goes_on(&self, id: i32, _: &Thing, step: [f64; 3]) -> Packet {
+        goes(Packet::new(0x12).var(id), step)
     }
     fn flies(&self, thing: &Thing) -> bool {
         (10..=22).contains(&thing.kind)
@@ -232,18 +241,18 @@ impl Voice for Old {
         Packet::new(0x2E).byte(WINDOW)
     }
 
-    fn control(&self, slot: i16, what: Control, name: &[u8]) -> Packet {
+    fn control(&self, slot: i16, what: Control, name: &[u8], n: u8) -> Packet {
         let (id, data) = match what {
             Control::Players => (345, 0),
             Control::Slower => (341, 0),
             Control::Jump => (262, 0),
-            Control::Pause => (351, 8),
-            Control::Play => (351, 10),
+            Control::Runs => (351, 10),
+            Control::Stands => (351, 1),
             Control::Faster => (353, 0),
             Control::Evidence => (340, 0),
         };
         // (Slots 36 to 44 of their inventory.)
-        Packet::new(0x2F).byte(0).short(36 + slot).item(&Item { id, data, ..Item::default() }, name, &[])
+        Packet::new(0x2F).byte(0).short(36 + slot).items(n, &Item { id, data, ..Item::default() }, name, &[])
     }
     fn nothing_at_the_pointer(&self) -> Option<Packet> {
         Some(Packet::new(0x2F).byte(255).short(-1).short(-1))

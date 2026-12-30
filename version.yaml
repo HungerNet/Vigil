@@ -2,7 +2,7 @@ run: true
 version: '1.0-alpha.13'
 description: |
   **Help**
-  - Choose everything: one file with all that Vigil keeps, also your records, settings and recorded matches. Your Bordic key stays out
+  - Choose everything: one file with all that Vigil keeps, also your records, settings, and recorded matches. Your Bordic key stays out
   - Emails go to support@vigilclient.com now
 
   **Files**
@@ -23,6 +23,6 @@ description: |
   - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.13-windows.exe`
   - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.13-linux`
   - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.13-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.13.jar`: for the folder `mods` of Fabric, NeoForge or Forge, on Windows, Linux and macOS
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.13.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
 
   The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.13.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

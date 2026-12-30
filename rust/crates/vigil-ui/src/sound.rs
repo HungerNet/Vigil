@@ -1,5 +1,6 @@
 //! Interface sounds, synthesized once (sine partials, a gentle attack, exponential decay, no clipping) and played from memory.
-//! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.alertSoundPack`, `ui.soundVolume`) are the registry's: playback takes their values.
+//! The settings (`ui.sounds`, `ui.clickSounds`, `ui.soundPack`, `ui.alertSoundPack`, `ui.soundVolume`,
+//! `ui.alertSoundVolume`) are the registry's: playback takes their values.
 
 use crate::cpp::{clampf, maxf, minf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};

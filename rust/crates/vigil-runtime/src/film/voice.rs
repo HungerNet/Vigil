@@ -20,8 +20,10 @@ pub enum Control {
     Players,
     Slower,
     Jump,
-    Pause,
-    Play,
+    /// The time runs: a press stops it.
+    Runs,
+    /// It stands still: a press lets it run.
+    Stands,
     Faster,
     Evidence,
 }
@@ -41,6 +43,24 @@ pub enum Heard {
     Sneaks,
     /// Clicked in a window: which one, where, and with which button.
     Clicked(i32, i16, u8),
+}
+
+/// How a thing goes on from where it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Flight {
+    /// How far it went in a tick of the match: an arrow points that way.
+    pub way: [f64; 3],
+    /// How far it goes until the next step of the film. The game moves it by that itself, so that it does not stand still in between.
+    pub step: [f64; 3],
+}
+
+impl Flight {
+    /// Whether what was at a place and flew on like this is here now. (No game is told of anything faster than this.)
+    pub fn leads(&self, from: Place, here: Place) -> bool {
+        let (from, here) = (from.pos(), here.pos());
+        self.step != [0.0; 3]
+            && (0..3).all(|k| self.step[k].abs() < 3.9 && (from[k] + self.step[k] - here[k]).abs() < 0.02)
+    }
 }
 
 /// Somebody or something that comes into sight.
@@ -85,9 +105,11 @@ pub trait Voice: Send + Sync {
     fn is_sign(&self, state: u16) -> bool;
     fn sign(&self, sign: &Sign, state: u16) -> Packet;
 
-    /// `speed`: how far it flies in a tick. `None`: the game cannot be shown one of these.
-    fn thing(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Option<Vec<Packet>>;
-    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, speed: [f64; 3]) -> Vec<Packet>;
+    /// `None`: the game cannot be shown one of these.
+    fn thing(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Option<Vec<Packet>>;
+    fn thing_moves(&self, id: i32, thing: &Thing, place: Place, flight: Flight) -> Vec<Packet>;
+    /// It is where the game has it, and goes on this fast.
+    fn thing_goes_on(&self, id: i32, thing: &Thing, step: [f64; 3]) -> Packet;
     /// Whether it would fall while the time stands still.
     fn flies(&self, thing: &Thing) -> bool;
 
@@ -104,7 +126,8 @@ pub trait Voice: Send + Sync {
     /// A window with these heads: how each is called.
     fn heads(&self, title: &[u8], names: &[Vec<u8>], lore: &[&[u8]]) -> Vec<Packet>;
     fn close(&self) -> Packet;
-    fn control(&self, slot: i16, what: Control, name: &[u8]) -> Packet;
+    /// `n`: the number that is written on it, from 1.
+    fn control(&self, slot: i16, what: Control, name: &[u8], n: u8) -> Packet;
     /// The game believes that it has something at its pointer: it does not.
     fn nothing_at_the_pointer(&self) -> Option<Packet> {
         None

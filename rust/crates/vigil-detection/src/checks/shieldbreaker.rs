@@ -58,7 +58,7 @@ pub fn make() -> Check {
         "ShieldBreaker",
         CheckCategory::Combat,
         "Breaks shields as evenly as a machine",
-        "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
+        "A hit with an axe takes a shield down for five seconds. Software takes the axe, hits, and has the former weapon back after exactly the same moments, every time. Vigil compares these times. How short they are does not count: quick swapping is a good way to fight.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;

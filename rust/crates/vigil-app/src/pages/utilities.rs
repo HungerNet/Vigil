@@ -355,7 +355,7 @@ fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -
         name: "Auto GLHF",
         enabled: k(ctx, "utilities.autoGlhf"),
         key: k(ctx, "utilities.autoGlhf.key"),
-        options: vec![k(ctx, "utilities.autoGlhf.message"), k(ctx, "utilities.autoGlhf.delay")],
+        options: vec![k(ctx, "utilities.autoGlhf.message"), k(ctx, "utilities.autoGlhf.wait")],
     };
     let gg = UtilityInfo {
         kind: ActivityKind::AutoGg,
@@ -363,7 +363,7 @@ fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -
         name: "Auto GG",
         enabled: k(ctx, "utilities.autoGg"),
         key: k(ctx, "utilities.autoGg.key"),
-        options: vec![k(ctx, "utilities.autoGg.message"), k(ctx, "utilities.autoGg.delay")],
+        options: vec![k(ctx, "utilities.autoGg.message"), k(ctx, "utilities.autoGg.wait")],
     };
     let summary = UtilityInfo {
         kind: ActivityKind::MatchSummary,

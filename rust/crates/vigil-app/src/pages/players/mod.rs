@@ -62,7 +62,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             main,
             Icon::Players,
             "Nobody to investigate yet",
-            "When Vigil observes players in a game or replay, they appear on the left. Select one to see their confidence, evidence, behavior and identity.",
+            "When Vigil observes players in a game or replay, they appear on the left. Select one to see their confidence, evidence, behavior, and identity.",
         );
         return;
     };

@@ -52,7 +52,7 @@ pub fn page_purpose(p: Page) -> &'static str {
         Page::Players => "Everyone Vigil has seen.",
         Page::Records => "Players you marked, and saved profiles.",
         Page::Matches => "Past matches, and who was flagged.",
-        Page::Replays => "Watch the evidence again.",
+        Page::Replays => "Watch evidence and full matches again.",
         Page::Checks => "What Vigil looks for, and how strictly.",
         Page::Utilities => "Small helpers. Turn on what you like.",
         Page::Settings => "Changes are saved right away.",

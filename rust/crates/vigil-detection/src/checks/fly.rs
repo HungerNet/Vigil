@@ -32,7 +32,7 @@ pub fn make() -> Check {
         "Fly",
         CheckCategory::Movement,
         "Moving where nothing carries anybody",
-        "Gravity pulls everyone down in every tick. Vigil looks for players who stay at one height over nothing, who walk on water, or who rise along a wall evenly, and leaves out whatever can really do that: elytras, tridents, wind charges, slime, ladders, boats, knockback, a bad connection and everyone who may fly.",
+        "Gravity pulls everyone down in every tick. Vigil looks for players who stay at one height over nothing, who walk on water, or who rise along a wall evenly, and leaves out whatever can really do that: elytras, tridents, wind charges, slime, ladders, boats, knockback, a bad connection, and everyone who may fly.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 60.0;

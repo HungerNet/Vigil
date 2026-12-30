@@ -1,6 +1,6 @@
 # Antivirus and download warnings
 
-Your browser, Windows or your antivirus may warn you about Vigil, or stop it. This guide says why, how to make sure that you have the real Vigil, and what to click on
+Your browser, Windows, or your antivirus may warn you about Vigil, or stop it. This guide says why, how to make sure that you have the real Vigil, and what to click on
 each screen.
 
 **The short version**
@@ -46,7 +46,7 @@ Still, a warning is there for a reason, and you decide. If you aren't sure, don'
 
 ## Would Vigil Mod be easier?
 
-Often, yes. If you play with Fabric, Forge or NeoForge, take **`Vigil-Mod-<version>.jar`** instead and put it into your `mods` folder. The game loads it like any other mod, so
+Often, yes. If you play with Fabric, Forge, or NeoForge, take **`Vigil-Mod-<version>.jar`** instead and put it into your `mods` folder. The game loads it like any other mod, so
 "Windows protected your PC" doesn't appear. It does the same as Vigil Inject in the game.
 
 Your browser may still ask about the download, and an antivirus can still react to the mod's library ([Vigil's files](#vigils-files)).
@@ -78,7 +78,7 @@ Does Chrome call it **dangerous** instead of suspicious? Chrome means that more 
 2. Click the Vigil file, or the arrow next to it.
 3. Click **Allow download**.
 
-### Opera, Brave, Vivaldi and others
+### Opera, Brave, Vivaldi, and others
 
 They are built on the same base as Chrome and work much like it: open the downloads with `Ctrl` + `J`, and choose **Keep** next to the file.
 
@@ -184,7 +184,7 @@ Open **Tools** → **Quarantine**, right click the Vigil file, and choose **Rest
 Add the Vigil file to the exceptions of the antivirus first, and then restore it from the quarantine.
 ([Bitdefender's help](https://www.bitdefender.com/consumer/support/answer/125476/))
 
-### Norton, McAfee, Kaspersky and others
+### Norton, McAfee, Kaspersky, and others
 
 The names differ, but there are always two places:
 

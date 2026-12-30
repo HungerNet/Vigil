@@ -167,7 +167,7 @@ pub fn make() -> Check {
         "Velocity",
         CheckCategory::Combat,
         "Reduced or cancelled knockback",
-        "Knockback lifts a grounded player about 0.4 blocks per tick and pushes them away from the attacker. Vigil waits for the victim's response to arrive (their ping plus the server's relay) and compares the rise and push with vanilla physics. Hits that may not be melee, and victims who are burning, against a wall, under a ceiling, in water, cobwebs or on ladders, are skipped.",
+        "Knockback lifts a grounded player about 0.4 blocks per tick and pushes them away from the attacker. Vigil waits for the victim's response to arrive (their ping plus the server's relay) and compares the rise and push with vanilla physics. Hits that may not be melee, and victims who are burning, against a wall, under a ceiling, in water, cobwebs, or on ladders, are skipped.",
     );
     b.def_alert = 70.0;
     b.def_half_life = 45.0;

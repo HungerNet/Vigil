@@ -2475,6 +2475,11 @@ fn match_tracker_phases() {
         matches_game_end(b"Reward Summary") && !matches_game_end(b"Kestrel: reward summary pls"),
         "end trigger matching"
     );
+    expect!(
+        x,
+        matches_game_end(b"[MVP+] Kestrel WINNER! Morrow") && !matches_game_end(b"[MVP+] Kestrel: WINNER!"),
+        "the first line of a duel's end"
+    );
     x.finish();
 }
 

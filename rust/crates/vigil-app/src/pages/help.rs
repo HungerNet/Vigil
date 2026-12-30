@@ -24,11 +24,11 @@ const MOST_BYTES: u64 = 20 << 20;
 
 /// What can go into the file: its part, its name, and what is in it.
 const PARTS: [(i32, &str, &str); 8] = [
-    (part::REPORT, "Report", "Versions, settings and errors. No names."),
+    (part::REPORT, "Report", "Versions, settings, and errors. No names."),
     (part::LOGS, "Logs", "What Vigil did, with players' names."),
     (part::DETECTIONS, "Detections", "Whom Vigil flagged and why, with names."),
     (part::RECORDINGS, "Check recordings", "What the checks saw. No chat."),
-    (part::RECORDS, "Records", "Players, your notes, past matches, profiles and evidence cards."),
+    (part::RECORDS, "Records", "Players, your notes, past matches, profiles, and evidence cards."),
     (part::SETTINGS, "Settings", "All but your Bordic key."),
     (part::REPLAYS, "Replays", "Your saved matches, with names, and the chat if you keep it."),
     (part::DEVELOPER, "Developer recordings", "Everything between Vigil and the game, with names and chat."),
@@ -269,7 +269,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         hash_id("record-tip"),
         &Rect::new(bx, by, b1, 32.0),
         format!(
-            "Records what Vigil sees: positions, hits, items and the chat. It stays on your computer. It stops by itself after {} minutes or \
+            "Records what Vigil sees: positions, hits, items, and the chat. It stays on your computer. It stops by itself after {} minutes or \
              {} MB; Settings \u{203a} Data changes that.",
             limit("data.recordMinutes"),
             limit("data.recordSize"),
@@ -294,7 +294,7 @@ fn recording_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
         if ctx.state.copy_names {
             "Makes a small copy of your last recording, with the players' names. The chat is left out."
         } else {
-            "Makes a small copy of your last recording: names become Player1, Player2 and so on, and the chat is left out."
+            "Makes a small copy of your last recording: names become Player1, Player2, and so on, and the chat is left out."
         }
         .to_string(),
     );

@@ -52,7 +52,7 @@ pub fn make() -> Check {
         "Speed",
         CheckCategory::Movement,
         "Movement faster than vanilla allows",
-        "Compares horizontal speed with the vanilla envelope: about 0.28 blocks per tick sprinting on the ground and 0.36 sprint-jumping, scaled by the player's movement-speed attribute and Speed effects. Speeds are measured between received positions, so lag catch-ups don't count. Knockback, teleports, ice, slime, liquids, ladders, cobwebs, riding, flight, low ceilings and server lag are skipped; stairs and slabs are tolerated.",
+        "Compares horizontal speed with the vanilla envelope: about 0.28 blocks per tick sprinting on the ground and 0.36 sprint-jumping, scaled by the player's movement-speed attribute and Speed effects. Speeds are measured between received positions, so lag catch-ups don't count. Knockback, teleports, ice, slime, liquids, ladders, cobwebs, riding, flight, low ceilings, and server lag are skipped; stairs and slabs are tolerated.",
     );
     b.def_alert = 72.0;
     b.def_half_life = 25.0;

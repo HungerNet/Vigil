@@ -99,7 +99,7 @@ impl Runtime {
                 &chat_prefix(),
                 "\u{a7}cVigil's menu is unavailable until the game restarts \u{a7}7(its interface ".as_bytes(),
                 why.as_bytes(),
-                b"). Detection, chat alerts and the highlight continue.",
+                b"). Detection, chat alerts, and the highlight continue.",
             ]);
             print_chat(env, mc, &line);
             self.clear_open_requests();

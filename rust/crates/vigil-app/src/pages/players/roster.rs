@@ -359,7 +359,7 @@ pub(super) fn roster(ctx: &mut Ctx<'_>, rc: Rect) {
         ui.tooltip(
             hash_id("roster-records-tip"),
             &link,
-            "Search, review and edit confirmations, watches and exemptions; add anyone by name".to_string(),
+            "Search, review, and edit confirmations, watches, and exemptions; add anyone by name".to_string(),
         );
         if clicked {
             let (sel, tab) = (ctx.state.selected_record.clone(), ctx.state.records_tab);

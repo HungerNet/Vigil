@@ -528,8 +528,8 @@ impl Renderer {
     /// `round_rect_gradient` for a large area of opaque colours that are close to each other: without bands (`dither.rs`).
     pub fn round_rect_smooth(&mut self, r: Rect, radius: f32, top: Color, bottom: Color) {
         self.round_rect_gradient(r, radius, top, bottom);
-        // While something fades, or the theme changes, nobody sees a band, and each frame would need another picture.
-        if self.alpha < 1.0 || top.a < 1.0 || bottom.a < 1.0 || crate::theme::theme_transitioning() {
+        // (While the theme changes, each frame has a picture of its own: they are small, and without them the bands come back.)
+        if self.alpha < 1.0 || top.a < 1.0 || bottom.a < 1.0 {
             return;
         }
         let px = |v: f32, o: f32| (v + o) * self.scale;
@@ -840,6 +840,12 @@ impl Renderer {
 
     /// A simple polygon, any winding.
     pub fn polygon(&mut self, pts: &[Point], c: Color) {
+        self.polygon_inset(pts, 0.0, c);
+    }
+
+    /// `polygon` with its edges so many pixels further in. The soft edge lies outside a polygon: by half its width, a small shape is as thin
+    /// as it should be.
+    pub fn polygon_inset(&mut self, pts: &[Point], inset: f32, c: Color) {
         let n = pts.len();
         if n < 3 {
             return;
@@ -850,6 +856,36 @@ impl Renderer {
             area += a.x * b.y - b.x * a.y;
         }
         let ccw = area > 0.0;
+        // The soft edge, along the miter of each corner.
+        let f = 0.75 / self.scale;
+        let mut outer = vec![Point::default(); n];
+        let mut inner = pts.to_vec();
+        let normal = |a: &Point, b: &Point| {
+            let mut ex = b.x - a.x;
+            let mut ey = b.y - a.y;
+            let l = (ex * ex + ey * ey).sqrt() + 1e-6;
+            ex /= l;
+            ey /= l;
+            if ccw { pt(ey, -ex) } else { pt(-ey, ex) }
+        };
+        for i in 0..n {
+            let p0 = pts[(i + n - 1) % n];
+            let p1 = pts[i];
+            let p2 = pts[(i + 1) % n];
+            let n0 = normal(&p0, &p1);
+            let n1 = normal(&p1, &p2);
+            let mut m = pt(n0.x + n1.x, n0.y + n1.y);
+            let ml = (m.x * m.x + m.y * m.y).sqrt() + 1e-6;
+            m.x /= ml;
+            m.y /= ml;
+            let d = maxf(0.35, m.x * n1.x + m.y * n1.y);
+            let len = minf(f / d, f * 3.0);
+            let back = inset / 0.75;
+            inner[i] = pt(p1.x - m.x * len * back, p1.y - m.y * len * back);
+            outer[i] = pt(inner[i].x + m.x * len, inner[i].y + m.y * len);
+        }
+        let pts = &inner[..];
+
         // Ear clipping.
         let mut idx: Vec<usize> = (0..n).collect();
         self.color(&c);
@@ -900,31 +936,6 @@ impl Renderer {
         }
         self.close(Shape::Triangles);
 
-        // Feathered outline using per-vertex miter normals.
-        let f = 0.75 / self.scale;
-        let mut outer = vec![Point::default(); n];
-        let normal = |a: &Point, b: &Point| {
-            let mut ex = b.x - a.x;
-            let mut ey = b.y - a.y;
-            let l = (ex * ex + ey * ey).sqrt() + 1e-6;
-            ex /= l;
-            ey /= l;
-            if ccw { pt(ey, -ex) } else { pt(-ey, ex) }
-        };
-        for i in 0..n {
-            let p0 = pts[(i + n - 1) % n];
-            let p1 = pts[i];
-            let p2 = pts[(i + 1) % n];
-            let n0 = normal(&p0, &p1);
-            let n1 = normal(&p1, &p2);
-            let mut m = pt(n0.x + n1.x, n0.y + n1.y);
-            let ml = (m.x * m.x + m.y * m.y).sqrt() + 1e-6;
-            m.x /= ml;
-            m.y /= ml;
-            let d = maxf(0.35, m.x * n1.x + m.y * n1.y);
-            let len = minf(f / d, f * 3.0);
-            outer[i] = pt(p1.x + m.x * len, p1.y + m.y * len);
-        }
         self.open();
         for i in 0..=n {
             self.color(&c);

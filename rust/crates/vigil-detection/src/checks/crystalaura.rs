@@ -202,7 +202,7 @@ impl CheckImpl for CrystalAura {
         );
         self.i_go = r.indicator(
             "go",
-            "Block, crystal and explosion at once",
+            "Block, crystal, and explosion at once",
             "Again and again set down a block and a crystal on it and blew it up, faster than a hand can change items.",
             1.6,
         );
@@ -328,14 +328,14 @@ impl CrystalAura {
         let most = GO_AT_ONCE + way;
         let again = st.goes.again(took <= most, &GOES);
         if ctx.debug_enabled() {
-            ctx.debug(t, fmt!("block, crystal and explosion within %d ticks (limit %d)", took as i32, most as i32));
+            ctx.debug(t, fmt!("block, crystal, and explosion within %d ticks (limit %d)", took as i32, most as i32));
         }
         let Some(again) = again else { return };
         ctx.emit(
             t,
             self.i_go,
             again.severity(),
-            fmt!("Block, crystal and explosion within %d ms", took as i32 * 50),
+            fmt!("Block, crystal, and explosion within %d ms", took as i32 * 50),
             fmt!(
                 "So at %d of the last %d crystals on a block of their own. A hand has to take the block, set it down, take the crystal, set it down, and hit it once it is there.",
                 again.such,

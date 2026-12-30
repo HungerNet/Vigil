@@ -170,7 +170,7 @@ VIEWS = [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
                                 "--frames", "60"], ["0 set ui.theme 9"]),
-    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=43", "--frames", "100"],
+    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=64", "--frames", "100"],
      ["0 set ui.theme 9", "80 key 13"]),
     ("settings-small", ["--page", "settings", "--section", "sounds"], ["0 set ui.scale 0.5", "0 set ui.sounds 1"]),
     ("overview-large", ["--page", "overview"], ["0 set ui.scale 2"]),
@@ -182,8 +182,10 @@ VIEWS = [
       "0 set servers.smp|survival.example.net, 10.0.0.9", "0 set servers.pvp|duels.example.net"]),
     ("settings-advanced-changed", ["--page", "settings", "--section", "advanced"],
      ["2 set combat.range 8", "5 move 900 600", "20 wheel -40"]),
+    ("settings-found", ["--page", "settings", "--section", "general", "--frames", "60"],
+     ["3 move 550 216", "5 down 550 216", "7 up 550 216", "12 char volume"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),
-    ("settings-typed-number", ["--page", "settings", "--section", "on screen", "--option", "tab=3",
+    ("settings-typed-number", ["--page", "settings", "--section", "on screen", "--option", "tab=35",
                                "--option", "edit"], ["8 char 4"]),
 ]
 
@@ -223,7 +225,7 @@ KEYBOARD = [
     ("kb-escape-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], keys(3, VK_DOWN, VK_ESCAPE, VK_ESCAPE)),
     ("kb-escape-search", ["--page", "overview", "--search", "kes"], keys(3, VK_ESCAPE, VK_ESCAPE)),
     # A popup (the theme editor's "Start from" dropdown) is the innermost layer: Escape closes it first.
-    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=43"],
+    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=64"],
      ["0 set ui.theme 9", "80 key 13", "90 trace state"] + keys(91, VK_ESCAPE, VK_ESCAPE)),
     ("kb-onboarding", ["--onboarding", "0"], keys(4, VK_RIGHT, VK_RIGHT, VK_LEFT, TAB, TAB, VK_ESCAPE)),
     ("kb-picker", ["--page", "records", "--option", "add"], ["3 char Ve"] + keys(5, VK_DOWN, VK_UP, VK_ESCAPE)),

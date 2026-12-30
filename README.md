@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/vigil-app-icon.png" width="96" alt="Vigil"></p>
 
 <h1 align="center">Vigil</h1>
-<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge, Fabric), 1.21.11 and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge, Forge)</p>
+<p align="center">Cheat detection and player analysis for Hypixel in Minecraft 1.8.9 (Lunar Client, Vanilla, Forge, Fabric), 1.21.11, and 26.1.2 to 26.4.1 (Vanilla, Fabric, NeoForge, Forge)</p>
 
 ![Evidence Explorer](docs/images/evidence.png)
 
@@ -29,10 +29,10 @@ once in a game.
 ## Vigil Inject on Windows
 
 1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.13-windows.exe`) from the latest
-   release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows or your antivirus warn you or stop it?
+   release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows, or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
-   1.8.9 (Lunar Client, Vanilla, Forge or Fabric) or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4 or 26.4.1; Vanilla, Fabric, NeoForge or Forge) starts (the V
+   1.8.9 (Lunar Client, Vanilla, Forge or Fabric), or a newer supported version (1.21.11, 26.1.2, 26.2, 26.3, 26.4, or 26.4.1; Vanilla, Fabric, NeoForge, or Forge) starts (the V
    beside the clock). Or choose **Only this time**: Vigil waits in its
    window for the game and leaves nothing installed. If an older Vigil is already running in the game, it asks you to restart the game instead of
    loading a second one.
@@ -45,7 +45,7 @@ apps removes it. Vigil stores its settings and data in `%LOCALAPPDATA%\Vigil` (S
 ## Vigil Inject on Linux
 
 1. Download **`Vigil-Inject-<version>-linux`** and allow it to run: right click → Properties → Executable, or `chmod +x Vigil-Inject-*-linux`.
-2. Open it. As on Windows it asks whether to install Vigil: then it is in your applications menu, waits in the background and connects by itself whenever
+2. Open it. As on Windows it asks whether to install Vigil: then it is in your applications menu, waits in the background, and connects by itself whenever
    Minecraft starts. Or choose **Only this time**.
 3. In game, press **Right Shift** (rebindable) or type `/vigil`.
 
@@ -97,27 +97,27 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
 
 | In game | |
 |---|---|
-| Right Shift | Open Vigil: in a world, or over the title screen, the pause menu, the settings and the server list. While a detection notification is on screen, opens that player. |
+| Right Shift | Open Vigil: in a world, or over the title screen, the pause menu, the settings, and the server list. While a detection notification is on screen, opens that player. |
 | `/vigil <player>` | Investigate a player (searches if they weren't observed this session) |
-| `/vigil search <text>` | Search players, checks, settings and evidence |
+| `/vigil search <text>` | Search players, checks, settings, and evidence |
 | `/vigil status` · `/vigil records` · `/vigil reset` | Open Status · open Records · start a new session |
 | Ctrl K or `/` (in Vigil) | Search everything |
-| Tab · Enter · arrows (in Vigil) | Move between controls · activate · adjust sliders, choices and lists |
+| Tab · Enter · arrows (in Vigil) | Move between controls · activate · adjust sliders, choices, and lists |
 
 ## What's inside
 
 - **Fifteen checks on one framework:** KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
-  BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker and Throwpot, each with independent
+  BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker, and Throwpot, each with independent
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
-  player's real movement modifiers; measurements account for latency, lag catch-ups and server
-  stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
-- **Twelve more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, HitBoxes, BreachSwap, ShieldBreaker, CrystalAura, AutoAnchor and Criticals, from Minecraft 1.21.11 on and in beta as well.
-  Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.
-- **Focused on your game:** Vigil knows lobbies, queues, matches and post-game. The roster shows
-  the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short
+  player's real movement modifiers; measurements account for latency, lag catch-ups, and server
+  stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
+- **Twelve more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, HitBoxes, BreachSwap, ShieldBreaker, CrystalAura, AutoAnchor, and Criticals, from Minecraft 1.21.11 on and in beta as well.
+  Which checks fit a server's combat, 1.8's, or modern, Vigil finds out itself, or you choose.
+- **Focused on your game:** Vigil knows lobbies, queues, matches, and post-game. The roster shows
+  the current game first; NPCs, bots, and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
 - **SMPs and PvP servers:** add them to the list in Settings, or make a profile for one, and Vigil observes there by itself. A profile also says how a player is reported there:
-  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club and PvPHQ are known already.
+  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club, and PvPHQ are known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record every match" writes down what Vigil saw of each match. The files stay on your
@@ -126,30 +126,30 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
   them on. Vigil sends nothing itself: attach the zip file to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated, by the
   numbers in it. A copy with names is for somebody you trust, not for a public page.
 - **Confidence you can read at a glance:** every player wears a halo — a ring that fills and grows
-  heavier with Vigil's confidence — in the roster, profiles, notifications and the world.
-- **Your conclusions, kept separate (Records):** confirm, watch or exempt anyone — a player in
+  heavier with Vigil's confidence — in the roster, profiles, notifications, and the world.
+- **Your conclusions, kept separate (Records):** confirm, watch, or exempt anyone — a player in
   your game or any username. Search and review confirmations with reasons and notes; exempt friends
   so Vigil never judges them. Vigil never does any of this on its own, and your records never
   change its confidence.
-- **Player profiles:** confidence over the session, what drives it and how it evolved; the
+- **Player profiles:** confidence over the session, what drives it, and how it evolved; the
   evidence timeline with an inspector that shows, for every observation, what vanilla play would
-  have produced, what was observed and why the difference is suspicious; behavior; identity.
+  have produced, what was observed, and why the difference is suspicious; behavior; identity.
   Save a profile, export it to share, import one you received.
-- **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence in a top view, a side view or 3D: where both players stood and looked, and each hit. And one click makes
-  an evidence card, a picture with the name, Vigil's confidence and the strongest evidence, to send to others.
-- **Whole matches:** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs and signs. "Watch in Minecraft" plays one again in the game itself:
+- **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence in a top view, a side view, or 3D: where both players stood and looked, and each hit. And one click makes
+  an evidence card, a picture with the name, Vigil's confidence, and the strongest evidence, to send to others.
+- **Whole matches:** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs, and signs. "Watch in Minecraft" plays one again in the game itself:
   fly around, pause, go back, see through a player's eyes, or jump from one piece of evidence to the next.
-- **Your past matches:** how long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server.
+- **Your past matches:** how long they were, whom Vigil flagged, and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,
-  Fast Buy (1.8.9), Party Detector, Party Queue Detector and two denickers — all off until you turn them on.
+  Fast Buy (1.8.9), Party Detector, Party Queue Detector, and two denickers — all off until you turn them on.
 - **Help:** something is wrong, or Vigil missed a cheater? Choose what to send; Vigil puts it into one file and begins the email. You send it.
 - **Status:** a live view of every part of Vigil, plus a diagnostics report for bug reports.
-- **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation, notifications and cards wherever you drag them,
-  an interface from half to twice the size, higher-contrast text, motion settings, and optional quiet sounds and clicks in five packs.
+- **Yours:** nine themes plus an editor for your own (with a code to share it), rebindable shortcuts, full keyboard navigation, notifications, and cards wherever you drag them,
+  an interface from half to twice the size, higher-contrast text, motion settings, and optional quiet sounds, and clicks in five packs.
 
 ## Privacy
 
-No analytics, telemetry, usage tracking or automatic reports. Players are looked up only by the
+No analytics, telemetry, usage tracking, or automatic reports. Players are looked up only by the
 denickers, only once you turn them on, and only for nicked players: the skin denicker asks Mojang's
 public profile service who owns a skin, and the number denicker (needs your own key) asks Bordic.
 Everything else stays on your computer.
@@ -181,7 +181,7 @@ Requirements: Visual Studio 2022 Build Tools (x64), CMake ≥ 3.20, Rust (`rustu
 `rust/rust-toolchain.toml`), and Python 3 and a JDK for the tests.
 
 ```powershell
-cmake -S . -B build -A x64 -DVIGIL_BUILD_RUST=ON    # without the option: Vigil.exe, Vigil.dll and the launcher's and JNI tests only
+cmake -S . -B build -A x64 -DVIGIL_BUILD_RUST=ON    # without the option: Vigil.exe, Vigil.dll and the launcher's, and JNI tests only
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure   # every test and every comparison with the frozen C++ references
 build\cargo\release\vigil-app-preview.exe           # UI + engine with a simulated arena
@@ -214,13 +214,13 @@ generated from `java/src` with `python tools/build_java.py`, which builds the Vi
 java/            the Java shims Vigil defines in the game (source and compiled classes)
 rust/            Cargo workspace (rust/README.md): vigil-dll (Vigil.dll), vigil-platform (its entry thread
                  and hooks), vigil-handshake (what Vigil.exe and Vigil.dll agree on), vigil-runtime (the
-                 game runtime, its replay harness and preview), vigil-jni
+                 game runtime, its replay harness, and preview), vigil-jni
                  (JNI bindings, the recording proxy, the runtime tape), vigil-detection (the engine),
                  vigil-services (utilities and identity tools), vigil-app (the interface),
                  vigil-ui (its toolkit), vigil-formats (every file format),
                  vigil-launcher (Vigil.exe); for tests vigil-testgen (generated test sessions) and
                  vigil-testgame (a game for the launcher's tests)
-tests/           golden trace, fixtures and the C++ code's frozen results
+tests/           golden trace, fixtures, and the C++ code's frozen results
                  (tests/fixtures/*-reference), the probe game (tests/probe-game), the JNI tests
                  (tests/jni), the launcher's test programs (tests/launcher)
 tools/           the comparison instruments and repository checks (tools/ci), Java and brand
@@ -240,7 +240,7 @@ docs/            architecture, design, validation, release process
 
 ## License
 
-Vigil is free software: you may use, study, change and share it under the [GNU General Public License, version 3](LICENSE)
+Vigil is free software: you may use, study, change, and share it under the [GNU General Public License, version 3](LICENSE)
 (`GPL-3.0-only`). Whoever passes on a changed version must pass on its source under the same license. It comes without any warranty.
 An [additional permission](ADDITIONAL_PERMISSION.md) allows combining Vigil with Minecraft and its mod loaders, and passing that on.
 

@@ -477,7 +477,7 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             State::Ok
         };
         status_row(ui, cx, ry, cw, st, "Engine view", &view_value(&rs));
-        let mut tip = "What you see is read directly from the Rust engine, between its calls. The game's chat alerts, match briefing and highlight read it through the runtime's queries.".to_string();
+        let mut tip = "What you see is read directly from the Rust engine, between its calls. The game's chat alerts, match briefing, and highlight read it through the runtime's queries.".to_string();
         if rs.hosted && !matches!(s.state, HostState::Unavailable | HostState::Stopped) {
             tip += &format!("\n{} runtime queries \u{b7} host {}", thousands(s.queries), host_cost(s));
         }
@@ -539,7 +539,7 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
             "Vigil's interface is running.".to_string()
         } else if s.mode.starts_with("Rust") {
             "Vigil's interface failed once and was restarted. If it fails again it stops for the rest of this game \
-             start; detection, chat alerts and the highlight continue."
+             start; detection, chat alerts, and the highlight continue."
                 .to_string()
         } else {
             "Vigil's interface is not running.".to_string()
@@ -605,7 +605,7 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let note = if fresh {
         ctx.state.diag_note.clone()
     } else {
-        "Reports never include player names, keys or your notes.".to_string()
+        "Reports never include player names, keys, or your notes.".to_string()
     };
     ui.fonts.draw_wrapped(
         &mut ui.r,
