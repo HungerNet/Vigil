@@ -121,7 +121,11 @@ impl Host for Core {
         if crate::names::is_modern() {
             (st.combat, st.combat_why) = (self.combat.in_short(), self.combat.why().into());
         }
-        st.server = self.servers.shown(&text(&self.server_host));
+        st.server = if self.in_a_film() {
+            vigil_app::host::REPLAY.into()
+        } else {
+            self.servers.shown(&text(&self.server_host))
+        };
         st.chat_reader = self.chat.available();
         st.chat_lines = self.chat.lines_read();
         st.data_dir = self.data_dir.to_string_lossy().into_owned();

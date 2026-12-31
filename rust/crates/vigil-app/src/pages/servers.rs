@@ -22,8 +22,8 @@ const REPORTS: [&str; 3] = ["Server\u{2019}s window", "With a reason", "Own comm
 
 /// The command that reports a player on the server where the user is.
 pub fn report_here(ctx: &mut Ctx<'_>) -> String {
-    let server = host::runtime_status(ctx.host).server;
-    let address = server.split(" \u{b7} ").next().unwrap_or_default();
+    let status = host::runtime_status(ctx.host);
+    let address = status.address();
     let own = ctx.settings.find(PROFILES).map(|s| servers::from_text(s.text.as_bytes())).unwrap_or_default();
     let all = Profiles::new(&own, b"", b"");
     servers::report_of(all.of(address.as_bytes())).to_string()
@@ -149,8 +149,8 @@ pub fn draw(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     if ctx.ui.flash_key.starts_with("servers.") {
         ctx.ui.flash_y = y;
     }
-    let server = host::runtime_status(ctx.host).server;
-    let server = server.split(" \u{b7} ").next().and_then(|a| servers::host_of(a.as_bytes())).unwrap_or_default();
+    let status = host::runtime_status(ctx.host);
+    let server = servers::host_of(status.address().as_bytes()).unwrap_or_default();
     let h = addresses(ctx, &server, x, y, w);
     h + profiles(ctx, &server, x, y + h, w)
 }

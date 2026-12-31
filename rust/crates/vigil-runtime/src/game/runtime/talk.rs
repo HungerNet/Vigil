@@ -219,6 +219,7 @@ impl Core {
         let scene = Scene {
             minecraft: &crate::names::place().minecraft,
             in_world: self.presence.is_in_world(now),
+            replay: self.in_a_film(),
             address: &self.server_host,
             hypixel: self.hypixel,
             context,
