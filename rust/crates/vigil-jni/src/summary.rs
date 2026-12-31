@@ -1,7 +1,7 @@
 //! What one tape holds, without anything private: the members the runtime looked up and found, the calls it
 //! made by name, and which parts of the runtime a session reached. A tape of a real game holds player names,
 //! chat and server addresses; this text holds none, so the results of a live session can be written down
-//! (docs/LIVE_VALIDATION.md). `runtime_parity.py live` compares these texts between two game builds.
+//! (docs/VALIDATION.md). `runtime_parity.py live` compares these texts between two game builds.
 //!
 //! One line per fact, its fields separated by tabs, in a fixed order.
 

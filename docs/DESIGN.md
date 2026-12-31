@@ -1,7 +1,7 @@
 # Design
 
 For developers: the decisions behind Vigil's larger parts, and why they were made. How the parts fit together is in [ARCHITECTURE.md](ARCHITECTURE.md), how they are tested
-in [VALIDATION.md](VALIDATION.md). The plans that this was condensed from are in Git ([HISTORY.md](HISTORY.md)).
+in [VALIDATION.md](VALIDATION.md). The plans that this was condensed from are in Git ([ARCHITECTURE.md](ARCHITECTURE.md#9-history)).
 
 ## Drawing
 
