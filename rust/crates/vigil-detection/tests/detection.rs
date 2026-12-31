@@ -1145,6 +1145,7 @@ fn a_mace_for_equally_long() {
     let quick: Vec<i64> = (0..80).map(|n| [2, 3, 2, 1, 3, 2, 4, 2, 3, 3][n % 10]).collect();
     assert_eq!(times(&quick), 0);
     assert_eq!(times(&[1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]), 0);
+    assert!(times(&[1; 30]) >= 3, "nobody's hand is as even as that, however quick");
     assert_eq!(times(&[8; 40]), 0);
     assert_eq!(swaps("automace", false, MACE, &software, false, usize::MAX), 0, "it hits nobody");
     // In short matches one after the other; one's own hand as well.
@@ -1448,7 +1449,10 @@ fn stun_slam() {
     let nothing = |_: i32, _: &mut PlayerFrame, _: &mut PlayerFrame| {};
     // Software: within the tick of the axe, or the next one.
     assert_eq!(stun_slams(&[0; 6], 1, &nothing), 4, "each one from the third on");
-    assert_eq!(stun_slams(&[1; 6], 1, &nothing), 4);
+    // A quick hand has the mace there in the next tick now and then, or a few times in a row, but not always.
+    assert_eq!(stun_slams(&[1; 7], 1, &nothing), 0);
+    assert_eq!(stun_slams(&[1, 1, 1, 3, 1, 1, 1, 3, 1, 1], 1, &nothing), 0);
+    assert_eq!(stun_slams(&[1; 10], 1, &nothing), 3);
     // By hand, and a slow connection now and then.
     assert_eq!(stun_slams(&[2; 6], 1, &nothing), 0);
     assert_eq!(stun_slams(&[3, 0, 4, 2, 1, 5], 1, &nothing), 0);
@@ -1463,6 +1467,175 @@ fn stun_slam() {
     assert_eq!(stun_slams(&[0; 6], 1, &|_, _, b| b.health = -1.0), 0);
     // Nobody is accused of what Vigil did not see itself.
     assert_eq!(stun_slams(&[0; 6], 2, &nothing), 0);
+}
+
+/// Somebody takes an axe and then a mace, each for so many ticks, and has the former item back. Once a minute, as in a real fight. What is said of
+/// it, and how many alerts there are.
+fn chains(oneself: bool, times: &[(i32, i32)]) -> (i32, i32) {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    let who = if oneself {
+        observer(&mut w)
+    } else {
+        observer(&mut w);
+        w.add(Sim::new(2, "Smasher"))
+    };
+    for (axe, mace) in times {
+        for t in 0..1200 {
+            let f = &mut w[who].f;
+            f.held_item = match t - 600 {
+                n if (0..*axe).contains(&n) => body::AXE,
+                n if (*axe..axe + mace).contains(&n) => body::MACE,
+                _ => body::WIND_CHARGE,
+            };
+            f.swing_in_progress = (600..606).contains(&t);
+            w.frame();
+        }
+    }
+    (w.indicator_count(who, "automace", "chain"), w.detections(who, "automace"))
+}
+
+#[test]
+fn an_axe_and_a_mace_for_equally_long() {
+    // Software, once a minute: it is said from the sixth on, and there is an alert soon after.
+    for oneself in [false, true] {
+        assert_eq!(chains(oneself, &[(1, 3); 5]).0, 0, "too few to say anything");
+        let (said, alerts) = chains(oneself, &[(1, 3); 10]);
+        assert_eq!(said, 5);
+        assert!(alerts > 0);
+    }
+    assert!(chains(false, &[(1, 1); 12]).0 >= 3);
+    // A very quick hand (as in a recording of one), and the same for longer.
+    let quick = [(1, 1), (1, 1), (1, 1), (3, 1), (1, 4)];
+    assert_eq!(chains(false, &quick.repeat(5)).0, 0);
+    // A hand that takes its time, however evenly.
+    assert_eq!(chains(false, &[(6, 3); 14]).0, 0);
+}
+
+/// The alert says what players call it, and why; one for something else of the same check does not.
+#[test]
+fn an_alert_for_stun_slams_says_so() {
+    let titles = |times: &[(i32, i32)]| {
+        let mut all = Vec::new();
+        let mut w = World::with(Engine::of(Game::V26_4_1));
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+        observer(&mut w);
+        let who = w.add(Sim::new(2, "Smasher"));
+        for (axe, mace) in times {
+            for t in 0..400 {
+                w[who].f.held_item = match t - 200 {
+                    n if (0..*axe).contains(&n) => body::AXE,
+                    n if (*axe..axe + mace).contains(&n) => body::MACE,
+                    _ => body::WIND_CHARGE,
+                };
+                w[who].f.swing_in_progress = (200..206).contains(&t);
+                w.frame();
+            }
+        }
+        for a in w.engine.alerts() {
+            all.push((
+                String::from_utf8_lossy(&a.title).into_owned(),
+                String::from_utf8_lossy(&a.summary).into_owned(),
+            ));
+        }
+        let told = w.rec(who).expect("seen").detections.iter().map(|d| String::from_utf8_lossy(d.title()).into_owned());
+        assert_eq!(told.collect::<Vec<_>>(), all.iter().map(|a| a.0.clone()).collect::<Vec<_>>());
+        all
+    };
+    let slams = titles(&[(1, 3); 24]);
+    assert!(!slams.is_empty());
+    for (title, why) in slams {
+        assert_eq!(title, "AutoMace (StunSlam)");
+        assert_eq!(why, "Axe for 50 ms, then the mace for 150 ms, again and again");
+    }
+    let maces = titles(&[(0, 3); 34]);
+    assert!(!maces.is_empty() && maces.iter().all(|a| a.0 == "AutoMace"), "{maces:?}");
+}
+
+/// Between two matches is a lobby full of others, and nobody knows anything of them: what is known of somebody is still there after it.
+#[test]
+fn a_full_lobby_does_not_make_vigil_forget() {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    let who = observer(&mut w);
+    let mut crowd: Vec<Sim> = (0..200).map(|n| Sim::new(100 + n, &format!("Lobby{n}"))).collect();
+    for a_match in 0..8 {
+        for lobby in [true, false] {
+            w.world_changed = a_match > 0 || !lobby;
+            // (They are in the lobby only.)
+            if lobby {
+                w.sims.append(&mut crowd);
+            } else {
+                crowd = w.sims.split_off(1);
+            }
+            for t in 0..40 {
+                w[who].f.held_item = match t - 20 {
+                    0 if !lobby => body::AXE,
+                    1..=3 if !lobby => body::MACE,
+                    _ => body::WIND_CHARGE,
+                };
+                w[who].f.swing_in_progress = (20..26).contains(&t);
+                w.frame();
+            }
+        }
+    }
+    assert_eq!(w.indicator_count(who, "automace", "chain"), 3);
+}
+
+/// Nor does a new number for the same player, with no new world.
+#[test]
+fn a_player_who_comes_back_with_another_number_is_the_same() {
+    let mut w = World::with(Engine::of(Game::V26_4_1));
+    w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Smasher"));
+    for n in 0..8 {
+        w[who].f.entity_id = 2 + n / 3;
+        for t in 0..40 {
+            w[who].f.held_item = match t - 20 {
+                0 => body::AXE,
+                1..=3 => body::MACE,
+                _ => body::WIND_CHARGE,
+            };
+            w[who].f.swing_in_progress = (20..26).contains(&t);
+            w.frame();
+        }
+    }
+    assert_eq!(w.indicator_count(who, "automace", "chain"), 3);
+}
+
+/// What the own hands do is seen at once, what the server says of it only later.
+#[test]
+fn an_own_stun_slam_whose_news_come_late() {
+    let slams = |late: i32, ping: i32| {
+        let mut w = World::with(Engine::of(Game::V26_4_1));
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+        let who = observer(&mut w);
+        let other = w.add(Sim::new(3, "Target"));
+        w[other].set_pos(v3(0.0, 64.0, 2.5));
+        w[who].set_pos(v3(0.0, 64.0, 0.0));
+        w[who].f.ping_ms = ping;
+        for _ in 0..10 {
+            for t in 0..60 {
+                let since = t - 30;
+                w[who].f.held_item = match since {
+                    -1 => body::AXE,
+                    0..=2 => body::MACE,
+                    _ => body::WIND_CHARGE,
+                };
+                let b = &mut w[other].f;
+                b.blocking = (-20..late).contains(&since);
+                b.yaw = 180.0;
+                b.health = if since > late { 12.0 } else { 20.0 };
+                w.frame();
+            }
+        }
+        w.indicator_count(who, "automace", "stun")
+    };
+    assert_eq!(slams(0, 0), 3);
+    assert_eq!(slams(2, 110), 3);
+    assert_eq!(slams(3, -1), 3, "the server does not tell the ping");
+    assert_eq!(slams(6, 50), 0, "somebody else's");
 }
 
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.

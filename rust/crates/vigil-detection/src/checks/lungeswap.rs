@@ -48,6 +48,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(LungeSwap::default()))
 }
@@ -60,8 +61,9 @@ impl CheckImpl for LungeSwap {
         false
     }
     fn remembers(&self, s: &mut dyn Any) -> bool {
-        state::<LungeState>(s).spear = None;
-        true
+        let st = state::<LungeState>(s);
+        st.spear = None;
+        !st.lunges.is_empty() || st.at_once.told().1 > 0
     }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items"]

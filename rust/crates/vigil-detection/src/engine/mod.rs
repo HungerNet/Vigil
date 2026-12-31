@@ -96,7 +96,7 @@ impl Tracked {
 
 /// With the numbers of their checks.
 type States = Vec<(usize, Box<dyn Any + Send + Sync>)>;
-/// Of so many players who left something is remembered.
+/// Of so many players who left something is remembered. (Those of whom no check knows anything do not count: a lobby is full of them.)
 const LEFT: usize = 128;
 
 /// What the checks know of a player who comes: of a new one nothing.

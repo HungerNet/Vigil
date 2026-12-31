@@ -42,6 +42,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(BreachSwap::default()))
 }
@@ -54,8 +55,9 @@ impl CheckImpl for BreachSwap {
         false
     }
     fn remembers(&self, s: &mut dyn Any) -> bool {
-        state::<BreachState>(s).mace = None;
-        true
+        let st = state::<BreachState>(s);
+        st.mace = None;
+        !st.swaps.is_empty()
     }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items", "Arm swings"]

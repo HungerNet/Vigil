@@ -76,6 +76,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 75.0;
     b.def_half_life = 90.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(AutoTotem::default()))
 }

@@ -354,10 +354,7 @@ impl Handle {
                     b.text(&a.player_key);
                     b.text(&a.name);
                     b.i32(a.check);
-                    // `checks[a.check]->name()`, or "Check" out of range (Runtime::dispatchAlerts).
-                    let name =
-                        usize::try_from(a.check).ok().and_then(|i| e.checks().get(i)).map_or("Check", |c| c.base.name);
-                    b.text(name.as_bytes());
+                    b.text(&a.title);
                     b.f32(a.confidence);
                     b.u32(a.reasons.len() as u32);
                     for r in &a.reasons {

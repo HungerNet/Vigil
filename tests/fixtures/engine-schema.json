@@ -4367,9 +4367,9 @@
       "tooltip": "Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster."
     },
     {
-      "key": "checks.throwpot.window",
+      "key": "checks.throwpot.memory",
       "type": "float",
-      "default": 60,
+      "default": 600,
       "min": 10,
       "max": 600,
       "step": 5,

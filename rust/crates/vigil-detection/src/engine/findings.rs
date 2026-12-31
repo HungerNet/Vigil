@@ -38,6 +38,7 @@ impl Engine {
         let c_debug = base.debug(&self.config);
         let ind_id = base.indicators[indicator as usize].id;
         let (c_name, c_summary) = (base.name, base.summary);
+        let known_as: Vec<_> = base.indicators.iter().map(|i| i.known_as).collect();
         let ev_id = self.session.next_evidence_id();
         let on_trial = self.only_collects(check);
 
@@ -124,12 +125,14 @@ impl Engine {
 
         let cr = &mut r.checks[check];
         if !on_trial && cr.model.can_detect(time_ms, &params) {
+            let last = cr.model.last_detection_ms();
             cr.model.mark_detected(time_ms);
             let confidence = cr.model.value();
             let (count, distinct) = cr.model.gate(time_ms, &params);
             let window_ms = f64::from(params.window_sec) * 1000.0;
             let mut ids = Vec::new();
             let mut reasons: Vec<Text> = Vec::new();
+            let mut named = None;
             for e in r.evidence.iter().rev() {
                 if time_ms - e.time_ms > window_ms {
                     break;
@@ -138,12 +141,24 @@ impl Engine {
                     continue;
                 }
                 ids.push(e.id);
-                if reasons.len() < 4 {
+                // What has a name of its own is in the title, and its reason comes first. (What the last alert told of is not news.)
+                let name = usize::try_from(e.indicator).ok().and_then(|i| known_as.get(i).copied().flatten());
+                if let (None, Some(name)) = (named, name)
+                    && e.time_ms > last
+                {
+                    named = Some(name);
+                    reasons.insert(0, e.summary.clone());
+                    reasons.truncate(4);
+                } else if reasons.len() < 4 {
                     reasons.push(e.summary.clone());
                 }
             }
+            let title = match named {
+                Some(name) => format!("{c_name} ({name})").into_bytes(),
+                None => c_name.as_bytes().to_vec(),
+            };
             let summary_text = cpp::cat(&[
-                c_name.as_bytes(),
+                &title,
                 " \u{B7} ".as_bytes(),
                 &fmt!("%.0f%%", confidence),
                 " \u{B7} ".as_bytes(),
@@ -181,6 +196,7 @@ impl Engine {
                 player_key: r.key.clone(),
                 name: r.name.clone(),
                 check: c_index,
+                title,
                 confidence,
                 summary: reasons.first().cloned().unwrap_or_else(|| c_summary.as_bytes().to_vec()),
                 reasons,

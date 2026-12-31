@@ -168,6 +168,14 @@ pub struct Detection {
     pub summary: Text,
 }
 
+impl Detection {
+    /// What its alert was titled: the summary begins with it.
+    pub fn title(&self) -> &[u8] {
+        let end = self.summary.windows(4).position(|w| w == " \u{B7} ".as_bytes());
+        &self.summary[..end.unwrap_or(self.summary.len())]
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ConfidenceParams {
     pub alert_threshold: f32,

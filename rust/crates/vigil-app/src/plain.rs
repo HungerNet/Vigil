@@ -56,6 +56,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
         ("automace", "even") => "Uses the mace as evenly as a machine",
         ("automace", "stun") => "Hits with the mace right after the axe",
+        ("automace", "chain") => "Uses axe and mace as evenly as a machine",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
         ("fly", "climb") => "Climbs a wall without a ladder",
@@ -94,7 +95,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 67);
+        assert_eq!(all.len(), 68);
         assert_eq!(what("reach", "none"), None);
     }
 }

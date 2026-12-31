@@ -335,7 +335,7 @@
     "checks.throwpot.minEvidence": 3,
     "checks.throwpot.minIndicators": 1,
     "checks.throwpot.halfLife": 300,
-    "checks.throwpot.window": 60,
+    "checks.throwpot.memory": 600,
     "checks.throwpot.cooldown": 20,
     "checks.throwpot.gain": 0.25,
     "checks.throwpot.ind.unseen.enabled": true,

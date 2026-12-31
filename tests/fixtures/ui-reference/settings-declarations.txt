@@ -997,7 +997,7 @@ checks.throwpot.minIndicators	type=1	label=Distinct indicators	group=Confidence	
 checks.throwpot.halfLife	type=2	label=Confidence half-life	group=Confidence	advanced=0	deferred=0	def=300	textDef=	range=5,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster.
 	warning=
-checks.throwpot.window	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=60	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
+checks.throwpot.memory	type=2	label=Evidence window	group=Confidence	advanced=1	deferred=0	def=600	textDef=	range=10,600,5,0,s	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How far back observations count toward the evidence requirement.
 	warning=
 checks.throwpot.cooldown	type=2	label=Alert cooldown	group=Confidence	advanced=1	deferred=0	def=20	textDef=	range=0,300,1,0,s	choices=	warnWhen=0	warningAtDefault=0

@@ -39,8 +39,8 @@ impl CheckImpl for HitBoxes {
     fn create_state(&self) -> Box<dyn Any + Send + Sync> {
         Box::new(HitBoxState::default())
     }
-    fn remembers(&self, _state: &mut dyn Any) -> bool {
-        true
+    fn remembers(&self, s: &mut dyn Any) -> bool {
+        state::<HitBoxState>(s).beside.told().1 > 0
     }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Head rotation", "Hurt animations"]

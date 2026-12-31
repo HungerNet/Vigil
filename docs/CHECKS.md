@@ -43,7 +43,8 @@ confidence halves in every half-life without a new observation
 Vigil alerts when all of this is true:
 
 * The confidence is at or above the check's **alert** value.
-* There were enough observations (**evidence**, usually 3) within the last 60 seconds.
+* There were enough observations (**evidence**, usually 3) within the last 60 seconds. For what happens only now and then it is the last **10 minutes**: AutoMace, AutoTotem, AutoAnchor, BreachSwap,
+  ShieldBreaker, LungeSwap, AutoPearlCatch, and Throwpot.
 * The check's last alert about this player was at least 20 seconds ago.
 
 So one observation never makes an alert. A player's overall suspicion joins all checks: `100 · (1 − Π(1 − cᵢ/100))`.
@@ -56,6 +57,9 @@ In 1.21.11 and later every check is in Beta.
 A quick hand can do almost anything once. Many methods therefore only ask how often something happens. They remember the last times, assume how often a very good hand would do it
 (`p`), and calculate how likely so many are by chance (binomial distribution). They speak only below a limit such as 0.05 %. In this document that is written as *"from 7 of the last 20 on"*.
 With fewer times remembered, a larger share is needed.
+
+AutoMace, AutoAnchor, BreachSwap, LungeSwap, AutoPearlCatch, and HitBoxes still know these times in the next match, after a lobby, and when the player comes back into view. They are kept for the last 128 players of whom
+anything is known.
 
 ### How a hit is assigned
 
@@ -111,7 +115,7 @@ How people fight is the server's choice, not the version's. In 1.21.11 and later
 | [AutoTotem](#autototem) | – | Beta | 75 | 3 | 90 s | Instant refill (1.0), same time (2.0) |
 | [CrystalAura](#crystalaura) | – | Beta, modern combat only | 80 | 4 | 120 s | Not looked at (1.0), too early (1.0), rhythm (1.6), height (1.6), one go (1.6) |
 | [AutoAnchor](#autoanchor) | – | Beta, modern combat only | 70 | 3 | 240 s | At once (1.6) |
-| [AutoMace](#automace) | – | Beta, modern combat only | 75 | 3 | 240 s | Snap (1.8), after the axe (2.2), equal times (2.4) |
+| [AutoMace](#automace) | – | Beta, modern combat only | 75 | 3 | 240 s | Snap (1.8), after the axe (2.2), equal times (2.4), axe and mace (3.0) |
 | [BreachSwap](#breachswap) | – | Beta, modern combat only | 70 | 3 | 240 s | Same moments (1.6) |
 | [ShieldBreaker](#shieldbreaker) | – | Beta | 70 | 2 | 240 s | Same moments (2.6), too soon (1.6) |
 | [Speed](#speed) | On | Beta | 72 | 3 | 25 s | Sustained (1.0), ground (1.2), burst (0.6) |
@@ -306,10 +310,15 @@ Modern combat only. Finds software that uses respawn anchors.
 
 ### AutoMace
 
-Modern combat only. Finds software that hits with a mace. How *short* the mace is in the hand is never held against anybody: swapping quickly is a good way to fight.
+Modern combat only. Finds software that hits with a mace. How *short* the mace is in the hand is never held against anybody: swapping quickly is a good way to fight. An alert that rests on stun slams is titled **AutoMace (StunSlam)**.
 
 * **Snaps onto the target:** right before a smash, a single turn brings the view **8°** or more closer and ends within 4° of the target. It counts from 4 of 8 or 7 of 24 smashes on. By hand it was 0 of 18.
-* **Mace right after the axe:** an axe takes the shield down, and the mace hurts within **1 tick**. It counts from 3 of 3 or 5 of 6 on, and at least 75 %.
+* **Mace right after the axe** (a stun slam): an axe takes the shield down, and the mace hurts within **1 tick**. It counts from 8 of 8 or 11 of the last 12 on, and at least 75 %. Within the *same* tick 3 of 3 or 5 of 8 are
+  enough, because no hand uses two items in one tick. For your own hits Vigil looks for the axe earlier by your ping, because the news of the shield comes that much later.
+* **Axe and mace always for equally long** (a stun slam as well): the axe replaces something else, the mace follows it, and **both** times are the same to the tick again and again, each at most 4 ticks. A shield need not go down.
+  For 1 tick of axe and 3 of mace it counts from 6 of 6 or 10 of the last 12 on, for 1 and 1 from 8 of 8 or 11 of 12. A cheat client: 10 of 10.
+
+  One tick alone proves nothing: a quick opponent in a real match had the axe out for a single tick 5 times of 7, but at most 3 of their 5 stun slams were alike.
 * **Mace always for equally long:** the mace is in the hand for exactly the same time, at most 4 ticks, at least 8 times. The shorter that time, the more often a hand gets it by chance, and the more are needed:
 
   | Time in the hand | Needed, of the last 24 |
@@ -317,7 +326,7 @@ Modern combat only. Finds software that hits with a mace. How *short* the mace i
   | 4 ticks | 18 |
   | 3 ticks | 21 |
   | 2 ticks | 23 |
-  | 1 tick | Never enough |
+  | 1 tick | 23 |
 
 ### BreachSwap
 
@@ -495,6 +504,7 @@ If honest players look the same, there is no check. A check for these would accu
 * A sword that is blocked with a key by hand, and a shield that goes up between hits
 * AimAssist: a good hand follows an opponent as closely, and others see a player turn only every second tick
 * Opponents made half a block to one and a half blocks wider, and a flick of the view now and then
+* Up to five stun slams, however quick: a few in a row can be a quick hand
 * Anchors, crystals, and totems that software uses with the pauses of a hand
 
 Still open: ElytraFly, Step, and Phase (as part of Fly), FastEat and FastBow (only possible on servers that run 1.8), attribute swapping, and elytra swaps. They need recordings first.
@@ -535,7 +545,7 @@ Each value of an observation is a **measure** (the first one with a limit), an *
 
 ### Settings of every check
 
-Enabled, sensitivity, alert value, evidence, different methods needed (1), half-life, evidence window (60 s), pause between alerts (20 s), gain (0.25), a switch and a weight for each method, its own limits, sampling (off), and debug output. The debug output writes the raw
+Enabled, sensitivity, alert value, evidence, different methods needed (1), half-life, evidence window (60 s, or 10 minutes for what is rare), pause between alerts (20 s), gain (0.25), a switch and a weight for each method, its own limits, sampling (off), and debug output. The debug output writes the raw
 numbers of each evaluation to `detections.log`. Balanced always equals the defaults; a test makes sure of it.
 
 ### When checks run

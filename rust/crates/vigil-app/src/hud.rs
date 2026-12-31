@@ -38,6 +38,7 @@ struct Toast {
     player_key: Text,
     name: Text,
     check: i32,
+    title: Text,
     checks: Vec<i32>,
     confidence: f32,
     first_confidence: f32,
@@ -351,6 +352,7 @@ impl Hud {
                     t.checks.push(a.check);
                 }
                 t.check = a.check;
+                t.title = a.title.clone();
                 t.confidence = a.confidence;
                 t.summary = a.summary.clone();
                 t.count += 1;
@@ -362,6 +364,7 @@ impl Hud {
             player_key: a.player_key.clone(),
             name: a.name.clone(),
             check: a.check,
+            title: a.title.clone(),
             checks: vec![a.check],
             confidence: a.confidence,
             first_confidence: a.confidence,
@@ -449,7 +452,6 @@ impl Hud {
 
     fn draw_toasts(&mut self, c: &mut HudCtx<'_>) {
         let t = c.ui.th();
-        let checks = c.e.checks();
         let (right, bottom) = (c.places.right(), c.places.bottom());
 
         for tt in &mut self.toasts {
@@ -489,11 +491,6 @@ impl Hud {
             let travel_x = (place.w + TOAST_MARGIN + 12.0) * slide * if motion_level() > 0.99 { 1.0 } else { 0.0 };
             let bx = Rect::new(place.x + if right { travel_x } else { -travel_x }, yy, place.w, place.h);
 
-            let check_name = if tt.check >= 0 && (tt.check as usize) < checks.len() {
-                checks[tt.check as usize].base.name
-            } else {
-                "Detection"
-            };
             let history = c.e.session().find(&tt.player_key).and_then(|ri| {
                 let rec = c.e.session().player(ri);
                 let check = usize::try_from(tt.check).ok().and_then(|n| rec.checks.get(n))?;
@@ -502,7 +499,7 @@ impl Hud {
             let card = AlertCard {
                 key: &tt.player_key,
                 name: &s(&tt.name),
-                check: check_name,
+                check: &s(&tt.title),
                 others: tt.checks.len().saturating_sub(1),
                 summary: &s(&tt.summary),
                 count: tt.count,

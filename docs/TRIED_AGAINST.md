@@ -1,7 +1,7 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5; Reach and HitFlick: 2026-12-30, the checks of 1.0-alpha.15). This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5; Reach and HitFlick: 2026-12-30, the checks of 1.0-alpha.15; lines with "stun slam": the checks after 1.0-alpha.15). This list is for whoever works on the checks: Vigil itself does not show it.
 
 * **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; HitFlick, LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
@@ -236,12 +236,13 @@ somebody who hardly moves, or on a connection that jumps about, it stays silent.
 |---|---|---|---:|---:|---:|---|
 | AutoMace | Fights of a real player, with everything on | Alert | 22 | 8 | 900 |  |
 | AutoMace | 21 short duels, one after the other, two to nine blows each, seen by the same player's own Vigil | Alert | 52 | 11 | 2820 | From 1.0-alpha.1 on, which remembers a player from match to match; before, nothing was said. The mace was in the hand for exactly three ticks at 86 of 90 blows. Nothing was said of the 227 others. |
-| AutoMace | Slams and Wind Burst in a row, with lunges in between | Alert | 5 | 1 | 50 |  |
+| AutoMace | Slams and Wind Burst in a row, with lunges and seven stun slams in between | Evidence | 1 | 0 | 50 | Five of the seven stun slams were alike to the tick; a longer fight alerts. |
 | AutoMace | Against a raised shield, blow after blow | Evidence | 2 | 0 | 34 | A longer fight alerts. |
-| AutoMace | Against a raised shield, blow after blow, a long run | Alert | 15 | 4 | 110 |  |
-| AutoMace | The axe on the shield, then the mace, a few times | Evidence | 1 | 0 | 25 |  |
+| AutoMace | Stun slams against a raised shield, a long run | Alert | 10 | 2 | 110 | Said later than before: a quick hand can be as quick a few times. |
+| AutoMace | Three stun slams | Unnoticed | 0 | 0 | 25 | Too few to tell a quick hand from a program. |
+| AutoMace | Ten stun slams in 34 minutes of matches, with everything on, seen by the same player's own Vigil | Alert | 36 | 8 | 2030 | The axe for one tick and the mace for three, each time. Before, none of them counted. Nothing was said of the 544 others. |
 | AutoMace | Single slams, seconds apart | Unnoticed | 0 | 0 | 51 | Too few in a row to tell a practised hand from a program. |
-| AutoMace | Second client, blow after blow | Alert | 5 | 1 | 45 |  |
+| AutoMace | Second client, seven stun slams | Unnoticed | 0 | 0 | 45 | The axe was already in the hand. From eight on it is said. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
 ### LungeSwap

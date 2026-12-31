@@ -20,6 +20,11 @@ use crate::rules::{Combat, Game, Standing};
 use crate::track::PlayerTrack;
 use crate::types::Tick;
 
+/// How long an observation counts toward the evidence that an alert needs (seconds).
+const SHORT: f32 = 60.0;
+/// The same for what happens only now and then, however often somebody cheats with it: a shield, a mace, a totem.
+pub const RARE: f32 = 600.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CheckCategory {
     Combat,
@@ -45,6 +50,8 @@ pub struct Indicator {
     pub weight: ParamId,
     /// Why the version that is played gives this one nothing to go by ([`crate::rules`]).
     pub unavailable: Option<&'static str>,
+    /// The name that players have for what it finds, if that is not the check's: an alert says both.
+    pub known_as: Option<&'static str>,
 }
 
 /// A parameter the Sensitivity presets set together.
@@ -201,7 +208,7 @@ impl CheckBase {
             def_alert: 70.0,
             def_half_life: 30.0,
             def_cooldown: 20.0,
-            def_window: 60.0,
+            def_window: SHORT,
             def_min_evidence: 3,
             def_min_indicators: 1,
             enabled: NO_PARAM,
@@ -363,8 +370,13 @@ impl Registrar<'_> {
             enabled: en,
             weight: w,
             unavailable: None,
+            known_as: None,
         });
         self.base.indicators.len() as i32 - 1
+    }
+    /// What it finds has a name of its own ([`Indicator::known_as`]).
+    pub fn known_as(&mut self, indicator: i32, name: &'static str) {
+        self.base.indicators[indicator as usize].known_as = Some(name);
     }
 }
 
@@ -378,7 +390,7 @@ pub trait CheckImpl: std::fmt::Debug + Send + Sync {
         true
     }
     /// Whether what is known of a player still counts when they are met again, in the next match or back in view: true for a check that counts
-    /// habits. It then lets go of what belongs to the moment.
+    /// habits, as soon as it knows any. It then lets go of what belongs to the moment.
     fn remembers(&self, _state: &mut dyn Any) -> bool {
         false
     }
@@ -491,7 +503,8 @@ impl Check {
             false,
         );
         let window = r.float_in(
-            "window",
+            // (A key of its own for the longer one: the old one is in every configuration file, with the 60 seconds of before.)
+            if def_window == SHORT { "window" } else { "memory" },
             "Evidence window",
             f64::from(def_window),
             range(10.0, 600.0, 5.0, 0, "s"),

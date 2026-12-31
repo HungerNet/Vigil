@@ -32,6 +32,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(AutoAnchor::default()))
 }
@@ -44,8 +45,9 @@ impl CheckImpl for AutoAnchor {
         false
     }
     fn remembers(&self, s: &mut dyn Any) -> bool {
-        state::<AnchorState>(s).step = None;
-        true
+        let st = state::<AnchorState>(s);
+        st.step = None;
+        st.fast.told().1 > 0
     }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items"]
