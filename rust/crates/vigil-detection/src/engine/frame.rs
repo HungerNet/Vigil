@@ -259,6 +259,7 @@ impl Engine {
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
                 combat: self.rules.combat,
+                trial: self.rules.trial_alerts,
                 crowd: &self.crowd,
                 actions: Vec::new(),
             };

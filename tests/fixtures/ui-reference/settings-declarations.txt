@@ -175,6 +175,12 @@ checks.reach.ind.long.enabled	type=0	label=Long hits	group=Indicators	advanced=0
 checks.reach.ind.long.weight	type=2	label=Long hits weight	group=Indicators	advanced=1	deferred=0	def=2.4000000953674316	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
 	warning=
+checks.reach.ind.sight.enabled	type=0	label=Long hits along the view	group=Indicators	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
+	tooltip=Hit after hit is too long along the attacker's own view, as the game measures it. In beta.
+	warning=Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.
+checks.reach.ind.sight.weight	type=2	label=Long hits along the view weight	group=Indicators	advanced=1	deferred=0	def=2.4000000953674316	textDef=	range=0,3,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How strongly one observation from this indicator raises confidence, relative to other indicators.
+	warning=
 checks.reach.threshold	type=2	label=Reach threshold	group=Detection	advanced=0	deferred=0	def=3.2999999999999998	textDef=	range=3,4.5,0.050000000000000003,2,blocks	choices=	warnWhen=1	warningAtDefault=0
 	tooltip=Latency-compensated distance beyond which a single hit counts as evidence.
 	warning=Thresholds this close to 3.00 blocks leave almost no room for measurement error.
@@ -183,6 +189,9 @@ checks.reach.longBy	type=2	label=Long hit	group=Detection	advanced=1	deferred=0	
 	warning=
 checks.reach.longShare	type=2	label=Share of long hits	group=Detection	advanced=1	deferred=0	def=0.34999999999999998	textDef=	range=0.14999999999999999,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=How many of the last 40 hits have to be long ones. Honest players stay below 0.1.
+	warning=
+checks.reach.sightShare	type=2	label=Share of long hits along the view	group=Detection	advanced=1	deferred=0	def=0.34999999999999998	textDef=	range=0.20000000000000001,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=How many of the last 40 hits have to be too long along the view. In beta.
 	warning=
 checks.reach.sampling.enabled	type=0	label=Sampling	group=Sampling	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=1	warningAtDefault=0
 	tooltip=Analyze a subset of ticks and only nearby players to reduce CPU usage in crowded lobbies.

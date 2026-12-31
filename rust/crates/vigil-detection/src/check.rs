@@ -632,6 +632,7 @@ pub struct Ctx<'a> {
     pub(crate) debug_on: bool,
     pub(crate) game: Game,
     pub(crate) combat: Combat,
+    pub(crate) trial: bool,
     pub(crate) crowd: &'a Crowd,
     pub(crate) actions: Vec<Action>,
 }
@@ -679,6 +680,10 @@ impl<'a> Ctx<'a> {
     /// The version that is played.
     pub fn game(&self) -> Game {
         self.game
+    }
+    /// Whether the user wants to hear of what is in beta.
+    pub fn trial(&self) -> bool {
+        self.trial
     }
     /// How people fight on the server; always 1.8's in 1.8.9.
     pub fn combat(&self) -> Combat {

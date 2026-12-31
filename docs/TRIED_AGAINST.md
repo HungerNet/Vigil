@@ -185,6 +185,9 @@ Reach has two ways to notice it. A single hit from beyond 3.3 blocks is evidence
 it also learns how late somebody sees others and counts how many of their last 40 hits were too long by that. It does so only where their view tells the delay: against
 somebody who hardly moves, or on a connection that jumps about, it stays silent. A longer reach that is seldom used stays unnoticed.
 
+With the Beta switch it also measures along the attacker's view (after 1.0-alpha.15, and only from recordings so far): the first long run went from 27 observations to 34, the second from 7
+to 11, and a fight that had shown nothing gave 2. None of the honest recordings changed.
+
 ### Velocity
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
@@ -256,6 +259,8 @@ somebody who hardly moves, or on a connection that jumps about, it stays silent.
 | SpearLunge | Second client, 40 lunges, a long run | Alert | 8 | 2 | 55 | For one tick or two, at random. |
 | Honest play | 40 lunges by hand, as fast as it goes, a long run | Silent | 0 | 0 | 66 | Played with a hand's times by a program. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
+
+After 1.0-alpha.15 a spear that is there for two to four ticks each time needs more lunges: practiced players hold it for exactly two ticks up to 10 of 12 times. The recordings above still give the same alerts.
 
 ### TriggerBot
 

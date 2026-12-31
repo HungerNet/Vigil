@@ -621,6 +621,36 @@ fn a_little_reach_again_and_again() {
     assert_eq!(found(3.65, 60, false).1, 0, "nobody knows the delay");
 }
 
+/// Whoever looks at somebody's feet has a longer way to them than to the nearest point of their hitbox. Only with the Beta switch.
+#[test]
+fn a_little_reach_along_the_view() {
+    let found = |feet_apart: f64, trial_alerts: bool| {
+        let (mut w, a, v) = duel_world("LongArm", "Victim", false);
+        w.engine.set_rules(Rules { trial_alerts, ..Rules::default() });
+        let start = w[a].pos();
+        let there = |t: i32| v3(start.x + 1.2 * (f64::from(t) * 0.35).sin(), start.y, start.z + feet_apart);
+        for t in 0..12 * 60 {
+            w[v].set_pos(there(t - 4));
+            w.look_at(a, v);
+            w[a].f.yaw += if t % 2 == 0 { 1.0 } else { -1.0 };
+            w[a].f.pitch = 24.0;
+            w[v].set_pos(there(t));
+            match t % 12 {
+                0 => w[a].swing(),
+                1 => w[v].hurt(),
+                _ => w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0),
+            }
+            w[a].tick_animations();
+            w.frame();
+        }
+        (w.indicator_count(a, "reach", "long"), w.indicator_count(a, "reach", "sight"))
+    };
+    let (nearest, along) = found(3.38, true);
+    assert!(nearest == 0 && along >= 3, "3.0 blocks to the hitbox, 3.3 along the view: {nearest} {along}");
+    assert_eq!(found(3.38, false), (0, 0), "without the switch");
+    assert_eq!(found(3.1, true), (0, 0), "as far as the game allows");
+}
+
 /// The view leaves the opponent for the moment of a hit, so that the knockback goes sideways. One look away is nothing.
 #[test]
 fn a_view_that_flicks_away_with_the_hit() {
@@ -1244,6 +1274,11 @@ fn spears_for_equally_long() {
     let person: Vec<i64> = [2, 3, 1, 4, 2, 3, 5, 2, 7, 3, 1, 2].iter().copied().cycle().take(60).collect();
     assert_eq!(lunges(SPEAR, &person, true), 0);
     assert_eq!(lunges(SPEAR, &[9; 30], true), 0);
+    // Practiced players hold it for the same few ticks very often. (Three here: whoever swings at once and is done after two is another rule's.)
+    let practiced: Vec<i64> = (0..60).map(|n| if n % 12 < 9 { 3 } else { 4 + n % 3 }).collect();
+    assert_eq!(lunges(SPEAR, &practiced, true), 0);
+    assert_eq!(lunges(SPEAR, &[[3; 12].as_slice(), &[4, 5, 6, 4, 5]].concat(), true), 0);
+    assert!(lunges(SPEAR, &[3; 40], true) >= 3);
     // Scrolled past, without a lunge; and a mace that is there only for the hit is a good way to fight.
     assert_eq!(lunges(SPEAR, &software, false), 0);
     assert_eq!(lunges(MACE, &software, true), 0);

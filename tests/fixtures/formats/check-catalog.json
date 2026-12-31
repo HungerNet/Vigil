@@ -14,7 +14,8 @@
       "id": "reach",
       "indicators": [
         "distance",
-        "long"
+        "long",
+        "sight"
       ]
     },
     {

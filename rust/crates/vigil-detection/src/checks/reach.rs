@@ -21,6 +21,13 @@ const ELSEWHERE: f64 = 30.0;
 const TOO_CLOSE: f64 = 0.8;
 /// The last hits that count, and how many there have to be.
 const HITS: (usize, usize) = (40, 20);
+/// A hit counts as long along the view from so much on (blocks): between two ticks nobody knows exactly where the two were.
+const LONG_ON_SIGHT: f64 = 0.2;
+/// The view met the victim nowhere.
+const MISSED: f64 = -9.0;
+/// Between two ticks the attacker is looked at in so many places, and the victim up to a tick earlier and half a tick later.
+const BETWEEN: [f64; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
+const AROUND: [f64; 4] = [-1.0, -0.5, 0.0, 0.5];
 /// After so many more hits it is looked at again.
 const AGAIN: i32 = 6;
 
@@ -29,12 +36,38 @@ fn eye(t: &PlayerTrack, k: i32) -> Vec3 {
     Vec3::new(feet.x, feet.y + t.body(k).eye, feet.z)
 }
 
+/// How far it is along this view to the box, if it meets it.
+fn along(from: &Vec3, yaw: f64, pitch: f64, to: &BoxAabb) -> Option<f64> {
+    let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
+    let view = [-yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos()];
+    let (from, min, max) = ([from.x, from.y, from.z], [to.min.x, to.min.y, to.min.z], [to.max.x, to.max.y, to.max.z]);
+    let (mut near, mut far) = (0.0, f64::MAX);
+    for k in 0..3 {
+        if view[k].abs() < 1e-9 {
+            if from[k] < min[k] || from[k] > max[k] {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = ((min[k] - from[k]) / view[k], (max[k] - from[k]) / view[k]);
+        near = cpp::max(near, cpp::min(a, b));
+        far = cpp::min(far, cpp::max(a, b));
+    }
+    (near <= far).then_some(near)
+}
+
+fn between(a: Vec3, b: Vec3, part: f64) -> Vec3 {
+    a + (b - a) * part
+}
+
 #[derive(Default)]
 struct ReachState {
     /// For every delay: how far the view was off in all, and in how many ticks.
     off: [(f64, u32); DELAYS],
     /// For every delay: how far beyond the weapon's reach each of the last hits was.
     beyond: VecDeque<[f64; DELAYS]>,
+    /// The same along the attacker's view, as the game itself measures it.
+    sight: VecDeque<[f64; DELAYS]>,
     since: i32,
 }
 
@@ -58,19 +91,57 @@ impl ReachState {
         }
         let nearest = Self::nearest(game, ev, attacker, victim);
         self.beyond.push_back(nearest.map(|d| if d == f64::MAX { 0.0 } else { d - ev.allowed }));
+        let sight = Self::on_sight(game, ev, attacker, victim);
+        self.sight.push_back(sight.map(|d| if d == f64::MAX { MISSED } else { d - ev.allowed }));
         if self.beyond.len() > HITS.0 {
             self.beyond.pop_front();
+            self.sight.pop_front();
         }
         self.since += 1;
     }
 
-    /// The shortest distance of a hit, by every delay.
-    fn nearest(game: Game, ev: &CombatEvent, attacker: &PlayerTrack, victim: &PlayerTrack) -> [f64; DELAYS] {
+    /// When the hit may have been.
+    fn ticks_of(game: Game, ev: &CombatEvent, attacker: &PlayerTrack) -> std::ops::RangeInclusive<i64> {
         // (The news of the user's own hits come back later than they hit.)
         let own = attacker.cur().is_local && game != Game::V1_8_9;
         let since = if own { 1 + i64::from(cpp::clamp(attacker.cur().ping_ms, 0, 1000) / 50) } else { 0 };
+        ev.tick - 1 - since..=ev.tick + FOLLOWED.1
+    }
+
+    /// The shortest way of a hit along any view of the attacker's to where the victim was, by every delay.
+    fn on_sight(game: Game, ev: &CombatEvent, attacker: &PlayerTrack, victim: &PlayerTrack) -> [f64; DELAYS] {
+        let mut shortest = [f64::MAX; DELAYS];
+        for tick in Self::ticks_of(game, ev, attacker) {
+            let (Some(a), Some(o)) = (attacker.seen_at(game, tick), attacker.seen_at(game, tick - 1)) else { continue };
+            let (is, was) = (attacker.back(a), attacker.back(o));
+            let turned = wrap_degrees(f64::from(is.yaw) - f64::from(was.yaw));
+            let nodded = f64::from(is.pitch) - f64::from(was.pitch);
+            for part in BETWEEN {
+                let from = between(eye(attacker, o), eye(attacker, a), part);
+                let (yaw, pitch) = (f64::from(was.yaw) + turned * part, f64::from(was.pitch) + nodded * part);
+                for (delay, least) in (0..).zip(&mut shortest) {
+                    for around in AROUND {
+                        let at = part + around;
+                        let first = tick - 1 - delay + at.floor() as i64;
+                        let (Some(v), Some(w)) = (victim.seen_at(game, first), victim.seen_at(game, first + 1)) else {
+                            continue;
+                        };
+                        let there = between(pos(victim.back(v)), pos(victim.back(w)), at - at.floor());
+                        let to = BoxAabb::player(&there, &victim.body(v), attacker.body(a).margin);
+                        if let Some(far) = along(&from, yaw, pitch, &to) {
+                            *least = cpp::min(*least, far);
+                        }
+                    }
+                }
+            }
+        }
+        shortest
+    }
+
+    /// The shortest distance of a hit, by every delay.
+    fn nearest(game: Game, ev: &CombatEvent, attacker: &PlayerTrack, victim: &PlayerTrack) -> [f64; DELAYS] {
         let mut nearest = [f64::MAX; DELAYS];
-        for tick in ev.tick - 1 - since..=ev.tick + FOLLOWED.1 {
+        for tick in Self::ticks_of(game, ev, attacker) {
             let Some(a) = attacker.seen_at(game, tick) else { continue };
             let from = eye(attacker, a);
             for (delay, least) in (0..).zip(&mut nearest) {
@@ -83,16 +154,30 @@ impl ReachState {
         nearest
     }
 
+    /// The delays that fit the attacker's view. None: it does not tell.
+    fn fitting(&self) -> Vec<usize> {
+        let mean = |i: usize| self.off[i].0 / f64::from(self.off[i].1);
+        let known = || (LEAST..DELAYS).filter(|i| self.off[*i].1 > 50);
+        let Some(best) = known().map(mean).min_by(f64::total_cmp) else { return Vec::new() };
+        if self.off[0].1 <= 50 || mean(0) < best * TELLS {
+            return Vec::new();
+        }
+        known().filter(|i| mean(*i) <= best + SURE).collect()
+    }
+
     /// How many of the last hits were longer than allowed by more than this, and by which delay. Where the victim hardly moves, the view follows them
     /// as well by many delays: of all that fit, the one counts that says the least.
     fn long(&self, by: f64) -> Option<(usize, usize)> {
-        let mean = |i: &usize| self.off[*i].0 / f64::from(self.off[*i].1);
-        let known = || (LEAST..DELAYS).filter(|i| self.off[*i].1 > 50);
-        let best = known().map(|i| mean(&i)).min_by(f64::total_cmp)?;
-        if self.off[0].1 <= 50 || mean(&0) < best * TELLS {
-            return None;
-        }
-        known().filter(|i| mean(i) <= best + SURE).map(|i| (self.beyond.iter().filter(|b| b[i] > by).count(), i)).min()
+        self.fitting().into_iter().map(|i| (self.beyond.iter().filter(|b| b[i] > by).count(), i)).min()
+    }
+
+    /// The share of the last hits that were too long along the view, on average over the delays that fit; and the middle one of those. (Known
+    /// reach: up to 0.42, 0.57, and 0.65. Honest players: 0.1 as a rule, 0.2 at most.)
+    fn long_on_sight(&self) -> Option<(f64, usize)> {
+        let fit = self.fitting();
+        let long = |i: &usize| self.sight.iter().filter(|b| b[*i] > LONG_ON_SIGHT).count();
+        let all = fit.len() * self.sight.len();
+        (all > 0).then(|| (fit.iter().map(long).sum::<usize>() as f64 / all as f64, fit[fit.len() / 2]))
     }
 }
 
@@ -100,9 +185,11 @@ impl ReachState {
 struct Reach {
     i_dist: i32,
     i_long: i32,
+    i_sight: i32,
     threshold: ParamId,
     long_by: ParamId,
     long_share: ParamId,
+    sight_share: ParamId,
 }
 
 pub fn make() -> Check {
@@ -133,6 +220,12 @@ impl CheckImpl for Reach {
             "long",
             "Long hits",
             "Hit after hit comes from beyond vanilla range, by the attacker's own delay.",
+            2.4,
+        );
+        self.i_sight = r.indicator(
+            "sight",
+            "Long hits along the view",
+            "Hit after hit is too long along the attacker's own view, as the game measures it. In beta.",
             2.4,
         );
         self.threshold = r.float(
@@ -167,6 +260,16 @@ impl CheckImpl for Reach {
             true,
         );
         r.preset(self.long_share, 0.45, 0.35, 0.30);
+        self.sight_share = r.float_in(
+            "sightShare",
+            "Share of long hits along the view",
+            0.35,
+            range(0.2, 1.0, 0.05, 2, ""),
+            "How many of the last 40 hits have to be too long along the view. In beta.",
+            "Detection",
+            true,
+        );
+        r.preset(self.sight_share, 0.45, 0.35, 0.3);
     }
 
     fn on_combat(
@@ -244,6 +347,9 @@ impl CheckImpl for Reach {
         let Some((long, delay)) = st.long(by) else { return };
         let share = long as f64 / st.beyond.len() as f64;
         if share < wanted {
+            if ctx.trial() {
+                self.on_sight(ctx, attacker, st);
+            }
             return;
         }
         st.since = 0;
@@ -254,6 +360,42 @@ impl CheckImpl for Reach {
             fmt!("%d of last %d hits from too far", long as i32, st.beyond.len() as i32),
             fmt!(
                 "Measured where the victim was for the attacker, whose view follows others %d ticks late. Legitimate players land less than one hit in ten from there.",
+                delay as i32
+            ),
+            vec![V::limited("Long hits", share * 100.0, "%", wanted * 100.0), V::plain("Delay", delay as f64, "ticks")],
+            none(),
+        );
+    }
+}
+
+impl Reach {
+    /// What is not too long to the nearest point of the hitbox can be along the view.
+    fn on_sight(&self, ctx: &mut Ctx<'_>, attacker: &PlayerTrack, st: &mut ReachState) {
+        let wanted = ctx.config().value(self.sight_share);
+        let Some((share, delay)) = st.long_on_sight() else { return };
+        let long = (share * st.sight.len() as f64).round();
+        if ctx.debug_enabled() {
+            ctx.debug(
+                attacker,
+                fmt!(
+                    "%d of the last %d hits too long along the view (limit %.0f %%)",
+                    long as i32,
+                    st.sight.len() as i32,
+                    wanted * 100.0
+                ),
+            );
+        }
+        if share < wanted {
+            return;
+        }
+        st.since = 0;
+        ctx.emit(
+            attacker,
+            self.i_sight,
+            cpp::clamp(share + 0.3, 0.5, 1.0) as f32,
+            fmt!("%d of last %d hits too long along the view", long as i32, st.sight.len() as i32),
+            fmt!(
+                "Measured along the attacker's view to where the victim was for them, %d ticks late. Legitimate players land about one hit in ten from there.",
                 delay as i32
             ),
             vec![V::limited("Long hits", share * 100.0, "%", wanted * 100.0), V::plain("Delay", delay as f64, "ticks")],

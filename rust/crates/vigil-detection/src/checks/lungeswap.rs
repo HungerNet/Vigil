@@ -12,11 +12,15 @@ const KEPT: Tick = 20;
 const LUNGE: i32 = 4;
 /// Lunges that are told of, and how many of them the next word needs anew.
 const TOLD: usize = 12;
+/// Of lunges that take longer than a single tick more are looked at.
+const TOLD_LONGER: usize = 24;
 const ANEW: usize = 4;
 /// Of at least so many lunges a person has so many alike by chance; if it is less likely than this, no hand did it. (A cheat client: 56 of 66, and
-/// 80 of 80 in somebody's own hand; practised players: 5 of 32, 8 of 23, 19 of 65.)
+/// 80 of 80 in somebody's own hand; practiced players: 5 of 32, 8 of 23, 19 of 65.)
 const TO_COMPARE: usize = 8;
 const ALIKE_BY_CHANCE: f64 = 0.45;
+/// Practiced players keep it for exactly two ticks far more often: 23 of 39, 56 of 106, once 10 of 12.
+const ALIKE_LONGER: f64 = 0.7;
 const UNLIKELY: f64 = 3e-3;
 /// Who has the spear, swings it in the very same tick and has it away within so many more did three things at once.
 const AT_ONCE: i32 = 2;
@@ -119,10 +123,12 @@ impl CheckImpl for LungeSwap {
         let lasted = (now - since) as i32;
         self.at_once(ctx, t, &mut st.at_once, with_it && lasted <= AT_ONCE);
         st.lunges.push_back(lasted);
-        while st.lunges.len() > TOLD {
+        while st.lunges.len() > TOLD_LONGER {
             st.lunges.pop_front();
         }
-        let (such, all) = (st.lunges.iter().filter(|n| **n == lasted).count() as i32, st.lunges.len() as i32);
+        let (told, by_chance) = if lasted <= 1 { (TOLD, ALIKE_BY_CHANCE) } else { (TOLD_LONGER, ALIKE_LONGER) };
+        let last = st.lunges.iter().rev().take(told);
+        let (such, all) = (last.clone().filter(|n| **n == lasted).count() as i32, last.len() as i32);
         let wanted = ctx.config().value(self.alike);
         if ctx.debug_enabled() {
             ctx.debug(
@@ -136,11 +142,11 @@ impl CheckImpl for LungeSwap {
                 ),
             );
         }
-        let likely = chance_of(such, all, ALIKE_BY_CHANCE);
+        let likely = chance_of(such, all, by_chance);
         if lasted > LUNGE || st.lunges.len() < TO_COMPARE || f64::from(such) < wanted || likely > UNLIKELY {
             return;
         }
-        st.lunges.drain(..ANEW);
+        st.lunges.drain(..(st.lunges.len().saturating_sub(told) + ANEW).min(st.lunges.len()));
         ctx.emit(
             t,
             self.i_alike,

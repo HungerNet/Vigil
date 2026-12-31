@@ -102,7 +102,7 @@ How people fight is the server's choice, not the version's. In 1.21.11 and later
 | Check | 1.8.9 | 1.21.11 and later | Alert | Evidence | Half-life | Methods (weight) |
 |---|---|---|---:|---:|---:|---|
 | [KillAura](#killaura) | On | Beta | 70 | 3 | 45 s | Outside view (2.0), multi-target (2.0), snap (0.8), tracking (1.0), back again (1.6, new versions) |
-| [Reach](#reach) | On | Beta | 70 | 3 | 40 s | Extended hit (1.0), long hits (2.4) |
+| [Reach](#reach) | On | Beta | 70 | 3 | 40 s | Extended hit (1.0), long hits (2.4), along the view (2.4) |
 | [HitFlick](#hitflick) | Beta | Beta | 70 | 3 | 60 s | Away and back (1.6) |
 | [AutoClicker](#autoclicker) | On | Beta, 1.8 combat only | 75 | 3 | 60 s | Consistency (1.0), identical intervals (1.4), rate (0.8) |
 | [Velocity](#velocity) | On | Beta | 70 | 3 | 45 s | Vertical (1.5), horizontal (1.0), cut short (2.0) |
@@ -159,6 +159,11 @@ Finds hits from farther away than Minecraft allows. The distance runs from the e
 
   If several delays fit about as well (within 0.5°), the one with the fewest long hits counts. If the view fits nearly as well without any delay (less than 1.5 times worse), nothing is said: then the victim hardly
   moved, or the connection jumps. Mace smashes are left out.
+* **Long hits along the view** (Beta switch only): the way along the attacker's own view to where the victim was for them, which is how the game itself decides whether a hit counts. It is never shorter than the way to the
+  nearest point, so it shows a smaller extra reach.
+  1. The attacker's delay is found as above. Views and places are also taken between two ticks, and the shortest way counts.
+  2. A hit is long when this way is more than **0.2 blocks** beyond the weapon's reach. A view that misses the hitbox says nothing.
+  3. It speaks when **35 %** of the last 40 hits were long, on average over all delays that fit (at least 20 hits). Honest players were at 10 % as a rule and at 21 % at most, software at up to 42, 57, and 65 %.
 
 **Versions:** in 1.8.9 the reach is always 3.00 blocks. In 1.21.11 and later it is the weapon's own, for example a spear's, and both limits move with it.
 
@@ -392,6 +397,7 @@ in that time plus 10 ticks and 0.45 blocks.
 1.21.11 and later. Finds software that takes a spear only for its lunge. Swapping quickly is not held against anybody.
 
 * **Spear always for equally long:** in the hand for exactly the same time, at most 4 ticks, at 8 of 8 or 11 of the last 12 lunges. Practiced players were at 5 of 32, 8 of 23, and 19 of 65, software at 56 of 66 and 80 of 80.
+  For **2 to 4 ticks** the last 24 lunges are compared, and it takes 17 of 17 or 23 of 24: practiced players hold it for exactly 2 ticks at 23 of 39 and 56 of 106 lunges, once at 10 of 12.
 * **Swap and lunge at once:** the spear comes and swings in the same tick, and is gone within **2 ticks**, at 8 of 8 or 11 of the last 12 lunges.
 
 ### AutoPearlCatch
@@ -455,6 +461,7 @@ Every check has a sensitivity. Relaxed raises the alert value by 12 and asks for
 | | Target separation | 75° | 60° | 45° |
 | Reach | Single hit | 3.45 | 3.30 | 3.20 blocks |
 | | Share of long hits | 45 % | 35 % | 30 % |
+| | Share of long hits along the view | 45 % | 35 % | 30 % |
 | AutoClicker | Consistency | 96 % | 92 % | 88 % |
 | | Identical intervals | 26 | 20 | 15 |
 | Velocity | Rise | 0.07 | 0.12 | 0.18 blocks |
