@@ -587,6 +587,73 @@ fn reach() {
     x.finish();
 }
 
+/// A little too far, hit after hit: no single one of them says much. The attacker sees the victim four ticks late, and their view shows it. It does
+/// not where the victim only comes and goes in front of them: then nobody knows how far away they were for the attacker.
+#[test]
+fn a_little_reach_again_and_again() {
+    let found = |feet_apart: f64, hits: i32, sideways: bool| {
+        let (mut w, a, v) = duel_world("LongArm", "Victim", false);
+        let start = w[a].pos();
+        let there = |t: i32| {
+            let by = 1.2 * (f64::from(t) * 0.35).sin();
+            let (x, z) = if sideways { (by, 0.0) } else { (0.0, by) };
+            v3(start.x + x, start.y, start.z + feet_apart + z)
+        };
+        for t in 0..12 * hits {
+            w[v].set_pos(there(t - 4));
+            w.look_at(a, v);
+            w[a].f.yaw += if t % 2 == 0 { 2.0 } else { -2.0 };
+            w[v].set_pos(there(t));
+            match t % 12 {
+                0 => w[a].swing(),
+                1 => w[v].hurt(),
+                _ => w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0),
+            }
+            w[a].tick_animations();
+            w.frame();
+        }
+        (w.indicator_count(a, "reach", "distance"), w.indicator_count(a, "reach", "long"))
+    };
+    assert_eq!(found(3.35, 60, true), (0, 0), "2.95 blocks");
+    let (single, again) = found(3.65, 60, true);
+    assert!(single == 0 && again >= 3, "3.25 blocks: {single} {again}");
+    assert_eq!(found(3.65, 19, true).1, 0, "too few hits to say so");
+    assert_eq!(found(3.65, 60, false).1, 0, "nobody knows the delay");
+}
+
+/// The view leaves the opponent for the moment of a hit, so that the knockback goes sideways. One look away is nothing.
+#[test]
+fn a_view_that_flicks_away_with_the_hit() {
+    let found = |degrees: f32, every: i32, back: bool| {
+        let (mut w, a, v) = duel_world("Flicker", "Victim", false);
+        let mut turned = 0.0;
+        for t in 0..12 * 40 {
+            w.look_at(a, v);
+            let (hit, of) = (t / 12, t % 12);
+            match of {
+                0 => w[a].swing(),
+                1 => w[v].hurt(),
+                _ => w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0),
+            }
+            turned = if of == 1 && hit % every == 0 {
+                degrees
+            } else if back || of == 0 {
+                0.0
+            } else {
+                turned
+            };
+            w[a].f.yaw += turned;
+            w[a].tick_animations();
+            w.frame();
+        }
+        w.evidence(a, "hitflick")
+    };
+    assert!(found(90.0, 1, true) >= 5 && found(40.0, 2, true) >= 3);
+    assert_eq!(found(90.0, 5, true), 0, "now and then");
+    assert_eq!(found(20.0, 1, true), 0, "a hand that shakes");
+    assert_eq!(found(90.0, 1, false), 0, "turned away after the hit, and stayed so");
+}
+
 /// Whoever moves faster than 1.2 blocks a tick is shown too far from where they are: how far away they were hit is not known then.
 #[test]
 fn a_reach_to_somebody_very_fast_is_not_judged() {
@@ -1929,7 +1996,7 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
     let ids = |e: &Engine| e.checks().iter().map(|c| c.base.id).collect::<Vec<_>>();
     let (old, new) = (ids(&Engine::of(Game::V1_8_9)), ids(&Engine::of(Game::V1_21_11)));
     // Those that came later are behind them in 1.8.9 as well.
-    assert_eq!(old[11..], ["fakelag", "nuker", "safewalk", "throwpot"]);
+    assert_eq!(old[11..], ["fakelag", "nuker", "safewalk", "throwpot", "hitflick"]);
     assert_eq!(
         (&new[..11], &new[11..]),
         (
@@ -1949,7 +2016,8 @@ fn newer_versions_have_checks_of_their_own_behind_the_others() {
                 "triggerbot",
                 "hitboxes",
                 "breachswap",
-                "autoanchor"
+                "autoanchor",
+                "hitflick"
             ][..]
         )
     );

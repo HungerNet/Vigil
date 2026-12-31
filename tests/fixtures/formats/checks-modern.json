@@ -64,6 +64,12 @@
           "relaxed": 3.45,
           "balanced": 3.3,
           "strict": 3.2
+        },
+        {
+          "key": "checks.reach.longShare",
+          "relaxed": 0.45,
+          "balanced": 0.35,
+          "strict": 0.3
         }
       ]
     },
@@ -908,6 +914,30 @@
           "relaxed": 3,
           "balanced": 4,
           "strict": 5
+        }
+      ]
+    },
+    {
+      "id": "hitflick",
+      "name": "HitFlick",
+      "category": "Combat",
+      "summary": "Looking away for the moment of a hit",
+      "about": "The direction of a view decides where a hit throws its victim. Software turns the view away for the hit and back at once. Vigil counts how often that happens.",
+      "requirements": [],
+      "tickSampling": false,
+      "preset": "checks.hitflick.preset",
+      "entries": [
+        {
+          "key": "checks.hitflick.alert",
+          "relaxed": 82,
+          "balanced": 70,
+          "strict": 58
+        },
+        {
+          "key": "checks.hitflick.minEvidence",
+          "relaxed": 4,
+          "balanced": 3,
+          "strict": 2
         }
       ]
     }

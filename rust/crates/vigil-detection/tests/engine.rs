@@ -211,7 +211,7 @@ fn what_an_elytra_does_is_not_speed() {
 #[test]
 fn each_weapon_has_its_own_reach() {
     let fight = |distance: f64, reach: f64| {
-        duel(Game::V1_21_11, 400, move |tick, p, body| {
+        duel(Game::V1_21_11, 600, move |tick, p, body| {
             // The eyes to the nearest point of the victim's box: `distance`.
             p.pos[2] = distance + 0.3 + 0.1;
             p.yaw = 180.0;
@@ -223,9 +223,9 @@ fn each_weapon_has_its_own_reach() {
     };
     let kinds = |e: &Engine| against_other(e, "reach").iter().map(|(id, _)| *id).collect::<Vec<_>>();
     assert_eq!(kinds(&fight(2.9, 3.0)), Vec::<&str>::new());
-    assert_eq!(kinds(&fight(4.2, 3.0)), ["distance", "consistency"]);
+    assert_eq!(kinds(&fight(4.2, 3.0)), ["distance", "long"]);
     assert_eq!(kinds(&fight(4.2, 4.5)), Vec::<&str>::new(), "a spear reaches that far");
-    assert_eq!(kinds(&fight(5.2, 4.5)), ["distance", "consistency"]);
+    assert_eq!(kinds(&fight(5.2, 4.5)), ["distance", "long"]);
 }
 
 /// In 1.21.11 players keep sprinting while they eat, some items hardly slow, and most still do.

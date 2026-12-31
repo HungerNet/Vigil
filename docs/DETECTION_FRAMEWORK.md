@@ -101,6 +101,10 @@ session journal and player history.
 3. After `settleTicks` (late packets), reach is the minimum eye→hitbox distance over attacker
    frames around the hit and victim frames across the `compensationTicks` window. Aim is
    measured the same way. Both are deliberately the most charitable readings.
+4. The shortest of all those distances hides small amounts of reach. So Reach also learns how late each attacker sees others, from
+   how their view follows the victim, and measures each hit at that one delay. A single such hit proves nothing; it counts when 35 %
+   of the last 40 hits (20 at least) were more than 0.1 blocks too long. Blows with a mace are left out,
+   and so is everybody whose view does not tell the delay: the opponent hardly moves, or the connection jumps about.
 
 ## Client-side realities encoded
 
@@ -162,8 +166,9 @@ Vigil itself knows players, teams (from the scoreboard), fights, and sessions. A
 and PvP (general ones, to which everybody adds addresses), PvP Club (mcpvp.club), Minemen Club (minemen.club), Cat PvP (catpvp.com, catpvp.net), PvPHQ (pvphq.com, pvphq.club), and profiles that players make themselves. Status names the one that is used.
 
 An SMP has no lobbies and no matches: the checks run from the moment one joins. On a server for PvP, and on one that Vigil does not know, they begin with the first hit between two players, because nobody can hit anybody in a lobby;
-they end with a change of the world or the server.
-Some servers keep the lobby and all arenas in one world (Minemen Club does): there a match also begins with "Match started!", and ends with "Match Results", with a line that names a
+they end with a change of the world or the server. On a server for PvP they also begin when the player has been alone with one other for a second, and with a line
+that names the opponent ("Opponent: NAME", as Cat PvP writes it). An opponent is never taken for a teammate there, whatever color the server gives them.
+Some servers keep the lobby and all arenas in one world (Minemen Club does): there a match also begins with "Match started!", and ends with "Match Results", "Match Complete", or "Duel Results", with a line that names a
 winner, or when the player is sent more than 200 blocks away at once (`game/context.rs`). The hits of the five seconds after an end start nothing.
 
 ## Checks for modern combat
@@ -224,6 +229,7 @@ Every check starts in Beta: it collects evidence and does not alert, unless "Bet
 | Breaking beds through blocks (**Nuker, since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the server shows everybody who breaks which block: nobody looks at it, or whole blocks are on every side of it | Low |
 | Blink, FakeLag (**since 1.0-dev.53**, in 1.8.9 since 1.0-dev.55) | the position stands still and then jumps, always in fights and never elsewhere; long silences one right after another, all of them about equally long. Since 1.0-dev.56 also: cut off for seconds in fight after fight and never elsewhere, and a silence after which the hits meanwhile push them no more | Medium: bad connections do the same, so each player is compared with themselves outside of fights |
 | KnockbackDelay (**since 1.0-dev.55**, part of FakeLag) | some pushes begin late and others at once, or hits on the ground push later than hits in the air. Since 1.0-dev.56 also: every push comes much later than the ping that the server tells | Medium |
+| HitFlick (in beta, for all versions) | the view leaves the opponent by more than 30° for the moment of the hit and is back within four ticks, at 7 of the last 20 hits. Not counted where the view went to another player. In 9,560 hits of 222 players nobody honest came above 4 of 20 | Low. A flick now and then stays unnoticed |
 | Velocity, the push cut short (**since 1.0-dev.55**, part of Velocity) | the push begins as it should and is gone a moment later, hit after hit. Since 1.0-dev.56 also a push of half its size | Medium. Netherite armor takes up to 40 % off a push by itself, and is reckoned with |
 | AutoBlock, the block raised just in time (**since 1.0-dev.55**, part of AutoBlock) | the sword goes up right before the hit arrives, and down after it, every time. Since 1.0-dev.56 also: it is up for exactly as long, block after block | Medium |
 | SafeWalk (**since 1.0-dev.55**) | walks to the very edge and stops there without sneaking, again and again | Medium |

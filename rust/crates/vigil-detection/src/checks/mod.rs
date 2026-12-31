@@ -15,6 +15,7 @@ mod flight;
 pub mod fly;
 mod habit;
 pub mod hitboxes;
+pub mod hitflick;
 pub mod killaura;
 mod latency;
 pub mod lungeswap;
@@ -51,13 +52,14 @@ pub fn create_modern_checks() -> Vec<Check> {
         hitboxes::make(),
         breachswap::make(),
         autoanchor::make(),
+        hitflick::make(),
     ]
 }
 
 /// Those that came later, in 1.8.9; behind the others. (Throwpot is only here: in 1.21.11 its software is no more even than a
 /// fast hand, see docs/TRIED_AGAINST.md.)
 pub fn create_newer_checks() -> Vec<Check> {
-    vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make()]
+    vec![fakelag::make(), nuker::make(), safewalk::make(), throwpot::make(), hitflick::make()]
 }
 
 /// The checks that every version has, in display order; `modern`: with what they learned for newer versions than 1.8.9.

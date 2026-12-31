@@ -10,7 +10,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("killaura", "back") => "Looks at a player for the hit only",
         ("killaura", "tracking") => "Aim sticks to a moving player",
         ("reach", "distance") => "Hits from too far away",
-        ("reach", "consistency") => "Hits a little too far, again and again",
+        ("reach", "consistency" | "long") => "Hits a little too far, again and again",
         ("autoclicker", "consistency") => "Clicks as evenly as a machine",
         ("autoclicker", "streak") => "Same pause between clicks, over and over",
         ("autoclicker", "rate") => "Clicks faster than a hand can keep up",
@@ -28,6 +28,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("triggerbot", "rhythm") => "Hits in the rhythm of a machine",
         ("triggerbot", "row") => "Never hits a moment early or late",
         ("hitboxes", "beside") => "Hits players beside their body",
+        ("hitflick", "flick") => "Looks away for the hit and back",
         ("breachswap", "alike") => "Swaps to the mace as evenly as a machine",
         ("autoanchor", "fast") => "Charges anchors faster than hands can",
         ("lungeswap", "atonce") => "Swaps, lunges, and swaps back at once",
@@ -93,7 +94,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 66);
+        assert_eq!(all.len(), 67);
         assert_eq!(what("reach", "none"), None);
     }
 }
