@@ -344,6 +344,7 @@ which hides how smooth a turn was.
 |---|---|---|---:|---:|---:|---|
 | AutoTotem | The next totem at once | Alert | 6 | 1 | 28 |  |
 | AutoTotem | Second client | Alert | 11 | 1 | 28 |  |
+| AutoTotem | Opens the inventory for it and takes its time | Unnoticed | 0 | 0 | 39 | The next totem was there after 10 to 16 ticks. Honest players took 14 and more, and their view stands still in the inventory just the same. |
 
 ### AutoClicker
 
