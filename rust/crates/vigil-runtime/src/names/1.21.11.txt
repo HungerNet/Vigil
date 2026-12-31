@@ -276,6 +276,8 @@ net/minecraft/server/level/BlockDestructionProgress awe net/minecraft/class_3191
   getProgress ()I c method_13988
 net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
+net/minecraft/util/BitStorage beq net/minecraft/class_6490
+  getRaw ()[J a method_15212
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255
   execute (Ljava/lang/Runnable;)V execute execute
 net/minecraft/world/damagesource/DamageSource cex net/minecraft/class_1282
@@ -422,7 +424,12 @@ net/minecraft/world/level/chunk/ChunkAccess eqf net/minecraft/class_2791
 net/minecraft/world/level/chunk/LevelChunk eqq net/minecraft/class_2818
   getBlockEntities ()Ljava/util/Map; J method_12214
 net/minecraft/world/level/chunk/LevelChunkSection eqr net/minecraft/class_2826
+  states Lnet/minecraft/world/level/chunk/PalettedContainer; h field_12878
   write (Lnet/minecraft/network/FriendlyByteBuf;)V c method_12257
+net/minecraft/world/level/chunk/PalettedContainer eqy net/minecraft/class_2841
+  data Lnet/minecraft/world/level/chunk/PalettedContainer$Data; b field_34560
+net/minecraft/world/level/chunk/PalettedContainer$Data eqy$b net/minecraft/class_2841$class_6561
+  storage Lnet/minecraft/util/BitStorage; b comp_118
 net/minecraft/world/level/chunk/status/ChunkStatus erj net/minecraft/class_2806
   FULL Lnet/minecraft/world/level/chunk/status/ChunkStatus; n field_12803
 net/minecraft/world/phys/AABB fth net/minecraft/class_238

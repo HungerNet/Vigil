@@ -30,6 +30,8 @@ const BELOW: i32 = 4;
 pub(super) const TILES_A_STEP: i32 = 32;
 /// Of them so many each tick: all of them in a little more than a second.
 const COLUMNS_A_TICK: usize = 12;
+/// Of so many rounds through them, one reads everything, and the others only what is not as it was at a glance.
+const WHOLE_ROUND: usize = 4;
 /// More parts of the world than this are not kept (8 KB each in memory).
 const MOST_SECTIONS: usize = 12_000;
 /// What somebody wears is read that often (ticks); what they hold, always.
@@ -82,6 +84,28 @@ pub(super) enum Step {
     Nothing,
 }
 
+/// What each section looked like at a glance, where the version has one that costs less than reading it.
+#[derive(Debug, Default)]
+pub(super) struct Glances {
+    seen: HashMap<Spot, u64>,
+    /// Everything is read, whatever a glance says. (A server can send a part of the world again with other blocks in the same pattern.)
+    all: bool,
+}
+
+impl Glances {
+    /// Whether this section has to be read.
+    pub(super) fn is_new(&mut self, spot: Spot, glance: Option<u64>) -> bool {
+        let same = match glance {
+            Some(print) => self.seen.insert(spot, print) == Some(print),
+            None => {
+                self.seen.remove(&spot);
+                false
+            }
+        };
+        self.all || !same
+    }
+}
+
 /// How a version of the game is asked. Whatever these return is a local reference, or null.
 pub(super) trait Eyes: Debug + Send {
     /// Without this there is nothing to watch.
@@ -104,8 +128,16 @@ pub(super) trait Eyes: Debug + Send {
     /// Mojang's text about the skin, and its signature.
     fn skin(&self, env: &dyn Jni, e: Obj) -> Option<(Vec<u8>, Vec<u8>)>;
 
-    /// The sections of a column that `which` has a bit for, from below.
-    fn column(&mut self, env: &dyn Jni, world: Obj, at: (i32, i32), which: u64, part: &mut dyn FnMut(u8, Part<'_>));
+    /// The sections of a column that `which` has a bit for, from below. Those that are as they were by `glances` can be left out.
+    fn column(
+        &mut self,
+        env: &dyn Jni,
+        world: Obj,
+        at: (i32, i32),
+        which: u64,
+        glances: &mut Glances,
+        part: &mut dyn FnMut(u8, Part<'_>),
+    );
 
     /// How many things there are; `anew`: another round begins, and the list may be another one.
     fn things(&mut self, env: &dyn Jni, world: Obj, anew: bool) -> i32;
@@ -328,6 +360,8 @@ struct Running {
     kept: Kept,
     /// Where the film's thread keeps the world: what each section looked like, packed.
     prints: HashMap<Spot, u64>,
+    glances: Glances,
+    rounds: usize,
     players: HashMap<i32, Seen>,
     names: HashMap<Vec<u8>, i32>,
     /// What everything else here is, by the entities' numbers; `None`: nothing for a film. And in which round it was seen last.
@@ -447,6 +481,8 @@ impl FilmRecorder {
             ground,
             kept: Kept::default(),
             prints: HashMap::new(),
+            glances: Glances::default(),
+            rounds: 0,
             players: HashMap::new(),
             names: HashMap::new(),
             things: HashMap::new(),
@@ -597,6 +633,7 @@ impl Running {
         if self.ticks % 100 == 0 {
             self.kept.forget(here);
             self.prints.retain(|s, _| is_near(s, here));
+            self.glances.seen.retain(|s, _| is_near(s, here));
             self.say(Say::Near(cx, cz));
         }
         // Whoever builds or digs moves their arm: there a block is to come in time.
@@ -619,7 +656,10 @@ impl Running {
         for _ in 0..COLUMNS_A_TICK {
             let (x, z) = ((self.next % side) as i32 - AROUND, (self.next / side) as i32 - AROUND);
             self.next = (self.next + 1) % (side * side);
+            self.glances.all = self.rounds % WHOLE_ROUND == 0;
             self.follow_column(env, eyes, world, (cx + x, cz + z), which);
+            self.glances.all = false;
+            self.rounds += usize::from(self.next == 0);
             if began.elapsed() > BUDGET {
                 break;
             }
@@ -713,7 +753,7 @@ impl Running {
         }
         let which = which & 1u64.checked_shl(self.ground.high as u32).map_or(u64::MAX, |bit| bit - 1);
         let (kept, prints, tell) = (&mut self.kept, &mut self.prints, &self.tell);
-        eyes.column(env, world, at, which, &mut |y, part| {
+        eyes.column(env, world, at, which, &mut self.glances, &mut |y, part| {
             let spot = (at.0, at.1, y);
             let say = match part {
                 Part::Blocks(now) => match kept.follow(spot, now) {
@@ -800,6 +840,21 @@ mod tests {
         assert!(kept.follow((0, 0, 1), &now).is_none());
         kept.forget((90, 0));
         assert!(matches!(kept.follow((0, 0, 1), &[0; 4096]), Some(New::Section(_))), "seen again");
+    }
+
+    /// A glance spares reading what is as it was; every so often everything is read all the same.
+    #[test]
+    fn a_glance_is_enough_for_what_did_not_change() {
+        let mut g = Glances::default();
+        let spot = (1, 2, 3);
+        assert!(g.is_new(spot, Some(7)), "never seen");
+        assert!(!g.is_new(spot, Some(7)));
+        assert!(g.is_new((1, 2, 4), Some(7)), "another one");
+        assert!(g.is_new(spot, Some(8)) && !g.is_new(spot, Some(8)));
+        assert!(g.is_new(spot, None) && g.is_new(spot, None), "a version that has no glance reads it each time");
+        assert!(g.is_new(spot, Some(8)), "nobody knows what it was in between");
+        g.all = true;
+        assert!(g.is_new(spot, Some(8)));
     }
 
     #[test]

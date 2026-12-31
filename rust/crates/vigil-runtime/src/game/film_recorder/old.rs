@@ -2,7 +2,7 @@
 
 use super::super::class_finder::find_class;
 use super::super::sampler::global_class;
-use super::{Eyes, Ground, Part, Step, TILES_A_STEP};
+use super::{Eyes, Glances, Ground, Part, Step, TILES_A_STEP};
 use std::ffi::CStr;
 use vigil_formats::film::{Item, Section, Thing};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed, jstring_to_utf8};
@@ -327,7 +327,15 @@ impl Eyes for Old {
         self.ids.skin(env, e)
     }
 
-    fn column(&mut self, env: &dyn Jni, world: Obj, at: (i32, i32), which: u64, part: &mut dyn FnMut(u8, Part<'_>)) {
+    fn column(
+        &mut self,
+        env: &dyn Jni,
+        world: Obj,
+        at: (i32, i32),
+        which: u64,
+        _: &mut Glances,
+        part: &mut dyn FnMut(u8, Part<'_>),
+    ) {
         let ids = &self.ids;
         let chunk = env.call_object_method(world, ids.chunk, &[Arg::I(at.0), Arg::I(at.1)]);
         // (Where the server has sent nothing, the game has a column that says it is empty.)

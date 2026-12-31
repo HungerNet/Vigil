@@ -309,6 +309,8 @@ net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/B
 net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_PLING NOTE_BLOCK_PLING NOTE_BLOCK_PLING - -
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
+net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage
+  getRaw ()[J getRaw getRaw getRaw getRaw getRaw
 net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V execute execute execute execute execute
 net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource
@@ -460,7 +462,12 @@ net/minecraft/world/level/chunk/ChunkAccess net/minecraft/world/level/chunk/Chun
 net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk
   getBlockEntities ()Ljava/util/Map; getBlockEntities getBlockEntities getBlockEntities getBlockEntities getBlockEntities
 net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection
+  states Lnet/minecraft/world/level/chunk/PalettedContainer; states states states states states
   write (Lnet/minecraft/network/FriendlyByteBuf;)V write write write write write
+net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer
+  data Lnet/minecraft/world/level/chunk/PalettedContainer$Data; data data data data data
+net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data
+  storage Lnet/minecraft/util/BitStorage; storage storage storage storage storage
 net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus
   FULL Lnet/minecraft/world/level/chunk/status/ChunkStatus; FULL FULL FULL FULL FULL
 net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB

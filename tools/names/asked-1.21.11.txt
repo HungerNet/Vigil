@@ -451,6 +451,13 @@ net/minecraft/world/level/chunk/LevelChunk
   getBlockEntities ()Ljava/util/Map;
 net/minecraft/world/level/chunk/LevelChunkSection
   write (Lnet/minecraft/network/FriendlyByteBuf;)V
+  states Lnet/minecraft/world/level/chunk/PalettedContainer;
+net/minecraft/world/level/chunk/PalettedContainer
+  data Lnet/minecraft/world/level/chunk/PalettedContainer$Data;
+net/minecraft/world/level/chunk/PalettedContainer$Data
+  storage Lnet/minecraft/util/BitStorage;
+net/minecraft/util/BitStorage
+  getRaw ()[J
 net/minecraft/network/FriendlyByteBuf
   <init> (Lio/netty/buffer/ByteBuf;)V
 net/minecraft/world/entity/Entity

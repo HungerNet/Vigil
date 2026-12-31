@@ -5,7 +5,7 @@
 
 use super::ids::{Find, bindings, float, int, object, static_object, text, yes};
 use crate::game::class_finder::find_class;
-use crate::game::film_recorder::{Eyes, Ground, Part, Step, TILES_A_STEP};
+use crate::game::film_recorder::{Eyes, Glances, Ground, Part, Step, TILES_A_STEP};
 use crate::game::sampler::BindingReport;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -48,6 +48,16 @@ bindings! {
     }
     c"net/minecraft/world/level/chunk/LevelChunkSection" {
         method write = c"write" c"(Lnet/minecraft/network/FriendlyByteBuf;)V";
+        field states = c"states" c"Lnet/minecraft/world/level/chunk/PalettedContainer;";
+    }
+    c"net/minecraft/world/level/chunk/PalettedContainer" {
+        field data = c"data" c"Lnet/minecraft/world/level/chunk/PalettedContainer$Data;";
+    }
+    c"net/minecraft/world/level/chunk/PalettedContainer$Data" {
+        field storage = c"storage" c"Lnet/minecraft/util/BitStorage;";
+    }
+    c"net/minecraft/util/BitStorage" {
+        method raw = c"getRaw" c"()[J";
     }
     c"net/minecraft/network/FriendlyByteBuf" {
         class buffer;
@@ -254,6 +264,34 @@ impl Modern {
         object(env, of, d.chunk, &[Arg::I(x), Arg::I(z), Arg::L(d.full), Arg::Z(false)])
     }
 
+    /// Tells this section from what it was, without asking the game to pack it: by the numbers in which the game keeps its blocks. None where it
+    /// does not say, as in one that is of a single block all through: that one is packed at once.
+    fn glance(&self, env: &dyn Jni, section: Obj) -> Option<u64> {
+        let d = &self.ids;
+        if [d.states, d.data, d.storage].iter().any(|f| f.is_null()) || d.raw.is_null() {
+            return None;
+        }
+        let mut at = section;
+        for field in [d.states, d.data, d.storage] {
+            let next = env.get_object_field(at, field);
+            if at != section {
+                env.delete_local_ref(at);
+            }
+            at = next;
+            if at.is_null() {
+                return None;
+            }
+        }
+        let raw = object(env, at, d.raw, &[]);
+        env.delete_local_ref(at);
+        if raw.is_null() {
+            return None;
+        }
+        let print = env.longs_print(raw);
+        env.delete_local_ref(raw);
+        print
+    }
+
     /// The buffer, empty. No: there is none.
     fn has_buffer(&mut self, env: &dyn Jni) -> bool {
         let d = &self.ids;
@@ -436,7 +474,15 @@ impl Eyes for Modern {
         (value.len() < 32_000 && signature.len() < 4000).then_some((value, signature))
     }
 
-    fn column(&mut self, env: &dyn Jni, world: Obj, at: (i32, i32), which: u64, part: &mut dyn FnMut(u8, Part<'_>)) {
+    fn column(
+        &mut self,
+        env: &dyn Jni,
+        world: Obj,
+        at: (i32, i32),
+        which: u64,
+        glances: &mut Glances,
+        part: &mut dyn FnMut(u8, Part<'_>),
+    ) {
         let chunk = self.chunk(env, world, at);
         let all = object(env, chunk, self.ids.sections, &[]);
         if all.is_null() || !self.has_buffer(env) {
@@ -447,6 +493,10 @@ impl Eyes for Modern {
         for y in (0..env.get_array_length(all).min(64)).filter(|y| which >> y & 1 == 1) {
             let section = env.get_object_array_element(all, y);
             if jni_failed(env) || section.is_null() {
+                continue;
+            }
+            if !glances.is_new((at.0, at.1, y as u8), self.glance(env, section)) {
+                env.delete_local_ref(section);
                 continue;
             }
             env.call_void_method(section, d.write, &[Arg::L(self.buffer)]);

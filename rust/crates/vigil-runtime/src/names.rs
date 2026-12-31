@@ -672,6 +672,9 @@ impl<J: Jni> Jni for Named<J> {
     fn get_bytes(&self, arr: Obj, into: &mut [u8]) -> bool {
         self.0.get_bytes(arr, into)
     }
+    fn longs_print(&self, arr: Obj) -> Option<u64> {
+        self.0.longs_print(arr)
+    }
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32 {
         self.0.register_natives(cls, methods)
     }
@@ -1178,7 +1181,7 @@ mod tests {
         let (vanilla, fabric) = (Names::of(Naming::Vanilla12111), Names::of(Naming::Fabric12111));
         assert_eq!(vanilla.classes.len(), fabric.classes.len());
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
-        assert_eq!((count(&vanilla), count(&fabric)), (305, 305));
+        assert_eq!((count(&vanilla), count(&fabric)), (309, 309));
 
         let (entity, state) = (
             "net/minecraft/world/entity/Entity",
@@ -1223,7 +1226,7 @@ mod tests {
         let names = Names::of(Naming::Mojang2612);
         let count = |n: &Names| n.members.values().map(Vec::len).sum::<usize>();
         let each = Naming::READABLE[1..].iter().map(|n| count(&Names::of(*n)));
-        assert_eq!(each.collect::<Vec<_>>(), [306, 305, 310, 310, 310]);
+        assert_eq!(each.collect::<Vec<_>>(), [310, 309, 314, 314, 314]);
         let entity = "net/minecraft/world/entity/Entity";
         assert_eq!((names.class(entity), names.member(entity, "getId", "()I")), (entity, Some("getId")));
         let graphics = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
