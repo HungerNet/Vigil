@@ -1287,6 +1287,34 @@ fn spears_for_equally_long() {
     assert_eq!(lunges_of(true, SPEAR, &person, true), 0);
 }
 
+/// Between their lunges they keep the spear for longer and go on to the mace: that says nothing about the others, which software did. (As recorded.)
+#[test]
+fn spears_that_stay_out_do_not_hide_the_others() {
+    use body::{MACE, SPEAR, WIND_CHARGE};
+    let found = |quick: &[i64]| {
+        let mut w = World::with(Engine::of(Game::V26_4_1));
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+        let who = w.add(Sim::new(2, "Swapper"));
+        observer(&mut w);
+        for (n, ticks) in quick.iter().enumerate() {
+            let slow = [(SPEAR, 12 + n as i64 % 7, true), (MACE, 9, false), (WIND_CHARGE, 9, false)];
+            let quick = [(WIND_CHARGE, 9, false), (SPEAR, *ticks, true), (WIND_CHARGE, 9, false)];
+            for (held, ticks, swings) in quick.iter().chain(&slow) {
+                for tick in 0..*ticks {
+                    w[who].f.held_item = *held;
+                    w[who].f.swing_in_progress = *swings && (*ticks == 1 || tick > 0);
+                    w.frame();
+                }
+            }
+        }
+        (w.indicator_count(who, "lungeswap", "alike"), w.detections(who, "lungeswap"))
+    };
+    let (seen, alerts) = found(&[1; 14]);
+    assert!(seen >= 3 && alerts >= 1, "{seen} {alerts}");
+    let by_hand: Vec<i64> = [2, 3, 1, 2, 4, 2, 1, 3, 2].repeat(5);
+    assert_eq!(found(&by_hand), (0, 0));
+}
+
 /// Somebody who hits a player beside them with this in the hand, after these pauses.
 fn hits_after(held: i32, combat: Combat, beside: f64, pauses: &[i32]) -> i32 {
     let mut w = World::with(Engine::of(Game::V26_4_1));

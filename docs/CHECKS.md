@@ -396,7 +396,8 @@ in that time plus 10 ticks and 0.45 blocks.
 
 1.21.11 and later. Finds software that takes a spear only for its lunge. Swapping quickly is not held against anybody.
 
-* **Spear always for equally long:** in the hand for exactly the same time, at most 4 ticks, at 8 of 8 or 11 of the last 12 lunges. Practiced players were at 5 of 32, 8 of 23, and 19 of 65, software at 56 of 66 and 80 of 80.
+* **Spear always for equally long:** in the hand for exactly the same time, at most 4 ticks. Only lunges after which the item from before is back count, for that is what software does.
+  For **1 tick** it takes 8 of 8 or 11 of the last 12, and every 2 lunges more are the next observation: an alert after about 12. Of 20 players who lunged like this 8 to 75 times, the best had 5 of 12, software 8 to 12 of 12.
   For **2 to 4 ticks** the last 24 lunges are compared, and it takes 17 of 17 or 23 of 24: practiced players hold it for exactly 2 ticks at 23 of 39 and 56 of 106 lunges, once at 10 of 12.
 * **Swap and lunge at once:** the spear comes and swings in the same tick, and is gone within **2 ticks**, at 8 of 8 or 11 of the last 12 lunges.
 
