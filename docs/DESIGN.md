@@ -173,11 +173,17 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
   when they go down there. In a flat test world this took 0.18 ms a tick; with a ground of random blocks and 600 items, 0.44 ms.
 * **SMPs** (`data.filmSmps`): there is no match there, so everything is recorded, in parts of half an hour. Each part has the whole world around the player in it. What is far away is forgotten while recording and
   compared when it is seen again. A portal ends the film and begins another: the Nether has its blocks at the same places.
-* **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, scoreboards, the player list, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
+* **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
   chat only with a switch of its own, for it has private messages in it.
 * **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries, and tags are in a table for each version, `film/26.3.txt` and so on, which
   `tools/replay/make_tables.py` makes from Mojang's server. A film is only watched in the version that it was recorded in.
-* **Hits and broken blocks** sound, although no sound is recorded: whoever is hurt turns red and cries out, and a block that goes breaks into pieces.
+* **The scoreboard and the player list** are read by the game's thread too: the scoreboard every 10 ticks, and 8 rows of the list each tick. Only what changed is written. In 1.8.9 the texts have their § codes; later the game itself writes them as it does
+  for the network, so that every color, font, and picture in them comes back. While watching, whoever is in the match is in the list as themselves, and the others get an entry of their own. In 1.8.9 each place in the list is a team, for that is what the game
+  sorts by; since 1.21.11 it has a number. Older films have neither, and are watched as before.
+* **Sounds** are not recorded, but follow from what is seen (`film/session/noise.rs`), so older films have them too. Whoever is hurt turns red and cries out, and a block that goes breaks into pieces. A step is heard at the distances at which the game itself
+  makes one, with the sound of the block below (`noise` and `sounds` in the tables; `film/1.8.9.txt` is made by `tools/replay/OldSounds.java`). A block that appears near somebody who just moved their arm was placed. A hit sounds like the weapon
+  and the way it was done (falling, sprinting, or from high above with a mace), if somebody close by moved their arm or held a spear out. 1.8.9 has no sounds for hits. Bows, pearls, potions, wind charges, and TNT sound when they appear, and some when they are gone.
+  How well a hit was charged is not known: a weak one sounds like a strong one.
 * **What flies** (pearls, arrows, wind charges) is told its speed in each step and its place once a second only. The game draws a new place at once, in the middle of its own way there: told in every step, a pearl jerked.
 * **The next version** needs its table, a look at which of these packets it writes in another way (`new.rs` asks the protocol's number for that), and a test in the real game.
 

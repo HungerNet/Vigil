@@ -37,9 +37,17 @@ const SAID: u8 = 14;
 const SIGN: u8 = 15;
 /// As [`LOOKS`], and with something in the other hand.
 const LOOKS_BOTH: u8 = 16;
+const BOARD: u8 = 17;
+const ROW: u8 = 18;
+const TAB: u8 = 19;
 /// What was gathered is written after so many ticks, however little it is: a game can crash.
 const LATEST: u32 = 400;
 const MOST_THINGS: usize = 100_000;
+/// How many were ever in the list of players, how many are at once, and how often it changes.
+pub const MOST_ROWS: usize = 4096;
+const MOST_LISTED: u64 = 256;
+const MOST_TABS: usize = 100_000;
+const MOST_LINES: u64 = 64;
 
 /// What is true of a player ([`Look::flags`]).
 pub const SNEAKS: u8 = 1;
@@ -150,6 +158,35 @@ pub struct Thing {
     pub kind: u8,
     /// Which item lies there.
     pub item: Item,
+}
+
+/// What stands at the side of the screen; without a title and lines there is nothing.
+///
+/// The texts here, in [`Row`] and in [`Tab`] are as the version itself writes them: in 1.8.9 with \u{a7} codes, later in the NBT of the network.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Board {
+    pub title: Vec<u8>,
+    /// From above: each line, and what is at its right end.
+    pub lines: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+/// Somebody in the list of players.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Row {
+    pub uuid: Vec<u8>,
+    pub name: Vec<u8>,
+    /// What the list shows as their name.
+    pub shown: Vec<u8>,
+    /// In milliseconds.
+    pub ping: i32,
+}
+
+/// The list of players: what is over and under it, and who is in it, in its order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tab {
+    pub header: Vec<u8>,
+    pub footer: Vec<u8>,
+    pub rows: Vec<Arc<Row>>,
 }
 
 fn put_item(out: &mut Vec<u8>, item: &Item) {
@@ -362,6 +399,35 @@ impl<W: Write> Writer<W> {
         lines.iter().for_each(|l| text(out, l));
     }
 
+    pub fn board(&mut self, board: &Board) {
+        let out = self.begin(BOARD);
+        text(out, &board.title);
+        number(out, board.lines.len() as u64);
+        for (line, right) in &board.lines {
+            text(out, line);
+            text(out, right);
+        }
+    }
+
+    /// Somebody of the list of players, by a number of their own there (below [`MOST_ROWS`]).
+    pub fn row(&mut self, n: u32, row: &Row) {
+        let out = self.begin(ROW);
+        number(out, u64::from(n));
+        for t in [&row.uuid, &row.name, &row.shown] {
+            text(out, t);
+        }
+        signed(out, i64::from(row.ping));
+    }
+
+    /// Who is in the list of players now, by those numbers.
+    pub fn tab(&mut self, header: &[u8], footer: &[u8], rows: &[u32]) {
+        let out = self.begin(TAB);
+        text(out, header);
+        text(out, footer);
+        number(out, rows.len() as u64);
+        rows.iter().for_each(|n| number(out, u64::from(*n)));
+    }
+
     fn pack(&mut self) -> io::Result<()> {
         // (A section can be longer than what is gathered at once; a piece never ends within a record.)
         self.packed_at = self.ticks;
@@ -520,6 +586,8 @@ pub struct Film {
     pub things: Vec<ThingSeen>,
     pub said: Vec<(u32, Vec<u8>)>,
     pub signs: Vec<Sign>,
+    pub boards: Vec<(u32, Board)>,
+    pub tabs: Vec<(u32, Tab)>,
 }
 
 /// (Shared: a film and whoever watches it have the same sections until one changes.)
@@ -583,9 +651,26 @@ struct Reading {
     things: BTreeMap<i32, usize>,
     /// The blocks that are others than in `film.world` by now.
     changed: BTreeMap<(Spot, u16), u16>,
+    /// Who was ever in the list of players, and the list as it is.
+    rows: BTreeMap<u64, Arc<Row>>,
+    tab: Option<(Vec<u8>, Vec<u8>, Vec<u64>)>,
 }
 
 impl Reading {
+    /// The list of players is another one now.
+    fn list(&mut self) {
+        let Some((header, footer, rows)) = &self.tab else { return };
+        let rows = rows.iter().filter_map(|n| self.rows.get(n).cloned()).collect();
+        let tab = Tab { header: header.clone(), footer: footer.clone(), rows };
+        let (now, tabs) = (self.film.ticks, &mut self.film.tabs);
+        let room = tabs.len() < MOST_TABS;
+        match tabs.last_mut() {
+            Some((at, last)) if *at == now => *last = tab,
+            _ if room => tabs.push((now, tab)),
+            _ => {}
+        }
+    }
+
     fn record(&mut self, b: &mut Bytes<'_>) -> Option<()> {
         let f = &mut self.film;
         let now = f.ticks;
@@ -685,6 +770,26 @@ impl Reading {
                 let at = [b.whole()?, b.whole()?, b.whole()?];
                 let lines = [b.text()?, b.text()?, b.text()?, b.text()?];
                 f.signs.push(Sign { tick: now, at, lines });
+            }
+            BOARD => {
+                let mut board = Board { title: b.text()?, lines: Vec::new() };
+                for _ in 0..b.number().filter(|n| *n <= MOST_LINES)? {
+                    board.lines.push((b.text()?, b.text()?));
+                }
+                f.boards.push((now, board));
+            }
+            ROW => {
+                let n = b.number().filter(|n| *n < MOST_ROWS as u64)?;
+                let row = Row { uuid: b.text()?, name: b.text()?, shown: b.text()?, ping: b.whole()? };
+                self.rows.insert(n, Arc::new(row));
+                self.list();
+            }
+            TAB => {
+                let (header, footer) = (b.text()?, b.text()?);
+                let count = b.number().filter(|n| *n <= MOST_LISTED)?;
+                let rows = (0..count).map(|_| b.number()).collect::<Option<_>>()?;
+                self.tab = Some((header, footer, rows));
+                self.list();
             }
             kind => {
                 let which = *self.ids.get(&b.whole()?)?;
@@ -828,12 +933,19 @@ mod tests {
         w.said(b"gg");
         w.sign([-3, 60, 40], &[b"Shop".to_vec(), Vec::new(), Vec::new(), b"<-".to_vec()]);
         w.thing_goes(90);
+        let row = |name: &str, ping| Row { uuid: name.into(), name: name.into(), shown: b"[A]".to_vec(), ping };
+        w.row(0, &row("Morrow", 30));
+        w.row(1, &row("Kestrel", 40));
+        w.tab(b"above", b"below", &[1, 0]);
+        w.board(&Board { title: b"BED WARS".to_vec(), lines: vec![(b"Red".to_vec(), b"9".to_vec())] });
         // Somebody comes back there: one more block is another one now.
         let mut again = ground.clone();
         (again[300], again[0], again[7]) = (560, 0, 16);
         w.section((-1, 2, 3), &again).unwrap();
         w.goes(12);
         w.tick(20).unwrap();
+        w.row(0, &row("Morrow", -1));
+        w.board(&Board::default());
         w.end().unwrap()
     }
 
@@ -859,6 +971,14 @@ mod tests {
         assert_eq!((t.places.len(), t.place(101).at), (2, place(4.0).at));
         assert_eq!(f.said, [(101, b"gg".to_vec())]);
         assert_eq!((f.signs[0].at, &f.signs[0].lines[3][..]), ([-3, 60, 40], &b"<-"[..]));
+        let listed = |i: usize| f.tabs[i].1.rows.iter().map(|r| (&r.name[..], r.ping)).collect::<Vec<_>>();
+        assert_eq!((f.tabs.len(), f.tabs[0].0, f.tabs[1].0, &f.tabs[1].1.header[..]), (2, 101, 121, &b"above"[..]));
+        assert_eq!(listed(0), [(&b"Kestrel"[..], 40), (b"Morrow", 30)]);
+        assert_eq!(listed(1)[1], (&b"Morrow"[..], -1));
+        assert_eq!(
+            (f.boards.len(), &f.boards[0].1.lines[0].1[..], &f.boards[1]),
+            (2, &b"9"[..], &(121, Board::default()))
+        );
         assert_eq!(head(&bytes).as_ref(), Some(&f.head));
         assert_eq!((f.head.low, &f.head.dimension[..]), (-4, &b"minecraft:the_end"[..]));
     }

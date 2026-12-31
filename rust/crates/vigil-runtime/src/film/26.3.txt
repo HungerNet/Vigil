@@ -32,14 +32,19 @@ packet s rotate_head 85
 packet s set_action_bar_text 89
 packet s set_camera 95
 packet s set_chunk_cache_center 96
+packet s set_display_objective 100
 packet s set_entity_data 101
 packet s set_entity_motion 103
 packet s set_equipment 104
 packet s set_experience 105
 packet s set_held_slot 107
+packet s set_objective 108
 packet s set_player_team 111
+packet s set_score 112
+packet s reset_score 80
 packet s set_subtitle_text 114
 packet s set_time 115
+packet s tab_list 125
 packet s set_title_text 116
 packet s set_titles_animation 117
 packet s sound 119
@@ -99,6 +104,7 @@ item book 1146
 item compass 1151
 item gray_dye 1206
 item lime_dye 1204
+item mace 1374
 item player_head 1386
 item red_dye 1213
 item slime_ball 1147
@@ -181,6 +187,508 @@ holds 35443 35458 41
 holds 35459 35506 42
 holds 35507 35518 43
 holds 35519 35550 44
+noise block.stone.step block.stone.place 1.0 1.0
+noise block.grass.step block.grass.place 1.0 1.0
+noise block.gravel.step block.gravel.place 1.0 1.0
+noise block.wood.step block.wood.place 1.0 1.0
+noise block.cherry_wood.step block.cherry_wood.place 1.0 1.0
+noise block.bamboo_wood.step block.bamboo_wood.place 1.0 1.0
+noise block.cherry_sapling.step block.cherry_sapling.place 1.0 1.0
+noise block.sand.step block.sand.place 1.0 1.0
+noise block.suspicious_sand.step block.suspicious_sand.place 1.0 1.0
+noise block.suspicious_gravel.step block.suspicious_gravel.place 1.0 1.0
+noise block.deepslate.step block.deepslate.place 1.0 1.0
+noise block.nether_gold_ore.step block.nether_gold_ore.place 1.0 1.0
+noise block.mangrove_roots.step block.mangrove_roots.place 1.0 1.0
+noise block.muddy_mangrove_roots.step block.muddy_mangrove_roots.place 1.0 1.0
+noise block.cherry_leaves.step block.cherry_leaves.place 1.0 1.0
+noise block.poplar_leaves.step block.poplar_leaves.place 1.0 1.0
+noise block.azalea_leaves.step block.azalea_leaves.place 1.0 1.0
+noise block.sponge.step block.sponge.place 1.0 1.0
+noise block.wet_sponge.step block.wet_sponge.place 1.0 1.0
+noise block.glass.step block.glass.place 1.0 1.0
+noise block.straw_bed.step block.straw_bed.place 1.0 1.0
+noise block.metal.step block.metal.place 1.0 1.5
+noise block.cobweb.step block.cobweb.place 1.0 1.0
+noise block.wet_grass.step block.wet_grass.place 1.0 1.0
+noise block.wool.step block.wool.place 1.0 1.0
+noise block.iron.step block.iron.place 1.0 1.0
+noise block.chiseled_bookshelf.step block.chiseled_bookshelf.place 1.0 1.0
+noise block.shelf.step block.shelf.place 1.0 1.0
+noise block.spawner.step block.spawner.place 1.0 1.0
+noise block.creaking_heart.step block.creaking_heart.place 1.0 1.0
+noise block.grass.step item.crop.plant 1.0 1.0
+noise block.ladder.step block.ladder.place 1.0 1.0
+noise block.hanging_sign.step block.hanging_sign.place 1.0 1.0
+noise block.cherry_wood_hanging_sign.step block.cherry_wood_hanging_sign.place 1.0 1.0
+noise block.nether_wood_hanging_sign.step block.nether_wood_hanging_sign.place 1.0 1.0
+noise block.bamboo_wood_hanging_sign.step block.bamboo_wood_hanging_sign.place 1.0 1.0
+noise block.snow.step block.snow.place 1.0 1.0
+noise block.netherrack.step block.netherrack.place 1.0 1.0
+noise block.soul_sand.step block.soul_sand.place 1.0 1.0
+noise block.soul_soil.step block.soul_soil.place 1.0 1.0
+noise block.basalt.step block.basalt.place 1.0 1.0
+noise block.packed_mud.step block.packed_mud.place 1.0 1.0
+noise block.mud_bricks.step block.mud_bricks.place 1.0 1.0
+noise block.copper.step block.copper.place 1.0 1.0
+noise block.chain.step block.chain.place 1.0 1.0
+noise block.wood.step item.crop.plant 1.0 1.0
+noise block.vine.step block.vine.place 1.0 1.0
+noise block.vine.step block.grass.place 1.0 1.0
+noise block.resin.step block.resin.place 1.0 1.0
+noise block.big_dripleaf.step block.lily_pad.place 1.0 1.0
+noise block.resin_bricks.step block.resin_bricks.place 1.0 1.0
+noise block.nether_bricks.step block.nether_bricks.place 1.0 1.0
+noise block.stone.step item.nether_wart.plant 1.0 1.0
+noise block.shelf_mushroom.step block.shelf_mushroom.place 1.0 1.0
+noise block.anvil.step block.anvil.place 0.3 1.0
+noise block.nether_ore.step block.nether_ore.place 1.0 1.0
+noise block.slime_block.step block.slime_block.place 1.0 1.0
+noise block.wart_block.step block.wart_block.place 1.0 1.0
+noise block.bone_block.step block.bone_block.place 1.0 1.0
+noise block.dried_ghast.step intentionally_empty 1.0 1.0
+noise block.coral_block.step block.coral_block.place 1.0 1.0
+noise block.bamboo.step block.bamboo_sapling.place 1.0 1.0
+noise block.bamboo.step block.bamboo.place 1.0 1.0
+noise block.scaffolding.step block.scaffolding.place 1.0 1.0
+noise block.lantern.step block.lantern.place 1.0 1.0
+noise block.grass.step block.sweet_berry_bush.place 1.0 1.0
+noise block.stem.step block.stem.place 1.0 1.0
+noise block.nylium.step block.nylium.place 1.0 1.0
+noise block.fungus.step block.fungus.place 1.0 1.0
+noise block.roots.step block.roots.place 1.0 1.0
+noise block.nether_sprouts.step block.nether_sprouts.place 1.0 1.0
+noise block.shroomlight.step block.shroomlight.place 1.0 1.0
+noise block.weeping_vines.step block.weeping_vines.place 1.0 1.0
+noise block.nether_wood.step block.nether_wood.place 1.0 1.0
+noise block.honey_block.step block.honey_block.place 1.0 1.0
+noise block.netherite_block.step block.netherite_block.place 1.0 1.0
+noise block.ancient_debris.step block.ancient_debris.place 1.0 1.0
+noise block.lodestone.step block.lodestone.place 1.0 1.0
+noise block.gilded_blackstone.step block.gilded_blackstone.place 1.0 1.0
+noise block.candle.step block.candle.place 1.0 1.0
+noise block.amethyst_block.step block.amethyst_block.place 1.0 1.0
+noise block.amethyst_cluster.step block.amethyst_cluster.place 1.0 1.0
+noise block.amethyst_cluster.step block.medium_amethyst_bud.place 1.0 1.0
+noise block.amethyst_cluster.step block.large_amethyst_bud.place 1.0 1.0
+noise block.amethyst_cluster.step block.small_amethyst_bud.place 1.0 1.0
+noise block.tuff.step block.tuff.place 1.0 1.0
+noise block.polished_tuff.step block.polished_tuff.place 1.0 1.0
+noise block.tuff_bricks.step block.tuff_bricks.place 1.0 1.0
+noise block.sulfur.step block.sulfur.place 1.0 1.0
+noise block.potent_sulfur.step block.potent_sulfur.place 1.0 1.0
+noise block.cinnabar.step block.cinnabar.place 1.0 1.0
+noise block.calcite.step block.calcite.place 1.0 1.0
+noise block.powder_snow.step block.powder_snow.place 1.0 1.0
+noise block.sculk_sensor.step block.sculk_sensor.place 1.0 1.0
+noise block.sculk.step block.sculk.place 1.0 1.0
+noise block.sculk_vein.step block.sculk_vein.place 1.0 1.0
+noise block.sculk_catalyst.step block.sculk_catalyst.place 1.0 1.0
+noise block.sculk_shrieker.step block.sculk_shrieker.place 1.0 1.0
+noise block.copper_grate.step block.copper_grate.place 1.0 1.0
+noise block.copper_bulb.step block.copper_bulb.place 1.0 1.0
+noise block.copper_golem_statue.step block.copper_golem_statue.place 1.0 1.0
+noise block.dripstone_block.step block.dripstone_block.place 1.0 1.0
+noise block.pointed_dripstone.step block.pointed_dripstone.place 1.0 1.0
+noise block.sulfur_spike.step block.sulfur_spike.place 1.0 1.0
+noise block.cave_vines.step block.cave_vines.place 1.0 1.0
+noise block.spore_blossom.step block.spore_blossom.place 1.0 1.0
+noise block.azalea.step block.azalea.place 1.0 1.0
+noise block.flowering_azalea.step block.flowering_azalea.place 1.0 1.0
+noise block.moss_carpet.step block.moss_carpet.place 1.0 1.0
+noise block.pink_petals.step block.pink_petals.place 1.0 1.0
+noise block.leaf_litter.step block.leaf_litter.place 1.0 1.0
+noise block.moss.step block.moss.place 1.0 1.0
+noise block.big_dripleaf.step block.big_dripleaf.place 1.0 1.0
+noise block.small_dripleaf.step block.small_dripleaf.place 1.0 1.0
+noise block.hanging_roots.step block.hanging_roots.place 1.0 1.0
+noise block.rooted_dirt.step block.rooted_dirt.place 1.0 1.0
+noise block.mud.step block.mud.place 1.0 1.0
+noise block.polished_deepslate.step block.polished_deepslate.place 1.0 1.0
+noise block.deepslate_tiles.step block.deepslate_tiles.place 1.0 1.0
+noise block.deepslate_bricks.step block.deepslate_bricks.place 1.0 1.0
+noise block.froglight.step block.froglight.place 1.0 1.0
+noise block.frogspawn.step block.frogspawn.place 1.0 1.0
+noise block.decorated_pot.step block.decorated_pot.place 1.0 1.0
+noise block.trial_spawner.step block.trial_spawner.place 1.0 1.0
+noise block.vault.step block.vault.place 1.0 1.0
+noise block.heavy_core.step block.heavy_core.place 1.0 1.0
+sounds 1 7 0
+sounds 8 9 1
+sounds 10 13 2
+sounds 14 14 0
+sounds 15 19 3
+sounds 20 20 4
+sounds 21 27 3
+sounds 28 29 5
+sounds 30 39 1
+sounds 40 41 6
+sounds 42 87 1
+sounds 88 88 0
+sounds 121 121 7
+sounds 122 125 8
+sounds 126 126 7
+sounds 127 127 2
+sounds 128 131 9
+sounds 132 132 0
+sounds 133 133 10
+sounds 134 134 0
+sounds 135 135 10
+sounds 136 136 0
+sounds 137 137 10
+sounds 138 138 11
+sounds 139 153 3
+sounds 154 156 4
+sounds 157 168 3
+sounds 169 170 12
+sounds 171 173 13
+sounds 174 176 5
+sounds 177 188 3
+sounds 189 191 4
+sounds 192 206 3
+sounds 207 209 5
+sounds 210 224 3
+sounds 225 227 4
+sounds 228 251 3
+sounds 252 254 4
+sounds 255 266 3
+sounds 267 406 1
+sounds 407 434 14
+sounds 435 518 1
+sounds 519 602 15
+sounds 603 658 16
+sounds 659 659 17
+sounds 660 660 18
+sounds 661 661 19
+sounds 662 662 0
+sounds 663 663 10
+sounds 664 679 0
+sounds 680 2285 3
+sounds 2286 2301 20
+sounds 2302 2349 21
+sounds 2350 2361 0
+sounds 2362 2362 22
+sounds 2363 2366 1
+sounds 2368 2369 1
+sounds 2370 2372 23
+sounds 2373 2408 0
+sounds 2409 3800 24
+sounds 3801 3812 0
+sounds 3813 3829 1
+sounds 3830 3830 21
+sounds 3831 3831 25
+sounds 3832 3832 0
+sounds 3833 3834 1
+sounds 3835 3835 3
+sounds 3836 4091 26
+sounds 4092 4923 27
+sounds 4924 4925 0
+sounds 4926 4930 3
+sounds 4931 5443 24
+sounds 5444 5444 28
+sounds 5445 5462 29
+sounds 5463 5566 3
+sounds 5567 6863 0
+sounds 6864 6864 10
+sounds 6865 6865 21
+sounds 6866 6866 3
+sounds 6867 6874 30
+sounds 6875 6882 2
+sounds 6883 6890 0
+sounds 6891 7018 3
+sounds 7019 7050 4
+sounds 7051 7210 3
+sounds 7211 7242 5
+sounds 7243 7306 3
+sounds 7307 7314 31
+sounds 7315 7334 21
+sounds 7335 7414 0
+sounds 7415 7446 3
+sounds 7447 7454 4
+sounds 7455 7494 3
+sounds 7495 7502 5
+sounds 7503 7758 32
+sounds 7759 7822 33
+sounds 7823 8014 32
+sounds 8015 8142 34
+sounds 8143 8270 32
+sounds 8271 8334 35
+sounds 8335 8366 32
+sounds 8367 8374 33
+sounds 8375 8414 32
+sounds 8415 8430 34
+sounds 8431 8438 35
+sounds 8439 8464 0
+sounds 8465 8528 25
+sounds 8529 8538 3
+sounds 8539 8540 4
+sounds 8541 8548 3
+sounds 8549 8550 5
+sounds 8551 8552 0
+sounds 8553 8554 10
+sounds 8555 8564 3
+sounds 8565 8588 0
+sounds 8589 8596 36
+sounds 8597 8597 19
+sounds 8598 8598 36
+sounds 8599 8614 24
+sounds 8616 8616 2
+sounds 8617 8632 1
+sounds 8633 8666 3
+sounds 8667 8667 37
+sounds 8668 8668 38
+sounds 8669 8669 39
+sounds 8670 8675 40
+sounds 8676 8685 3
+sounds 8686 8688 19
+sounds 8689 8696 3
+sounds 8697 8703 24
+sounds 8704 8767 0
+sounds 8768 8783 19
+sounds 8784 9103 3
+sounds 9104 9167 4
+sounds 9168 9423 3
+sounds 9424 9487 5
+sounds 9488 9491 0
+sounds 9492 9492 41
+sounds 9493 9493 42
+sounds 9494 9499 0
+sounds 9500 9691 3
+sounds 9692 9723 25
+sounds 9724 9979 43
+sounds 9980 10033 44
+sounds 10034 10065 19
+sounds 10066 10075 3
+sounds 10076 10091 45
+sounds 10092 10123 46
+sounds 10124 10251 47
+sounds 10252 10379 48
+sounds 10380 10411 3
+sounds 10412 10571 0
+sounds 10572 10651 42
+sounds 10652 10653 1
+sounds 10654 10654 49
+sounds 10655 10655 48
+sounds 10656 11067 50
+sounds 11068 11180 51
+sounds 11181 11184 52
+sounds 11185 11202 0
+sounds 11203 11210 19
+sounds 11211 11212 0
+sounds 11213 11214 19
+sounds 11215 11226 3
+sounds 11227 11234 53
+sounds 11235 11315 0
+sounds 11316 11316 10
+sounds 11317 11324 0
+sounds 11325 11340 3
+sounds 11341 11468 0
+sounds 11469 11469 21
+sounds 11470 11709 3
+sounds 11710 12401 0
+sounds 12402 12417 30
+sounds 12418 12537 3
+sounds 12538 12561 4
+sounds 12562 12657 3
+sounds 12658 12681 5
+sounds 12682 12961 0
+sounds 12962 12973 54
+sounds 12974 12997 3
+sounds 12998 13013 21
+sounds 13014 13029 25
+sounds 13030 13045 0
+sounds 13046 13077 3
+sounds 13078 13078 21
+sounds 13079 13079 55
+sounds 13080 13089 21
+sounds 13090 13174 0
+sounds 13175 13198 21
+sounds 13199 13226 0
+sounds 13227 13738 19
+sounds 13739 13818 3
+sounds 13819 13898 4
+sounds 13899 14218 3
+sounds 14219 14378 5
+sounds 14379 14379 56
+sounds 14380 14413 0
+sounds 14414 14477 25
+sounds 14478 14738 0
+sounds 14739 14739 19
+sounds 14740 14742 1
+sounds 14743 14758 24
+sounds 14759 14760 0
+sounds 14761 14761 19
+sounds 14762 14773 1
+sounds 14774 15093 3
+sounds 15094 15176 0
+sounds 15177 15206 3
+sounds 15207 15212 4
+sounds 15213 15236 3
+sounds 15237 15248 5
+sounds 15249 15290 0
+sounds 15291 15296 42
+sounds 15297 15302 51
+sounds 15303 15330 0
+sounds 15331 15458 3
+sounds 15459 15490 4
+sounds 15491 15618 3
+sounds 15619 15650 5
+sounds 15651 15778 3
+sounds 15779 15810 4
+sounds 15811 15938 3
+sounds 15939 15970 5
+sounds 15971 16226 3
+sounds 16227 16290 4
+sounds 16291 16546 3
+sounds 16547 16610 5
+sounds 16611 16686 3
+sounds 16687 16777 0
+sounds 16778 16795 30
+sounds 16796 16796 1
+sounds 16797 16821 0
+sounds 16822 16825 19
+sounds 16826 16826 0
+sounds 16827 16827 57
+sounds 16828 16828 51
+sounds 16829 16831 58
+sounds 16832 18402 0
+sounds 18403 18418 7
+sounds 18419 18445 23
+sounds 18446 18446 1
+sounds 18447 18461 21
+sounds 18462 18493 59
+sounds 18494 18498 0
+sounds 18499 18503 60
+sounds 18504 18513 0
+sounds 18514 18523 23
+sounds 18524 18533 0
+sounds 18534 18543 23
+sounds 18544 18583 0
+sounds 18584 18623 23
+sounds 18624 18631 56
+sounds 18632 18632 19
+sounds 18633 18634 0
+sounds 18635 18635 61
+sounds 18636 18647 62
+sounds 18648 18648 0
+sounds 18653 19532 0
+sounds 19533 19612 51
+sounds 19613 19832 0
+sounds 19833 19838 51
+sounds 19839 21794 0
+sounds 21795 22118 42
+sounds 22119 22442 51
+sounds 22443 22766 0
+sounds 22767 23090 51
+sounds 23091 24062 0
+sounds 24063 24094 63
+sounds 24095 24110 3
+sounds 24111 24126 0
+sounds 24127 24128 3
+sounds 24129 24140 0
+sounds 24141 24157 3
+sounds 24158 24161 0
+sounds 24162 24193 54
+sounds 24194 24233 64
+sounds 24234 24297 3
+sounds 24298 24301 65
+sounds 24302 24313 66
+sounds 24314 24314 67
+sounds 24315 24315 68
+sounds 24316 24316 57
+sounds 24317 24317 69
+sounds 24318 24318 70
+sounds 24319 24330 66
+sounds 24331 24331 67
+sounds 24332 24332 68
+sounds 24333 24333 71
+sounds 24334 24387 72
+sounds 24388 24388 69
+sounds 24389 25078 73
+sounds 25079 25099 0
+sounds 25100 25108 3
+sounds 25109 25124 1
+sounds 25125 25172 3
+sounds 25173 25173 74
+sounds 25174 25174 60
+sounds 25175 25175 75
+sounds 25176 25176 76
+sounds 25177 25186 0
+sounds 25187 25187 77
+sounds 25188 26012 0
+sounds 26013 26013 78
+sounds 26014 26449 0
+sounds 26450 26451 51
+sounds 26452 26452 0
+sounds 26453 26724 79
+sounds 26725 26758 24
+sounds 26759 26760 80
+sounds 26761 26772 81
+sounds 26773 26784 82
+sounds 26785 26796 83
+sounds 26797 26808 84
+sounds 26809 27219 85
+sounds 27220 27630 86
+sounds 27631 27631 85
+sounds 27632 28043 87
+sounds 28044 28044 88
+sounds 28045 28049 89
+sounds 28050 29282 88
+sounds 29283 30516 90
+sounds 30517 30517 91
+sounds 30518 30518 19
+sounds 30519 30519 92
+sounds 30520 30999 93
+sounds 31000 31000 94
+sounds 31001 31128 95
+sounds 31129 31130 96
+sounds 31131 31138 97
+sounds 31139 31146 43
+sounds 31147 31147 0
+sounds 31148 31148 10
+sounds 31149 32876 43
+sounds 32877 32892 98
+sounds 32893 32924 99
+sounds 32925 33116 43
+sounds 33117 33372 100
+sounds 33373 33564 43
+sounds 33565 33565 101
+sounds 33566 33585 102
+sounds 33586 33605 103
+sounds 33606 33659 104
+sounds 33660 33660 105
+sounds 33661 33661 106
+sounds 33662 33662 107
+sounds 33663 33663 108
+sounds 33664 33695 109
+sounds 33696 33711 110
+sounds 33712 33712 111
+sounds 33713 33752 112
+sounds 33753 33768 113
+sounds 33769 33770 114
+sounds 33771 33771 115
+sounds 33772 33772 116
+sounds 33773 34186 10
+sounds 34187 34597 117
+sounds 34598 35008 118
+sounds 35009 35421 119
+sounds 35422 35422 118
+sounds 35423 35425 10
+sounds 35426 35426 40
+sounds 35427 35431 0
+sounds 35432 35440 120
+sounds 35441 35441 121
+sounds 35442 35442 10
+sounds 35443 35458 122
+sounds 35459 35506 0
+sounds 35507 35518 123
+sounds 35519 35550 124
+sounds 35551 35552 125
+sounds 35553 35553 111
+sounds 35554 35717 108
+sounds 35718 35719 1
+sounds 35720 35721 0
+sounds 35722 35722 65
 tag banner_pattern no_item_required 1 3 5 7-10 14-15 17-20 23 25-42
 tag banner_pattern pattern_item/bordure_indented 6
 tag banner_pattern pattern_item/creeper 4

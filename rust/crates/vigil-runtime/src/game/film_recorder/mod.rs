@@ -18,7 +18,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use vigil_formats::film::{self, Head, Item, Look, Place, Section, Spot, Thing, Who, Writer};
+use vigil_formats::film::{self, Board, Head, Item, Look, MOST_ROWS, Place, Row, Section, Spot, Thing, Who, Writer};
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 
@@ -50,6 +50,12 @@ const THINGS_NEAR: f64 = 64.0;
 const MOST_THINGS: usize = 200;
 /// So many blocks with something in them are asked each tick whether they are a sign.
 const SIGNS_A_TICK: usize = 24;
+/// The board at the side of the screen is read that often (ticks). Of the list of players so many are read each tick, and it has no more of them.
+const BOARD_EVERY: u32 = 10;
+const ROWS_A_TICK: i32 = 8;
+const MOST_LISTED: usize = 80;
+/// A text that is longer is left out (bytes).
+pub(super) const LONGEST_TEXT: usize = 4096;
 /// No world is higher (sections).
 pub(super) const MOST_HIGH: i32 = 64;
 
@@ -106,6 +112,13 @@ impl Glances {
     }
 }
 
+/// The list of players as it begins: what is over and under it, and how many are in it.
+pub(super) struct List {
+    pub header: Vec<u8>,
+    pub footer: Vec<u8>,
+    pub count: i32,
+}
+
 /// How a version of the game is asked. Whatever these return is a local reference, or null.
 pub(super) trait Eyes: Debug + Send {
     /// Without this there is nothing to watch.
@@ -149,6 +162,13 @@ pub(super) trait Eyes: Debug + Send {
     /// The next block of those near this column that could be a sign.
     fn next_sign(&mut self, env: &dyn Jni, world: Obj, near: (i32, i32)) -> Step;
 
+    /// The board at the side of the screen, empty if there is none; `None`: it could not be read.
+    fn board(&mut self, env: &dyn Jni, mc: Obj) -> Option<Board>;
+    /// The list of players, anew.
+    fn list(&mut self, env: &dyn Jni, mc: Obj) -> Option<List>;
+    /// One of them, and by what the game sorts them; the same for all: they are in order.
+    fn row(&mut self, env: &dyn Jni, i: i32) -> Option<(Row, Vec<u8>)>;
+
     /// The film has ended: whatever is kept of the game goes.
     fn release(&mut self, _env: &dyn Jni) {}
 }
@@ -171,6 +191,9 @@ enum Say {
     ThingGoes(i32),
     Said(Vec<u8>),
     Sign([i32; 3], [Vec<u8>; 4]),
+    Board(Board),
+    Row(u32, Row),
+    Tab(Vec<u8>, Vec<u8>, Vec<u32>),
 }
 
 /// The films that are being written now.
@@ -251,6 +274,9 @@ fn write(mut w: Writer<BufWriter<File>>, said: &Receiver<Say>, longest: u32) -> 
             Say::ThingGoes(id) => w.thing_goes(id),
             Say::Said(line) => w.said(&whole(line)),
             Say::Sign(at, lines) => w.sign(at, &lines.map(whole)),
+            Say::Board(board) => w.board(&board),
+            Say::Row(n, row) => w.row(n, &row),
+            Say::Tab(header, footer, rows) => w.tab(&header, &footer, &rows),
         }
     }
     let file = w.end()?.into_inner().map_err(io::IntoInnerError::into_error)?;
@@ -371,10 +397,56 @@ struct Running {
     next_thing: i32,
     shown: usize,
     signs: HashMap<[i32; 3], [Vec<u8>; 4]>,
+    board: Board,
+    listed: Listed,
     next: usize,
     ticks: u32,
     took: Duration,
     longest: Duration,
+}
+
+/// The list of players as the film has it, and how far this round through it is.
+#[derive(Debug, Default)]
+struct Listed {
+    /// Everybody who was ever in it, by their UUID: the number that they have in the film.
+    rows: HashMap<Vec<u8>, (u32, Row)>,
+    told: (Vec<u8>, Vec<u8>, Vec<u32>),
+    round: (Vec<u8>, Vec<u8>, i32),
+    next: i32,
+    found: Vec<(Vec<u8>, u32)>,
+}
+
+impl Listed {
+    /// Somebody of this round: whether they are another one than before.
+    fn has(&mut self, row: Row, order: Vec<u8>) -> Option<Say> {
+        let next = self.rows.len();
+        let known = self.rows.get(&row.uuid);
+        if known.is_none() && next >= MOST_ROWS {
+            return None;
+        }
+        let n = known.map_or(next as u32, |k| k.0);
+        self.found.push((order, n));
+        if known.is_some_and(|k| k.1 == row) {
+            return None;
+        }
+        self.rows.insert(row.uuid.clone(), (n, row.clone()));
+        Some(Say::Row(n, row))
+    }
+
+    /// The round is over: the list, where it is another one.
+    fn ends(&mut self) -> Option<Say> {
+        self.next = 0;
+        self.found.sort_by(|a, b| a.0.cmp(&b.0));
+        self.found.truncate(MOST_LISTED);
+        let (header, footer, _) = std::mem::take(&mut self.round);
+        let now = (header, footer, self.found.drain(..).map(|f| f.1).collect());
+        if self.told == now {
+            return None;
+        }
+        self.told = now;
+        let (header, footer, rows) = self.told.clone();
+        Some(Say::Tab(header, footer, rows))
+    }
 }
 
 #[derive(Debug, Default)]
@@ -490,6 +562,8 @@ impl FilmRecorder {
             next_thing: 0,
             shown: 0,
             signs: HashMap::new(),
+            board: Board::default(),
+            listed: Listed::default(),
             next: 0,
             ticks: 0,
             took: Duration::ZERO,
@@ -552,6 +626,10 @@ impl FilmRecorder {
                 r.follow_things(env, eyes, world, frame);
             }
             r.follow_signs(env, eyes, world, frame);
+            if r.ticks % BOARD_EVERY < ticks {
+                r.follow_board(env, eyes, mc);
+            }
+            r.follow_list(env, eyes, mc);
             r.follow_blocks(env, eyes, world, frame);
         }
         jni_failed(env);
@@ -745,6 +823,59 @@ impl Running {
         jni_failed(env);
     }
 
+    fn follow_board(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, mc: Obj) {
+        if env.push_local_frame(32) != 0 {
+            jni_failed(env);
+            return;
+        }
+        if let Some(board) = eyes.board(env, mc)
+            && board != self.board
+        {
+            self.board = board.clone();
+            self.say(Say::Board(board));
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+    }
+
+    /// Some of the list of players, the others with the next ticks.
+    fn follow_list(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, mc: Obj) {
+        if env.push_local_frame(32) != 0 {
+            jni_failed(env);
+            return;
+        }
+        if self.listed.next == 0 {
+            self.listed.found.clear();
+            self.listed.round =
+                eyes.list(env, mc).map_or_else(Default::default, |l| (l.header, l.footer, l.count.min(256)));
+            jni_failed(env);
+        }
+        let count = self.listed.round.2;
+        for i in self.listed.next..count.min(self.listed.next + ROWS_A_TICK) {
+            if env.push_local_frame(24) != 0 {
+                break;
+            }
+            if let Some((row, order)) = eyes.row(env, i)
+                && let Some(say) = self.listed.has(row, order)
+            {
+                self.say(say);
+            }
+            jni_failed(env);
+            env.pop_local_frame(Obj::NULL);
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+        self.listed.next += ROWS_A_TICK;
+        // (Nobody: the game is between two worlds, or could not say.)
+        if count == 0 {
+            self.listed.next = 0;
+        } else if self.listed.next >= count
+            && let Some(say) = self.listed.ends()
+        {
+            self.say(say);
+        }
+    }
+
     /// Reads these sections of a column.
     fn follow_column(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, world: Obj, at: (i32, i32), which: u64) {
         if env.push_local_frame(40) != 0 {
@@ -784,6 +915,27 @@ fn column_of_the_viewer(frame: &WorldFrame) -> Option<(i32, i32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only what is new is written, in the game's order, also where the game sorts by something else than the film knows.
+    #[test]
+    fn the_list_of_players() {
+        let row = |name: &str, ping| Row { uuid: name.into(), name: name.into(), shown: name.into(), ping };
+        let mut l = Listed::default();
+        let mut goes = |all: &[(&str, i32, &str)]| {
+            l.round = (b"over".to_vec(), Vec::new(), all.len() as i32);
+            let new = all.iter().filter(|(n, ping, order)| l.has(row(n, *ping), order.as_bytes().to_vec()).is_some());
+            let new = new.count();
+            let order = match l.ends() {
+                Some(Say::Tab(_, _, rows)) => Some(rows),
+                _ => None,
+            };
+            (new, order)
+        };
+        assert_eq!(goes(&[("a", 1, "red"), ("b", 1, "blue"), ("c", 1, "blue")]), (3, Some(vec![1, 2, 0])));
+        assert_eq!(goes(&[("a", 1, "red"), ("b", 1, "blue"), ("c", 1, "blue")]), (0, None));
+        assert_eq!(goes(&[("a", 7, "red"), ("c", 1, "blue")]), (1, Some(vec![2, 0])));
+        assert_eq!(goes(&[("d", 7, ""), ("a", 7, ""), ("c", 1, "")]), (1, Some(vec![3, 0, 2])));
+    }
 
     #[test]
     fn an_emoji_is_one_character() {

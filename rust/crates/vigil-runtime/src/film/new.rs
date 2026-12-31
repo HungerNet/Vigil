@@ -1,10 +1,10 @@
 //! 1.21.11 and later, with the numbers of [`Numbers`]. What is also written in another way there, the protocol's number tells ([`V26_1_2`]).
 
-use super::numbers::Numbers;
-use super::voice::{Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW};
+use super::numbers::{Noise, Numbers};
+use super::voice::{Blow, Comes, Control, Flight, Heard, Link, Listed, Sound, Source, VIEWER, Voice, WINDOW};
 use super::wire::{Packet, Read, varint};
 use std::io;
-use vigil_formats::film::{self, Act, Head, Item, Look, Place, Section, Sign, Thing};
+use vigil_formats::film::{self, Act, Board, Head, Item, Look, Place, Section, Sign, Thing};
 
 /// The protocols of these versions; 1.21.11 has the one before them.
 pub const V26_1_2: u64 = 775;
@@ -35,6 +35,11 @@ const THROWN: [&str; 16] = [
 ];
 /// Where a server puts what is in `Look::items`: the hands first, then from the feet up.
 const SLOTS: [u8; 6] = [0, 2, 3, 4, 5, 1];
+
+/// A text as the game itself wrote it for the film; an empty one where it could not.
+fn written(p: Packet, text: &[u8]) -> Packet {
+    if text.is_empty() { p.line(b"") } else { p.bytes(text) }
+}
 
 pub struct New {
     n: Numbers,
@@ -154,6 +159,11 @@ impl New {
         let p = self.p("add_entity").var(id).bytes(&uuid).var(kind);
         let p = place.pos().iter().fold(p, |p, v| p.double(*v));
         p.speed(speed).angle(turn.1).angle(turn.0).angle(turn.0).var(0)
+    }
+
+    /// How a thing is called.
+    fn kind(&self, thing: &Thing) -> &str {
+        self.n.kinds.get(usize::from(thing.kind)).copied().unwrap_or_default()
     }
 
     fn team(&self, what: u8) -> Packet {
@@ -404,11 +414,10 @@ impl Voice for New {
             Act::Swings if self.n.protocol < V26_3 => self.p("animate").var(id).byte(0),
             Act::Swings => self.p("swing_animation").var(id).var(0).var(self.n.number("number whack")).var(6),
             Act::Hurt => {
-                // (By a hit of nobody in particular, as servers tell it. The sound is named, not numbered; it is one of the players'.)
+                // (By a hit of nobody in particular, as servers tell it.)
                 let hit = self.p("damage_event").var(id).var(self.n.place("damage_type", "player_attack"));
-                let sound = self.p("sound").var(0).text(b"minecraft:entity.player.hurt").yes(false).var(7);
-                let sound = at.pos().iter().fold(sound, |p, v| p.int((v * 8.0) as i32));
-                return vec![hit.var(0).var(0).yes(false), sound.float(1.0).float(1.0).long(0)];
+                let sound = self.sounds(Sound("entity.player.hurt", 1.0, 1.0), Source::Players, at.pos());
+                return vec![hit.var(0).var(0).yes(false), sound];
             }
         }]
     }
@@ -456,6 +465,102 @@ impl Voice for New {
     }
     fn nothing_at_the_pointer(&self) -> Option<Packet> {
         Some(self.p("set_cursor_item").var(0))
+    }
+
+    fn board(&self, before: &Board, now: &Board) -> Vec<Packet> {
+        const NAME: &[u8] = b"film";
+        let nothing = Board::default();
+        let objective = |what: u8| self.p("set_objective").text(NAME).byte(what);
+        if *now == nothing {
+            return vec![objective(1)];
+        }
+        let mut all = Vec::new();
+        if *before == nothing || before.title != now.title {
+            // (Its numbers are whole ones, written as usual.)
+            let what = if *before == nothing { 0 } else { 2 };
+            all.push(written(objective(what), &now.title).var(0).yes(false));
+        }
+        if *before == nothing {
+            all.push(self.p("set_display_objective").var(1).text(NAME));
+        }
+        let owner = |i: usize| format!("{i}").into_bytes();
+        for (i, (line, right)) in now.lines.iter().enumerate().filter(|(i, l)| before.lines.get(*i) != Some(l)) {
+            // (The number is only for the order; what stands at the right is a text, the third way of writing it.)
+            let p = self.p("set_score").text(&owner(i)).text(NAME).var(1000 - i as i32);
+            all.push(written(written(p.yes(true), line).yes(true).var(2), right));
+        }
+        let gone = now.lines.len()..before.lines.len();
+        all.extend(gone.map(|i| self.p("reset_score").text(&owner(i)).yes(true).text(NAME)));
+        all
+    }
+
+    fn around_the_list(&self, header: &[u8], footer: &[u8]) -> Packet {
+        written(written(self.p("tab_list"), header), footer)
+    }
+    fn lists(&self, l: &Listed<'_>, new: bool) -> Vec<Packet> {
+        // Listed, the ping, the name, and the place; before that who it is, and the mode.
+        let what = 8 | 16 | 32 | 64;
+        let p = self.p("player_info_update").byte(if new { what | 1 | 4 } else { what }).var(1).bytes(&l.uuid);
+        let p = if new { p.text(l.name).var(0).var(0) } else { p };
+        // (Highest first.)
+        vec![written(p.yes(true).var(l.ping).yes(true), l.shown).var(1000 - l.rank as i32)]
+    }
+    fn unlists(&self, uuid: [u8; 16]) -> Option<Packet> {
+        Some(self.p("player_info_update").byte(8).var(1).bytes(&uuid).yes(false))
+    }
+    fn leaves_the_list(&self, uuid: [u8; 16]) -> Packet {
+        self.p("player_info_remove").var(1).bytes(&uuid)
+    }
+
+    /// (It is named, not numbered; and it has many forms, one of which its place chooses.)
+    fn sounds(&self, Sound(name, volume, pitch): Sound, source: Source, at: [f64; 3]) -> Packet {
+        let p = self.p("sound").var(0).text(format!("minecraft:{name}").as_bytes()).yes(false).var(source as i32);
+        let form = at.iter().fold(0i64, |all, v| all.wrapping_mul(31).wrapping_add((v * 1000.0) as i64));
+        at.iter().fold(p, |p, v| p.int((v * 8.0) as i32)).float(volume).float(pitch).long(form)
+    }
+    fn noise(&self, state: u16) -> Option<Noise> {
+        self.n.noises.of(state)
+    }
+    fn flies_off(&self, thing: &Thing) -> Option<Sound> {
+        Some(match self.kind(thing) {
+            "arrow" | "spectral_arrow" => Sound("entity.arrow.shoot", 1.0, 1.2),
+            "trident" => Sound("item.trident.throw", 1.0, 1.0),
+            "ender_pearl" => Sound("entity.ender_pearl.throw", 0.5, 0.4),
+            "snowball" => Sound("entity.snowball.throw", 0.5, 0.4),
+            "egg" => Sound("entity.egg.throw", 0.5, 0.4),
+            "splash_potion" => Sound("entity.splash_potion.throw", 0.5, 0.4),
+            "lingering_potion" => Sound("entity.lingering_potion.throw", 0.5, 0.4),
+            "experience_bottle" => Sound("entity.experience_bottle.throw", 0.5, 0.4),
+            "wind_charge" => Sound("entity.wind_charge.throw", 0.5, 0.4),
+            "firework_rocket" => Sound("entity.firework_rocket.launch", 3.0, 1.0),
+            "small_fireball" | "fireball" => Sound("item.firecharge.use", 1.0, 1.0),
+            "tnt" => Sound("entity.tnt.primed", 1.0, 1.0),
+            _ => return None,
+        })
+    }
+    fn bursts(&self, thing: &Thing) -> Option<Sound> {
+        Some(match self.kind(thing) {
+            "splash_potion" | "lingering_potion" => Sound("entity.splash_potion.break", 1.0, 0.95),
+            "wind_charge" => Sound("entity.wind_charge.wind_burst", 1.0, 1.0),
+            "tnt" | "end_crystal" | "fireball" => Sound("entity.generic.explode", 4.0, 0.7),
+            _ => return None,
+        })
+    }
+    fn charges(&self, with: &Item) -> bool {
+        with.id > 0 && self.n.is("item", "spears", with.id)
+    }
+    fn hits(&self, with: &Item, how: Blow) -> Option<Sound> {
+        let is = |tag: &str| self.n.is("item", tag, with.id);
+        let name = match how {
+            _ if with.id > 0 && is("spears") => "item.spear.hit",
+            Blow::FromAbove(true) if with.id == self.n.number("item mace") => "item.mace.smash_ground",
+            Blow::FromAbove(false) if with.id == self.n.number("item mace") => "item.mace.smash_air",
+            Blow::FromAbove(_) | Blow::Falling => "entity.player.attack.crit",
+            Blow::Running => "entity.player.attack.knockback",
+            Blow::Standing if with.id > 0 && is("swords") => "entity.player.attack.sweep",
+            Blow::Standing => "entity.player.attack.strong",
+        };
+        Some(Sound(name, 1.0, 1.0))
     }
 
     fn says(&self, line: &[u8]) -> Packet {

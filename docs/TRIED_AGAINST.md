@@ -260,7 +260,8 @@ to 11, and a fight that had shown nothing gave 2. None of the honest recordings 
 | Honest play | 40 lunges by hand, as fast as it goes, a long run | Silent | 0 | 0 | 66 | Played with a hand's times by a program. |
 | Honest play | Mace and spear by hand, with every trick | Silent | 0 | 0 | 262 |  |
 
-After 1.0-alpha.15 a spear that is there for two to four ticks each time needs more lunges: practiced players hold it for exactly two ticks up to 10 of 12 times. The recordings above still give the same alerts.
+After 1.0-alpha.15 a spear that is there for two to four ticks each time needs more lunges: practiced players hold it for exactly two ticks up to 10 of 12 times. Only lunges after which the item from before is back count,
+and for exactly one tick 12 of them are enough. The long run with 40 lunges now gives 26 observations and 3 alerts.
 
 ### TriggerBot
 

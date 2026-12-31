@@ -8,10 +8,12 @@ net/minecraft/client/entity/AbstractClientPlayer
 net/minecraft/client/entity/EntityOtherPlayerMP
 net/minecraft/client/gui/ChatLine
 net/minecraft/client/gui/GuiChat
+net/minecraft/client/gui/GuiIngame
 net/minecraft/client/gui/GuiIngameMenu
 net/minecraft/client/gui/GuiMainMenu
 net/minecraft/client/gui/GuiMultiplayer
 net/minecraft/client/gui/GuiOptions
+net/minecraft/client/gui/GuiPlayerTabOverlay
 net/minecraft/client/gui/GuiScreen
 net/minecraft/client/gui/achievement/GuiAchievement
 net/minecraft/client/gui/inventory/GuiChest
@@ -54,7 +56,11 @@ net/minecraft/item/Item
 net/minecraft/item/ItemArmor
 net/minecraft/item/ItemStack
 net/minecraft/potion/PotionEffect
+net/minecraft/scoreboard/Score
+net/minecraft/scoreboard/ScoreObjective
 net/minecraft/scoreboard/ScorePlayerTeam
+net/minecraft/scoreboard/Scoreboard
+net/minecraft/scoreboard/Team
 net/minecraft/tileentity/TileEntity
 net/minecraft/tileentity/TileEntitySign
 net/minecraft/util/AxisAlignedBB
@@ -66,6 +72,7 @@ net/minecraft/util/IChatComponent$Serializer
 net/minecraft/util/ResourceLocation
 net/minecraft/util/Vec3i
 net/minecraft/world/World
+net/minecraft/world/WorldSettings$GameType
 net/minecraft/world/chunk/Chunk
 net/minecraft/world/chunk/storage/ExtendedBlockStorage
 addScheduledTask (Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
@@ -83,6 +90,7 @@ displayWidth I
 drawOutlinedBoundingBox (Lnet/minecraft/util/AxisAlignedBB;IIII)V
 drawScreen (IIF)V
 entityId I
+footer Lnet/minecraft/util/IChatComponent;
 formatPlayerName (Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String;
 fromString (Ljava/lang/String;)Ljava/util/UUID;
 get (I)Ljava/lang/Object;
@@ -117,9 +125,11 @@ getEntityItem ()Lnet/minecraft/item/ItemStack;
 getEquipmentInSlot (I)Lnet/minecraft/item/ItemStack;
 getFormattedText ()Ljava/lang/String;
 getGameProfile ()Lcom/mojang/authlib/GameProfile;
+getGameType ()Lnet/minecraft/world/WorldSettings$GameType;
 getGlTextureId ()I
 getHealth ()F
 getHeldItem ()Lnet/minecraft/item/ItemStack;
+getID ()I
 getId ()Ljava/util/UUID;
 getIdFromBlock (Lnet/minecraft/block/Block;)I
 getIdFromItem (Lnet/minecraft/item/Item;)I
@@ -135,7 +145,9 @@ getNetHandler ()Lnet/minecraft/client/network/NetHandlerPlayClient;
 getObjectiveInDisplaySlot (I)Lnet/minecraft/scoreboard/ScoreObjective;
 getPlayerInfo ()Lnet/minecraft/client/network/NetworkPlayerInfo;
 getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo;
+getPlayerInfoMap ()Ljava/util/Collection;
 getPlayerName ()Ljava/lang/String;
+getPlayerName (Lnet/minecraft/client/network/NetworkPlayerInfo;)Ljava/lang/String;
 getPlayerTeam ()Lnet/minecraft/scoreboard/ScorePlayerTeam;
 getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam;
 getPotionID ()I
@@ -144,11 +156,13 @@ getProperties ()Lcom/mojang/authlib/properties/PropertyMap;
 getRegisteredName ()Ljava/lang/String;
 getRenderManager ()Lnet/minecraft/client/renderer/entity/RenderManager;
 getResponseTime ()I
+getScorePoints ()I
 getScoreboard ()Lnet/minecraft/scoreboard/Scoreboard;
 getSortedScores (Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection;
 getSoundHandler ()Lnet/minecraft/client/audio/SoundHandler;
 getStackInSlot (I)Lnet/minecraft/item/ItemStack;
 getSuffix ()Ljava/lang/String;
+getTabList ()Lnet/minecraft/client/gui/GuiPlayerTabOverlay;
 getTeam ()Lnet/minecraft/scoreboard/Team;
 getText ()Ljava/lang/String;
 getTexture (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/renderer/texture/ITextureObject;
@@ -165,6 +179,7 @@ handleKeyboardInput ()V
 handleMouseClick (Lnet/minecraft/inventory/Slot;III)V
 handleMouseInput ()V
 hasNext ()Z
+header Lnet/minecraft/util/IChatComponent;
 height F
 hurtTime I
 ingameGUI Lnet/minecraft/client/gui/GuiIngame;

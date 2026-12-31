@@ -5,16 +5,74 @@
 
 use super::ids::{Find, bindings, float, int, object, static_object, text, yes};
 use crate::game::class_finder::find_class;
-use crate::game::film_recorder::{Eyes, Glances, Ground, Part, Step, TILES_A_STEP};
+use crate::game::film_recorder::{Eyes, Glances, Ground, LONGEST_TEXT, List, Part, Step, TILES_A_STEP};
 use crate::game::sampler::BindingReport;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use vigil_formats::film::{GLIDES, Item, SWIMS, Section, Thing};
+use vigil_formats::film::{Board, GLIDES, Item, Row, SWIMS, Section, Thing};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
 
 bindings! {
     c"net/minecraft/client/Minecraft" {
         field level = c"level" c"Lnet/minecraft/client/multiplayer/ClientLevel;";
+        field gui = c"gui" c"Lnet/minecraft/client/gui/Gui;";
+        method connection = c"getConnection" c"()Lnet/minecraft/client/multiplayer/ClientPacketListener;";
+    }
+    c"net/minecraft/client/gui/Gui" {
+        method tab_list = c"getTabList" c"()Lnet/minecraft/client/gui/components/PlayerTabOverlay;" [before V26_2];
+        field hud = c"hud" c"Lnet/minecraft/client/gui/Hud;" [since V26_2];
+    }
+    c"net/minecraft/client/gui/Hud" {
+        method hud_tab_list = c"getTabList" c"()Lnet/minecraft/client/gui/components/PlayerTabOverlay;" [since V26_2];
+    }
+    c"net/minecraft/client/gui/components/PlayerTabOverlay" {
+        method in_order = c"getPlayerInfos" c"()Ljava/util/List;";
+        method listed_as = c"getNameForDisplay" c"(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;";
+        field header = c"header" c"Lnet/minecraft/network/chat/Component;";
+        field footer = c"footer" c"Lnet/minecraft/network/chat/Component;";
+    }
+    c"net/minecraft/client/multiplayer/PlayerInfo" {
+        method listed_profile = c"getProfile" c"()Lcom/mojang/authlib/GameProfile;";
+        method ping = c"getLatency" c"()I";
+    }
+    c"net/minecraft/client/multiplayer/ClientPacketListener" {
+        method scoreboard = c"scoreboard" c"()Lnet/minecraft/world/scores/Scoreboard;";
+        method registries = c"registryAccess" c"()Lnet/minecraft/core/RegistryAccess$Frozen;";
+    }
+    c"net/minecraft/world/scores/Scoreboard" {
+        method displayed = c"getDisplayObjective" c"(Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;";
+        method scores = c"listPlayerScores" c"(Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection;";
+        method team_of = c"getPlayersTeam" c"(Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam;";
+    }
+    c"net/minecraft/world/scores/DisplaySlot" {
+        value sidebar = c"SIDEBAR" c"Lnet/minecraft/world/scores/DisplaySlot;";
+    }
+    c"net/minecraft/world/scores/Objective" {
+        method title = c"getDisplayName" c"()Lnet/minecraft/network/chat/Component;";
+        method number_format = c"numberFormatOrDefault" c"(Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/numbers/NumberFormat;";
+    }
+    c"net/minecraft/world/scores/PlayerScoreEntry" {
+        method score_owner = c"owner" c"()Ljava/lang/String;";
+        method score = c"value" c"()I";
+        method score_name = c"ownerName" c"()Lnet/minecraft/network/chat/Component;";
+        method score_number = c"formatValue" c"(Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/MutableComponent;";
+    }
+    c"net/minecraft/world/scores/PlayerTeam" {
+        class team;
+        static_method team_line = c"formatNameForTeam" c"(Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;";
+    }
+    c"net/minecraft/network/chat/numbers/StyledFormat" {
+        value usual_number = c"SIDEBAR_DEFAULT" c"Lnet/minecraft/network/chat/numbers/StyledFormat;";
+    }
+    c"net/minecraft/network/chat/ComponentSerialization" {
+        value text_codec = c"TRUSTED_STREAM_CODEC" c"Lnet/minecraft/network/codec/StreamCodec;";
+    }
+    c"net/minecraft/network/codec/StreamEncoder" {
+        method encode = c"encode" c"(Ljava/lang/Object;Ljava/lang/Object;)V";
+    }
+    c"net/minecraft/network/RegistryFriendlyByteBuf" {
+        class text_buffer;
+        method new_text_buffer = c"<init>" c"(Lio/netty/buffer/ByteBuf;Lnet/minecraft/core/RegistryAccess;)V";
     }
     c"net/minecraft/client/multiplayer/ClientLevel" {
         method players = c"players" c"()Ljava/util/List;";
@@ -156,6 +214,8 @@ bindings! {
     }
     c"com/mojang/authlib/GameProfile" {
         method properties = c"properties" c"()Lcom/mojang/authlib/properties/PropertyMap;";
+        method uuid = c"id" c"()Ljava/util/UUID;";
+        method name = c"name" c"()Ljava/lang/String;";
     }
     c"com/mojang/authlib/properties/Property" {
         method value = c"value" c"()Ljava/lang/String;";
@@ -167,6 +227,9 @@ bindings! {
     c"com/google/common/collect/Iterables" {
         class iterables;
         static_method in_one = c"toArray" c"(Ljava/lang/Iterable;Ljava/lang/Class;)[Ljava/lang/Object;";
+    }
+    c"java/util/UUID" {
+        method uuid_text = c"toString" c"()Ljava/lang/String;";
     }
     c"java/util/List" {
         method list_size = c"size" c"()I";
@@ -214,6 +277,8 @@ pub struct Modern {
     /// What the game packs into, twice: as its own kind of buffer, and what is in that.
     buffer: Obj,
     bytes: Obj,
+    /// And as the kind of buffer that it writes texts into.
+    texts: Obj,
     /// The same on this side, and where each section ends in it.
     packed: Vec<u8>,
     ends: Vec<(u8, usize)>,
@@ -225,6 +290,9 @@ pub struct Modern {
     tiles: Obj,
     asked: i32,
     column: i32,
+    /// Everybody in the list of players when this round through it began, in its order, and what writes them there.
+    everybody: Obj,
+    tab: Obj,
 }
 
 fn global(env: &dyn Jni, local: Obj) -> Obj {
@@ -248,6 +316,7 @@ impl Modern {
             ids: Ids::find(env, find, &mut BindingReport::default()),
             buffer: Obj::NULL,
             bytes: Obj::NULL,
+            texts: Obj::NULL,
             packed: Vec::new(),
             ends: Vec::new(),
             kinds: RefCell::new(HashMap::new()),
@@ -255,6 +324,8 @@ impl Modern {
             tiles: Obj::NULL,
             asked: 0,
             column: 0,
+            everybody: Obj::NULL,
+            tab: Obj::NULL,
         }
     }
 
@@ -305,6 +376,50 @@ impl Modern {
         let same = object(env, self.bytes, d.clear, &[]);
         env.delete_local_ref(same);
         !self.buffer.is_null() && !same.is_null()
+    }
+
+    /// The buffer for texts. No: there is none.
+    fn has_texts(&mut self, env: &dyn Jni, mc: Obj) -> bool {
+        if self.texts.is_null() && self.has_buffer(env) {
+            let d = &self.ids;
+            let registries = object(env, object(env, mc, d.connection, &[]), d.registries, &[]);
+            if registries.is_null() || d.text_buffer.is_null() || d.new_text_buffer.is_null() {
+                return false;
+            }
+            let how = [Arg::L(self.bytes), Arg::L(registries)];
+            self.texts = global(env, env.new_object(d.text_buffer, d.new_text_buffer, &how));
+        }
+        !self.texts.is_null()
+    }
+
+    /// A text as the game writes it for the network, with its colours and all; nothing where there is none, or it is too long.
+    fn written(&self, env: &dyn Jni, line: Obj) -> Vec<u8> {
+        let d = &self.ids;
+        if line.is_null() || self.texts.is_null() || d.text_codec.is_null() || d.encode.is_null() {
+            return Vec::new();
+        }
+        env.delete_local_ref(object(env, self.bytes, d.clear, &[]));
+        env.call_void_method(d.text_codec, d.encode, &[Arg::L(self.texts), Arg::L(line)]);
+        if jni_failed(env) {
+            return Vec::new();
+        }
+        let size = int(env, self.bytes, d.written, &[]).and_then(|n| usize::try_from(n).ok()).unwrap_or(0);
+        if !(1..=LONGEST_TEXT).contains(&size) {
+            return Vec::new();
+        }
+        let mut text = vec![0; size];
+        let array = object(env, self.bytes, d.array, &[]);
+        let read = !array.is_null() && env.get_bytes(array, &mut text);
+        env.delete_local_ref(array);
+        if read { text } else { Vec::new() }
+    }
+
+    fn line(&self, env: &dyn Jni, board: Obj, score: Obj, number: Obj) -> (Vec<u8>, Vec<u8>) {
+        let d = &self.ids;
+        let team = object(env, board, d.team_of, &[Arg::L(object(env, score, d.score_owner, &[]))]);
+        let name = object(env, score, d.score_name, &[]);
+        let line = static_object(env, d.team, d.team_line, &[Arg::L(team), Arg::L(name)]);
+        (self.written(env, line), self.written(env, object(env, score, d.score_number, &[Arg::L(number)])))
     }
 
     /// The registered name; without "minecraft:" where it is the game's own.
@@ -597,8 +712,92 @@ impl Eyes for Modern {
         Step::Other
     }
 
+    fn board(&mut self, env: &dyn Jni, mc: Obj) -> Option<Board> {
+        if !self.has_texts(env, mc) {
+            return None;
+        }
+        let d = &self.ids;
+        let board = object(env, object(env, mc, d.connection, &[]), d.scoreboard, &[]);
+        if board.is_null() || d.sidebar.is_null() {
+            return None;
+        }
+        let shown = object(env, board, d.displayed, &[Arg::L(d.sidebar)]);
+        if shown.is_null() {
+            return Some(Board::default());
+        }
+        let title = self.written(env, object(env, shown, d.title, &[]));
+        let number = object(env, shown, d.number_format, &[Arg::L(d.usual_number)]);
+        let scores = object(env, object(env, board, d.scores, &[Arg::L(shown)]), d.to_array, &[]);
+        // The fifteen highest, equal ones by name, without the hidden ones.
+        let mut all: Vec<(i32, String, i32)> = Vec::new();
+        for i in 0..if scores.is_null() { 0 } else { env.get_array_length(scores).min(256) } {
+            let score = env.get_object_array_element(scores, i);
+            let owner = object(env, score, d.score_owner, &[]);
+            let name = String::from_utf8_lossy(&text(env, owner)).to_lowercase();
+            if let Some(value) = int(env, score, d.score, &[]).filter(|_| !owner.is_null() && !name.starts_with('#')) {
+                all.push((value.saturating_neg(), name, i));
+            }
+            env.delete_local_ref(owner);
+            env.delete_local_ref(score);
+        }
+        all.sort();
+        all.truncate(15);
+        let mut lines = Vec::new();
+        for (_, _, i) in all {
+            if env.push_local_frame(16) != 0 {
+                return None;
+            }
+            lines.push(self.line(env, board, env.get_object_array_element(scores, i), number));
+            jni_failed(env);
+            env.pop_local_frame(Obj::NULL);
+        }
+        Some(Board { title, lines })
+    }
+
+    fn list(&mut self, env: &dyn Jni, mc: Obj) -> Option<List> {
+        let_go(env, &mut self.everybody);
+        let_go(env, &mut self.tab);
+        if !self.has_texts(env, mc) {
+            return None;
+        }
+        let d = &self.ids;
+        let field = |of: Obj, f: Fid| if of.is_null() || f.is_null() { Obj::NULL } else { env.get_object_field(of, f) };
+        let gui = field(mc, d.gui);
+        let tab = if d.hud.is_null() {
+            object(env, gui, d.tab_list, &[])
+        } else {
+            object(env, field(gui, d.hud), d.hud_tab_list, &[])
+        };
+        let all = object(env, object(env, tab, d.in_order, &[]), d.to_array, &[]);
+        if all.is_null() {
+            return None;
+        }
+        let (header, footer) = (self.written(env, field(tab, d.header)), self.written(env, field(tab, d.footer)));
+        let count = env.get_array_length(all);
+        (self.everybody, self.tab) = (global(env, all), global(env, tab));
+        Some(List { header, footer, count })
+    }
+
+    fn row(&mut self, env: &dyn Jni, i: i32) -> Option<(Row, Vec<u8>)> {
+        if self.everybody.is_null() {
+            return None;
+        }
+        let d = &self.ids;
+        let one = env.get_object_array_element(self.everybody, i);
+        let profile = object(env, one, d.listed_profile, &[]);
+        let uuid = text(env, object(env, object(env, profile, d.uuid, &[]), d.uuid_text, &[]));
+        if uuid.is_empty() {
+            return None;
+        }
+        let name = text(env, object(env, profile, d.name, &[]));
+        let shown = self.written(env, object(env, self.tab, d.listed_as, &[Arg::L(one)]));
+        let ping = int(env, one, d.ping, &[]).unwrap_or(0);
+        Some((Row { uuid, name, shown, ping }, Vec::new()))
+    }
+
     fn release(&mut self, env: &dyn Jni) {
-        for kept in [&mut self.buffer, &mut self.bytes, &mut self.everything, &mut self.tiles] {
+        let kept = [&mut self.texts, &mut self.everybody, &mut self.tab];
+        for kept in kept.into_iter().chain([&mut self.buffer, &mut self.bytes, &mut self.everything, &mut self.tiles]) {
             let_go(env, kept);
         }
         (self.asked, self.column) = (0, 0);

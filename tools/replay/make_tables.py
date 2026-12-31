@@ -26,13 +26,14 @@ from pathlib import Path
 SENT = """add_entity block_entity_data block_update chunk_batch_finished chunk_batch_start container_close container_set_content
 container_set_slot set_cursor_item damage_event disconnect forget_level_chunk game_event keep_alive level_chunk_with_light level_event login open_screen
 player_abilities player_info_remove player_info_update player_position remove_entities rotate_head set_action_bar_text set_camera
-set_chunk_cache_center set_entity_data set_entity_motion set_equipment set_experience set_held_slot set_player_team set_subtitle_text set_time
+set_chunk_cache_center set_display_objective set_entity_data set_entity_motion set_equipment set_experience set_held_slot set_objective
+set_player_team set_score reset_score set_subtitle_text set_time tab_list
 set_title_text set_titles_animation sound animate swing_animation system_chat teleport_entity""".split()
 HEARD = """attack chat chat_command container_click interact move_player_pos move_player_pos_rot player_action player_input
 set_carried_item use_item use_item_on""".split()
 CONFIGURING = ["registry_data", "select_known_packs", "update_tags", "finish_configuration"]
 CONFIGURED = ["select_known_packs", "finish_configuration"]
-ITEMS = "air arrow book compass gray_dye lime_dye player_head red_dye slime_ball sugar".split()
+ITEMS = "air arrow book compass gray_dye lime_dye mace player_head red_dye slime_ball sugar".split()
 COMPONENTS = "custom_name lore dyed_color enchantment_glint_override".split()
 
 
@@ -49,6 +50,25 @@ def ranges(numbers: list[int]) -> str:
         else:
             out.append([n, n])
     return " ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out)
+
+
+def noises(said: list[list[str]], sets: Path) -> list[str]:
+    """What blocks sound like to step on and to place, and which states each of these belongs to. Silent ones are left out."""
+    kinds, states = [], []
+    for first, last, *of in said:
+        if len(of) == 1:
+            told = json.loads((sets / f"{short(of[0])}.json").read_text(encoding="utf-8"))
+            of = [told.get("step_sound", ""), told.get("place_sound", ""), float(told.get("volume", 1)), float(told.get("pitch", 1))]
+        if not of or not all(isinstance(s, str) and s for s in of[:2]) or short(of[0]) == "intentionally_empty":
+            continue
+        kind = " ".join([short(of[0]), short(of[1]), str(of[2]), str(of[3])])
+        if kind not in kinds:
+            kinds.append(kind)
+        if states and states[-1][1] == int(first) - 1 and states[-1][2] == kinds.index(kind):
+            states[-1][1] = int(last)
+        else:
+            states.append([int(first), int(last), kinds.index(kind)])
+    return [f"noise {k}" for k in kinds] + [f"sounds {a} {b} {k}" for a, b, k in states]
 
 
 def main() -> int:
@@ -110,6 +130,7 @@ def main() -> int:
         lines += [f"number {' '.join(n)}" for n in said["number"]]
         lines.append(f"states {said['states'][0][0]}")
         lines += [f"holds {' '.join(h)}" for h in said["holds"]]
+        lines += noises(said["sounds"], data / "block_sound_set")
 
         tags = {}
         for file in sorted((data / "tags").rglob("*.json")):

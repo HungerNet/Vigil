@@ -2,9 +2,9 @@
 
 use super::super::class_finder::find_class;
 use super::super::sampler::global_class;
-use super::{Eyes, Glances, Ground, Part, Step, TILES_A_STEP};
+use super::{Eyes, Glances, Ground, LONGEST_TEXT, List, Part, Step, TILES_A_STEP};
 use std::ffi::CStr;
-use vigil_formats::film::{Item, Section, Thing};
+use vigil_formats::film::{Board, Item, Row, Section, Thing};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed, jstring_to_utf8};
 
 /// Players in the game's list of entities, and what is not worth it: experience, and stands, of which floating texts are made.
@@ -50,6 +50,131 @@ struct Ids {
     formatted: Mid,
     provider: Fid,
     dimension: Mid,
+    beside: Beside,
+}
+
+/// The board, and the list of players.
+#[derive(Debug, Default)]
+struct Beside {
+    scoreboard: Mid,
+    objective: Mid,
+    title: Mid,
+    scores: Mid,
+    score_of: Mid,
+    points: Mid,
+    team_of: Mid,
+    team: Obj,
+    team_line: Mid,
+    team_name: Mid,
+    gui: Fid,
+    tab: Mid,
+    around: [Fid; 2],
+    shown: Mid,
+    net: Mid,
+    everybody: Mid,
+    profile: Mid,
+    ping: Mid,
+    their_team: Mid,
+    mode: Mid,
+    mode_number: Mid,
+    uuid: Mid,
+    name: Mid,
+    string: Mid,
+}
+
+impl Beside {
+    fn find(env: &dyn Jni) -> Beside {
+        let field = |class, name, kind| asked(env, class, |of| env.get_field_id(of, name, kind));
+        let method = |class, name, kind| asked(env, class, |of| env.get_method_id(of, name, kind));
+        const GAME: &CStr = c"net/minecraft/client/Minecraft";
+        const BOARD: &CStr = c"net/minecraft/scoreboard/Scoreboard";
+        const SCORE: &CStr = c"net/minecraft/scoreboard/Score";
+        const TEAM: &CStr = c"net/minecraft/scoreboard/ScorePlayerTeam";
+        const TAB: &CStr = c"net/minecraft/client/gui/GuiPlayerTabOverlay";
+        const INFO: &CStr = c"net/minecraft/client/network/NetworkPlayerInfo";
+        const PROFILE: &CStr = c"com/mojang/authlib/GameProfile";
+        const STRING: &CStr = c"()Ljava/lang/String;";
+        Beside {
+            scoreboard: method(
+                c"net/minecraft/world/World",
+                c"getScoreboard",
+                c"()Lnet/minecraft/scoreboard/Scoreboard;",
+            ),
+            objective: method(BOARD, c"getObjectiveInDisplaySlot", c"(I)Lnet/minecraft/scoreboard/ScoreObjective;"),
+            title: method(c"net/minecraft/scoreboard/ScoreObjective", c"getDisplayName", STRING),
+            scores: method(
+                BOARD,
+                c"getSortedScores",
+                c"(Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection;",
+            ),
+            score_of: method(SCORE, c"getPlayerName", STRING),
+            points: method(SCORE, c"getScorePoints", c"()I"),
+            team_of: method(
+                BOARD,
+                c"getPlayersTeam",
+                c"(Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam;",
+            ),
+            team: global_class(env, TEAM),
+            team_line: asked(env, TEAM, |of| {
+                let kind = c"(Lnet/minecraft/scoreboard/Team;Ljava/lang/String;)Ljava/lang/String;";
+                env.get_static_method_id(of, c"formatPlayerName", kind)
+            }),
+            team_name: method(TEAM, c"getRegisteredName", STRING),
+            gui: field(GAME, c"ingameGUI", c"Lnet/minecraft/client/gui/GuiIngame;"),
+            tab: method(
+                c"net/minecraft/client/gui/GuiIngame",
+                c"getTabList",
+                c"()Lnet/minecraft/client/gui/GuiPlayerTabOverlay;",
+            ),
+            around: [c"header", c"footer"].map(|name| field(TAB, name, c"Lnet/minecraft/util/IChatComponent;")),
+            shown: method(
+                TAB,
+                c"getPlayerName",
+                c"(Lnet/minecraft/client/network/NetworkPlayerInfo;)Ljava/lang/String;",
+            ),
+            net: method(GAME, c"getNetHandler", c"()Lnet/minecraft/client/network/NetHandlerPlayClient;"),
+            everybody: method(
+                c"net/minecraft/client/network/NetHandlerPlayClient",
+                c"getPlayerInfoMap",
+                c"()Ljava/util/Collection;",
+            ),
+            profile: method(INFO, c"getGameProfile", c"()Lcom/mojang/authlib/GameProfile;"),
+            ping: method(INFO, c"getResponseTime", c"()I"),
+            their_team: method(INFO, c"getPlayerTeam", c"()Lnet/minecraft/scoreboard/ScorePlayerTeam;"),
+            mode: method(INFO, c"getGameType", c"()Lnet/minecraft/world/WorldSettings$GameType;"),
+            mode_number: method(c"net/minecraft/world/WorldSettings$GameType", c"getID", c"()I"),
+            uuid: method(PROFILE, c"getId", c"()Ljava/util/UUID;"),
+            name: method(PROFILE, c"getName", STRING),
+            string: method(c"java/lang/Object", c"toString", STRING),
+        }
+    }
+
+    fn has_a_board(&self) -> bool {
+        let needed = [self.scoreboard, self.objective, self.title, self.scores, self.score_of, self.points];
+        needed.iter().chain([&self.team_of, &self.team_line]).all(|m| !m.is_null()) && !self.team.is_null()
+    }
+    fn has_a_list(&self) -> bool {
+        let needed = [self.tab, self.shown, self.net, self.everybody, self.profile, self.ping, self.uuid, self.name];
+        needed.iter().chain([&self.string]).all(|m| !m.is_null()) && !self.gui.is_null()
+    }
+}
+
+/// What a method gives; null also where there is no such method or nothing to ask.
+fn given(env: &dyn Jni, of: Obj, method: Mid, args: &[Arg]) -> Obj {
+    if of.is_null() || method.is_null() {
+        return Obj::NULL;
+    }
+    let found = env.call_object_method(of, method, args);
+    if jni_failed(env) { Obj::NULL } else { found }
+}
+
+/// (Nothing instead of a text that is too long: cut off, it would end somewhere within a character.)
+fn words(env: &dyn Jni, string: Obj) -> Vec<u8> {
+    if string.is_null() {
+        return Vec::new();
+    }
+    let text = super::whole(jstring_to_utf8(env, string));
+    if text.len() > LONGEST_TEXT { Vec::new() } else { text }
 }
 
 /// Looks a member up in a class of the game; nothing where it is not there.
@@ -69,6 +194,9 @@ pub struct Old {
     /// The game's list of entities in this tick, and which of the blocks with something in them is next.
     list: Obj,
     next_tile: i32,
+    /// Everybody in the list of players when this round through it began, and how the game writes them.
+    everybody: Obj,
+    tab: Obj,
 }
 
 impl Ids {
@@ -155,6 +283,7 @@ impl Ids {
             block_at: [c"getX", c"getY", c"getZ"].map(|name| method(c"net/minecraft/util/BlockPos", name, c"()I")),
             provider: field(WORLD, c"provider", c"Lnet/minecraft/world/WorldProvider;"),
             dimension: method(c"net/minecraft/world/WorldProvider", c"getDimensionId", c"()I"),
+            beside: Beside::find(env),
             formatted: method(c"net/minecraft/util/IChatComponent", c"getFormattedText", c"()Ljava/lang/String;"),
         }
     }
@@ -274,7 +403,7 @@ impl Ids {
 
 impl Old {
     pub fn find(env: &dyn Jni) -> Old {
-        Old { ids: Ids::find(env), list: Obj::NULL, next_tile: 0 }
+        Old { ids: Ids::find(env), list: Obj::NULL, next_tile: 0, everybody: Obj::NULL, tab: Obj::NULL }
     }
 }
 
@@ -406,5 +535,93 @@ impl Eyes for Old {
             env.delete_local_ref(tile);
         }
         Step::Other
+    }
+
+    fn board(&mut self, env: &dyn Jni, mc: Obj) -> Option<Board> {
+        let b = &self.ids.beside;
+        if !b.has_a_board() || self.ids.to_array.is_null() {
+            return None;
+        }
+        let board = given(env, self.world(env, mc), b.scoreboard, &[]);
+        if board.is_null() {
+            return None;
+        }
+        // (At the side of the screen.)
+        let shown = given(env, board, b.objective, &[Arg::I(1)]);
+        if shown.is_null() {
+            return Some(Board::default());
+        }
+        let mut now = Board { title: words(env, given(env, shown, b.title, &[])), lines: Vec::new() };
+        let scores = given(env, given(env, board, b.scores, &[Arg::L(shown)]), self.ids.to_array, &[]);
+        let count = if scores.is_null() { 0 } else { env.get_array_length(scores).min(256) };
+        // From above: the highest first, and no more than fifteen.
+        for i in (0..count).rev() {
+            if now.lines.len() == 15 || env.push_local_frame(12) != 0 {
+                break;
+            }
+            let score = env.get_object_array_element(scores, i);
+            let of = given(env, score, b.score_of, &[]);
+            if !of.is_null() && !words(env, of).starts_with(b"#") {
+                let team = given(env, board, b.team_of, &[Arg::L(of)]);
+                let line = env.call_static_object_method(b.team, b.team_line, &[Arg::L(team), Arg::L(of)]);
+                let line = if jni_failed(env) { Obj::NULL } else { line };
+                let points = env.call_int_method(score, b.points, &[]);
+                now.lines.push((words(env, line), points.to_string().into_bytes()));
+            }
+            jni_failed(env);
+            env.pop_local_frame(Obj::NULL);
+        }
+        Some(now)
+    }
+
+    fn list(&mut self, env: &dyn Jni, mc: Obj) -> Option<List> {
+        self.release(env);
+        let b = &self.ids.beside;
+        if !b.has_a_list() {
+            return None;
+        }
+        let tab = given(env, env.get_object_field(mc, b.gui), b.tab, &[]);
+        let all = given(env, given(env, given(env, mc, b.net, &[]), b.everybody, &[]), self.ids.to_array, &[]);
+        if tab.is_null() || all.is_null() {
+            return None;
+        }
+        let [header, footer] = b.around.map(|f| {
+            let text = if f.is_null() { Obj::NULL } else { env.get_object_field(tab, f) };
+            words(env, given(env, text, self.ids.formatted, &[]))
+        });
+        let count = env.get_array_length(all);
+        (self.everybody, self.tab) = (env.new_global_ref(all), env.new_global_ref(tab));
+        Some(List { header, footer, count })
+    }
+
+    fn row(&mut self, env: &dyn Jni, i: i32) -> Option<(Row, Vec<u8>)> {
+        if self.everybody.is_null() || self.tab.is_null() {
+            return None;
+        }
+        let b = &self.ids.beside;
+        let one = env.get_object_array_element(self.everybody, i);
+        let profile = given(env, one, b.profile, &[]);
+        let uuid = words(env, given(env, given(env, profile, b.uuid, &[]), b.string, &[]));
+        if uuid.is_empty() {
+            return None;
+        }
+        let name = words(env, given(env, profile, b.name, &[]));
+        let shown = words(env, given(env, self.tab, b.shown, &[Arg::L(one)]));
+        // Spectators last, then by the teams' names, then by their own.
+        let mode = given(env, one, b.mode, &[]);
+        let watches = !mode.is_null() && !b.mode_number.is_null() && env.call_int_method(mode, b.mode_number, &[]) == 3;
+        let team = words(env, given(env, given(env, one, b.their_team, &[]), b.team_name, &[]));
+        let order = [&[u8::from(watches)], &team[..], &[0], &name].concat();
+        let ping = env.call_int_method(one, b.ping, &[]);
+        (!jni_failed(env)).then_some((Row { uuid, name, shown, ping }, order))
+    }
+
+    fn release(&mut self, env: &dyn Jni) {
+        for kept in [&mut self.everybody, &mut self.tab] {
+            let was = std::mem::replace(kept, Obj::NULL);
+            if !was.is_null() {
+                env.delete_global_ref(was);
+            }
+        }
     }
 }

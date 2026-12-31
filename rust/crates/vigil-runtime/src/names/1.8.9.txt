@@ -75,6 +75,7 @@ net/minecraft/client/gui/GuiChat awv net/minecraft/class_359
   inputField Lnet/minecraft/client/gui/GuiTextField; a field_146415_a field_1066
 net/minecraft/client/gui/GuiIngame avo net/minecraft/class_371
   getChatGUI ()Lnet/minecraft/client/gui/GuiNewChat; d func_146158_b method_983
+  getTabList ()Lnet/minecraft/client/gui/GuiPlayerTabOverlay; h func_175181_h method_9438
 net/minecraft/client/gui/GuiIngameMenu axp net/minecraft/class_385
 net/minecraft/client/gui/GuiMainMenu aya net/minecraft/class_624
 net/minecraft/client/gui/GuiMultiplayer azh net/minecraft/class_376
@@ -83,6 +84,10 @@ net/minecraft/client/gui/GuiNewChat avt net/minecraft/class_357
   chatLines Ljava/util/List; h field_146252_h field_1059
   printChatMessage (Lnet/minecraft/util/IChatComponent;)V a func_146227_a method_6690
 net/minecraft/client/gui/GuiOptions axn net/minecraft/class_383
+net/minecraft/client/gui/GuiPlayerTabOverlay awh net/minecraft/class_2308
+  footer Lnet/minecraft/util/IChatComponent; h field_175255_h field_10403
+  getPlayerName (Lnet/minecraft/client/network/NetworkPlayerInfo;)Ljava/lang/String; a func_175243_a method_9523
+  header Lnet/minecraft/util/IChatComponent; i field_175256_i field_10404
 net/minecraft/client/gui/GuiScreen axu net/minecraft/class_388
   drawScreen (IIF)V a func_73863_a method_1025
   handleKeyboardInput ()V l func_146282_l method_6755
@@ -119,9 +124,11 @@ net/minecraft/client/multiplayer/WorldClient bdb net/minecraft/class_478
 net/minecraft/client/network/NetHandlerPlayClient bcy net/minecraft/class_1845
   getGameProfile ()Lcom/mojang/authlib/GameProfile; e func_175105_e method_9657
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/network/NetworkPlayerInfo; a func_175102_a method_9655
+  getPlayerInfoMap ()Ljava/util/Collection; d func_175106_d method_9656
 net/minecraft/client/network/NetworkPlayerInfo bdc net/minecraft/class_2346
   getDisplayName ()Lnet/minecraft/util/IChatComponent; k func_178854_k method_9692
   getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_178845_a method_9671
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; b func_178848_b method_9679
   getLocationSkin ()Lnet/minecraft/util/ResourceLocation; g func_178837_g method_9688
   getPlayerTeam ()Lnet/minecraft/scoreboard/ScorePlayerTeam; i func_178850_i method_9690
   getResponseTime ()I c func_178853_c method_9683
@@ -332,10 +339,13 @@ net/minecraft/network/play/client/C12PacketUpdateSign ix net/minecraft/class_207
   pos Lnet/minecraft/util/BlockPos; a field_179723_a field_11731
 net/minecraft/network/play/server/S01PacketJoinGame gt net/minecraft/class_2025
   entityId I a field_149206_a field_8672
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; c func_149198_e method_7798
 net/minecraft/network/play/server/S02PacketChat fy net/minecraft/class_2007
   getChatComponent ()Lnet/minecraft/util/IChatComponent; a func_148915_c method_7703
 net/minecraft/network/play/server/S06PacketUpdateHealth hp net/minecraft/class_2042
   getHealth ()F a func_149332_c method_7878
+net/minecraft/network/play/server/S07PacketRespawn he net/minecraft/class_2036
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; c func_149083_e method_7848
 net/minecraft/network/play/server/S0BPacketAnimation fq net/minecraft/class_2000
   entityId I a field_148981_a field_8569
 net/minecraft/network/play/server/S0CPacketSpawnPlayer fp net/minecraft/class_1999
@@ -416,6 +426,9 @@ net/minecraft/network/play/server/S3EPacketTeams hr net/minecraft/class_2043
   getSuffix ()Ljava/lang/String; d func_149309_f method_7889
 net/minecraft/network/play/server/S43PacketCamera hh net/minecraft/class_2583
   entityId I a field_179781_a field_11669
+net/minecraft/network/play/server/S47PacketPlayerListHeaderFooter hx net/minecraft/class_2587
+  footer Lnet/minecraft/util/IChatComponent; b field_179702_b field_11693
+  header Lnet/minecraft/util/IChatComponent; a field_179703_a field_11692
 net/minecraft/network/play/server/S49PacketUpdateEntityNBT gj net/minecraft/class_2574
   entityId I a field_179766_a field_11607
 net/minecraft/pathfinding/PathNavigate sw net/minecraft/class_934
@@ -429,6 +442,7 @@ net/minecraft/scoreboard/IScoreObjectiveCriteria auu net/minecraft/class_1475
   getName ()Ljava/lang/String; a func_96636_a method_4917
 net/minecraft/scoreboard/Score aum net/minecraft/class_1469
   getPlayerName ()Ljava/lang/String; e func_96653_e method_4872
+  getScorePoints ()I c func_96652_c method_4869
 net/minecraft/scoreboard/ScoreObjective auk net/minecraft/class_1467
   getDisplayName ()Ljava/lang/String; d func_96678_d method_4849
   getName ()Ljava/lang/String; b func_96679_b method_4847
@@ -446,6 +460,10 @@ net/minecraft/scoreboard/Scoreboard auo net/minecraft/class_1471
   getSortedScores (Lnet/minecraft/scoreboard/ScoreObjective;)Ljava/util/Collection; i func_96534_i method_4903
 net/minecraft/scoreboard/Team auq net/minecraft/class_1599
   getRegisteredName ()Ljava/lang/String; b func_96661_b method_4854
+net/minecraft/server/MinecraftServer net/minecraft/server/MinecraftServer net/minecraft/server/MinecraftServer
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; m func_71265_f method_3026
+net/minecraft/server/management/ItemInWorldManager lg net/minecraft/class_799
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; b func_73081_b method_2172
 net/minecraft/server/management/PlayerProfileCache$ProfileEntry lt$a net/minecraft/class_2116$class_2119
   getGameProfile ()Lcom/mojang/authlib/GameProfile; a func_152668_a method_8192
 net/minecraft/tileentity/TileEntity akw net/minecraft/class_226
@@ -519,8 +537,13 @@ net/minecraft/world/World adm net/minecraft/class_1150
 net/minecraft/world/WorldProvider anm net/minecraft/class_1208
   getDimensionId ()I q func_177502_q method_9179
   worldObj Lnet/minecraft/world/World; b field_76579_a field_4785
+net/minecraft/world/WorldSettings adp net/minecraft/class_1156
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; e func_77162_e method_3758
 net/minecraft/world/WorldSettings$GameType adp$a net/minecraft/class_1156$class_1157
+  getID ()I a func_77148_a method_3763
   getName ()Ljava/lang/String; b func_77149_b method_3767
+net/minecraft/world/border/EnumBorderStatus amr net/minecraft/class_2249
+  getID ()I a func_177766_a method_9090
 net/minecraft/world/chunk/Chunk amy net/minecraft/class_1196
   getBlockState (Lnet/minecraft/util/BlockPos;)Lnet/minecraft/block/state/IBlockState; g func_177435_g method_9154
   isEmpty ()Z f func_76621_g method_3914
@@ -541,3 +564,5 @@ net/minecraft/world/storage/ISaveFormat atr net/minecraft/class_102
   getName ()Ljava/lang/String; a func_154333_a method_6605
 net/minecraft/world/storage/SaveFormatComparator ats net/minecraft/class_103
   getDisplayName ()Ljava/lang/String; b func_75788_b method_258
+net/minecraft/world/storage/WorldInfo ato net/minecraft/class_100
+  getGameType ()Lnet/minecraft/world/WorldSettings$GameType; r func_76077_q method_233

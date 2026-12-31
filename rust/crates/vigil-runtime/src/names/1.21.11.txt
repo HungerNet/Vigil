@@ -92,6 +92,7 @@ net/minecraft/client/Options gfo net/minecraft/class_315
   bobView ()Lnet/minecraft/client/OptionInstance; ap method_42448
 net/minecraft/client/gui/Gui giq net/minecraft/class_329
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; e method_1743
+  getTabList ()Lnet/minecraft/client/gui/components/PlayerTabOverlay; i method_1750
 net/minecraft/client/gui/GuiGraphics gir net/minecraft/class_332
   blurBeforeThisStratum ()V d method_71278
   guiRenderState Lnet/minecraft/client/gui/render/state/GuiRenderState; g field_59826
@@ -103,6 +104,11 @@ net/minecraft/client/gui/components/ChatComponent gjf net/minecraft/class_338
   allMessages Ljava/util/List; m field_2061
 net/minecraft/client/gui/components/EditBox gjn net/minecraft/class_342
   getValue ()Ljava/lang/String; a method_1882
+net/minecraft/client/gui/components/PlayerTabOverlay gkg net/minecraft/class_355
+  footer Lnet/minecraft/network/chat/Component; s field_2154
+  getNameForDisplay (Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component; a method_1918
+  getPlayerInfos ()Ljava/util/List; b method_48213
+  header Lnet/minecraft/network/chat/Component; t field_2153
 net/minecraft/client/gui/components/events/GuiEventListener gmm net/minecraft/class_364
   charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z a method_25400
   keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z a method_25404
@@ -165,12 +171,14 @@ net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; a method_2871
+  registryAccess ()Lnet/minecraft/core/RegistryAccess$Frozen; y method_29091
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard; C method_55823
   sendChat (Ljava/lang/String;)V c method_45729
   sendCommand (Ljava/lang/String;)V d method_45730
 net/minecraft/client/multiplayer/PlayerInfo hiq net/minecraft/class_640
   getGameMode ()Lnet/minecraft/world/level/GameType; e method_2958
   getLatency ()I f method_2959
+  getProfile ()Lcom/mojang/authlib/GameProfile; a method_2966
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; g method_52810
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; i method_2971
 net/minecraft/client/multiplayer/ServerData hit net/minecraft/class_642
@@ -223,6 +231,8 @@ net/minecraft/core/Holder$Reference jd$c net/minecraft/class_6880$class_6883
 net/minecraft/core/Registry jq net/minecraft/class_2378
   getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
+net/minecraft/core/RegistryAccess jr net/minecraft/class_5455
+net/minecraft/core/RegistryAccess$Frozen jr$b net/minecraft/class_5455$class_6890
 net/minecraft/core/Vec3i jy net/minecraft/class_2382
   getX ()I u method_10263
   getY ()I v method_10264
@@ -242,6 +252,8 @@ net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
 net/minecraft/network/FriendlyByteBuf wx net/minecraft/class_2540
   <init> (Lio/netty/buffer/ByteBuf;)V <init> <init>
+net/minecraft/network/RegistryFriendlyByteBuf xq net/minecraft/class_9129
+  <init> (Lio/netty/buffer/ByteBuf;Lnet/minecraft/core/RegistryAccess;)V <init> <init>
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
   <init> (Ljava/lang/String;)V <init> <init>
@@ -250,6 +262,8 @@ net/minecraft/network/chat/ClickEvent$SuggestCommand yf$i net/minecraft/class_25
 net/minecraft/network/chat/Component yh net/minecraft/class_2561
   getString ()Ljava/lang/String; getString getString
   literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; b method_43470
+net/minecraft/network/chat/ComponentSerialization yj net/minecraft/class_8824
+  TRUSTED_STREAM_CODEC Lnet/minecraft/network/codec/StreamCodec; d field_49666
 net/minecraft/network/chat/HoverEvent yo net/minecraft/class_2568
 net/minecraft/network/chat/HoverEvent$ShowText yo$e net/minecraft/class_2568$class_10613
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
@@ -260,6 +274,12 @@ net/minecraft/network/chat/Style zf net/minecraft/class_2583
   EMPTY Lnet/minecraft/network/chat/Style; a field_24360
   withClickEvent (Lnet/minecraft/network/chat/ClickEvent;)Lnet/minecraft/network/chat/Style; a method_10958
   withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style; a method_10949
+net/minecraft/network/chat/numbers/NumberFormat aag net/minecraft/class_9022
+net/minecraft/network/chat/numbers/StyledFormat aaj net/minecraft/class_9025
+  SIDEBAR_DEFAULT Lnet/minecraft/network/chat/numbers/StyledFormat; c field_47567
+net/minecraft/network/codec/StreamCodec aao net/minecraft/class_9139
+net/minecraft/network/codec/StreamEncoder aaq net/minecraft/class_9142
+  encode (Ljava/lang/Object;Ljava/lang/Object;)V encode encode
 net/minecraft/network/protocol/game/VecDeltaCodec akg net/minecraft/class_7422
   getBase ()Lnet/minecraft/world/phys/Vec3; a method_60933
 net/minecraft/network/syncher/EntityDataAccessor alw net/minecraft/class_2940
@@ -447,11 +467,15 @@ net/minecraft/world/scores/DisplaySlot fui net/minecraft/class_8646
   SIDEBAR Lnet/minecraft/world/scores/DisplaySlot; b field_45157
 net/minecraft/world/scores/Objective fuj net/minecraft/class_266
   getDisplayName ()Lnet/minecraft/network/chat/Component; e method_1114
+  numberFormatOrDefault (Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/numbers/NumberFormat; a method_55380
 net/minecraft/world/scores/PlayerScoreEntry fuk net/minecraft/class_9011
   display ()Lnet/minecraft/network/chat/Component; e comp_2129
+  formatValue (Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/MutableComponent; a method_55386
   owner ()Ljava/lang/String; c comp_2127
+  ownerName ()Lnet/minecraft/network/chat/Component; b method_55387
   value ()I d comp_2128
 net/minecraft/world/scores/PlayerTeam fum net/minecraft/class_268
+  formatNameForTeam (Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; a method_1142
   getColor ()Lnet/minecraft/ChatFormatting; o method_1202
   getPlayerPrefix ()Lnet/minecraft/network/chat/Component; f method_1144
   getPlayerSuffix ()Lnet/minecraft/network/chat/Component; g method_1136
@@ -459,3 +483,4 @@ net/minecraft/world/scores/Scoreboard fur net/minecraft/class_269
   getDisplayObjective (Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective; a method_1189
   getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam; e method_1164
   listPlayerScores (Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection; i method_1184
+net/minecraft/world/scores/Team fut net/minecraft/class_270

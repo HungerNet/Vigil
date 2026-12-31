@@ -1,7 +1,9 @@
 //! One viewer: joins, flies about in the film, and has its controls in the hand. What is said to the game for that, its version decides
 //! ([`Voice`]).
 
-use super::voice::{self, Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW, ended};
+mod noise;
+
+use super::voice::{self, Comes, Control, Flight, Heard, Link, Listed, VIEWER, Voice, WINDOW, ended};
 use super::wire::{self, Packet, Read};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
@@ -10,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
-use vigil_formats::film::{self, Actor, Change, Film, Look, Place, Sign, ThingSeen, World};
+use vigil_formats::film::{self, Actor, Board, Change, Film, Look, Place, Row, Sign, ThingSeen, World};
 
 /// The actors' numbers in the game begin here.
 const FIRST: i32 = 1000;
@@ -76,6 +78,9 @@ struct Shown {
     steps: u32,
 }
 
+/// Somebody in the list of players as the game was told of them last: which entry of the film's lists, their place, and whether they are invisible.
+type InList = (Arc<Row>, usize, bool);
+
 struct Session<'f> {
     stream: TcpStream,
     film: &'f Film,
@@ -101,6 +106,16 @@ struct Session<'f> {
     /// Whom each head in the window means.
     heads: Vec<usize>,
     said: String,
+    /// How many of the film's boards and lists have been: the last of them is shown.
+    boards: usize,
+    tabs: usize,
+    /// Everybody whom the game has in its list; `None`: it was told not to show them there.
+    list: BTreeMap<[u8; 16], Option<InList>>,
+    /// Somebody came, went, or is seen in another way since the list was told.
+    list_is_old: bool,
+    /// Those who are only in the list, by the numbers that they had in the match.
+    only_listed: BTreeMap<Vec<u8>, u32>,
+    steps: Vec<noise::Steps>,
 }
 
 impl<'f> Session<'f> {
@@ -124,6 +139,12 @@ impl<'f> Session<'f> {
             pressed: Instant::now(),
             heads: Vec::new(),
             said: String::new(),
+            boards: 0,
+            tabs: 0,
+            list: BTreeMap::new(),
+            list_is_old: true,
+            only_listed: BTreeMap::new(),
+            steps: vec![noise::Steps::default(); film.actors.len()],
         }
     }
 
@@ -183,6 +204,9 @@ impl<'f> Session<'f> {
 
     fn begin(&mut self, name: &[u8], packets: &Receiver<Vec<u8>>, stop: &AtomicBool) -> io::Result<()> {
         self.send_all(self.voice.begin(name, uuid_of(0)))?;
+        if !self.film.tabs.is_empty() {
+            self.send_all(self.voice.list_begins())?;
+        }
         self.send_all(self.voice.fly())?;
         let first = self.film.actors.iter().find(|a| a.who.local).or(self.film.actors.first());
         let start = first.map_or_else(|| self.middle(), |a| behind(a.place(f64::from(a.from))));
@@ -255,9 +279,13 @@ impl<'f> Session<'f> {
         self.now = (self.now + SPEEDS[self.speed]).min(self.end());
         let now = self.now as u32;
         self.break_blocks(was, now)?;
+        self.place_blocks(was, now)?;
         self.change_blocks(was, now)?;
         self.show(Some(was))?;
         self.show_things()?;
+        self.show_board()?;
+        self.show_list()?;
+        self.make_noise(was, now)?;
         let film = self.film;
         let new = |t: u32| (was + 1..=now).contains(&t);
         for sign in film.signs.iter().filter(|s| new(s.tick)) {
@@ -349,6 +377,9 @@ impl<'f> Session<'f> {
         self.show(None)?;
         self.forget_things()?;
         self.show_things()?;
+        self.show_board()?;
+        self.show_list()?;
+        self.steps.fill(noise::Steps::default());
         if let Some(i) = self.through {
             if self.shown[i].is_some() {
                 self.send_all(self.voice.see_through(FIRST + i as i32))?;
@@ -515,7 +546,86 @@ impl<'f> Session<'f> {
     fn hide(&mut self, i: usize) -> io::Result<()> {
         if self.shown[i].take().is_some() {
             self.send_all(self.voice.goes(FIRST + i as i32, Some(uuid_of(i + 1))))?;
+            self.list.remove(&uuid_of(i + 1));
+            self.list_is_old = true;
         }
+        Ok(())
+    }
+
+    // ── Beside them ────────────────────────────────────────────────────────────────────────────
+
+    fn show_board(&mut self) -> io::Result<()> {
+        let all = &self.film.boards;
+        let n = all.partition_point(|b| b.0 <= self.now as u32);
+        let before = std::mem::replace(&mut self.boards, n);
+        let nothing = Board::default();
+        let of = |n: usize| n.checked_sub(1).map_or(&nothing, |i| &all[i].1);
+        if of(before) == of(n) {
+            return Ok(());
+        }
+        self.send_all(self.voice.board(of(before), of(n)))
+    }
+
+    /// Who is in the list of players. Those of the match who are there are in it with their own head; for the others it gets an entry.
+    fn show_list(&mut self) -> io::Result<()> {
+        let film = self.film;
+        let n = film.tabs.partition_point(|t| t.0 <= self.now as u32);
+        let before = std::mem::replace(&mut self.tabs, n);
+        if before == n && !self.list_is_old || film.tabs.is_empty() {
+            return Ok(());
+        }
+        self.list_is_old = false;
+        let around = |n: usize| {
+            n.checked_sub(1).map_or((&b""[..], &b""[..]), |i| (&film.tabs[i].1.header[..], &film.tabs[i].1.footer[..]))
+        };
+        if around(before) != around(n) {
+            self.send(self.voice.around_the_list(around(n).0, around(n).1))?;
+        }
+        let here: BTreeMap<&[u8], (usize, bool)> = (0..self.shown.len())
+            .filter_map(|i| Some((i, self.shown[i]?.1.flags & film::INVISIBLE != 0)))
+            .map(|(i, hidden)| (&film.actors[i].who.uuid[..], (i, hidden)))
+            .collect();
+        let mut now: BTreeMap<[u8; 16], Option<InList>> = BTreeMap::new();
+        for (rank, row) in n.checked_sub(1).map_or(&[][..], |i| &film.tabs[i].1.rows).iter().enumerate() {
+            let (uuid, hidden) = match here.get(&row.uuid[..]) {
+                Some((i, hidden)) => (uuid_of(i + 1), *hidden),
+                None => {
+                    let next = self.only_listed.len() as u32;
+                    let mut id = uuid_of(*self.only_listed.entry(row.uuid.clone()).or_insert(next) as usize);
+                    id[5] = b'L';
+                    (id, false)
+                }
+            };
+            now.insert(uuid, Some((Arc::clone(row), rank, hidden)));
+        }
+        for (i, _) in here.values() {
+            now.entry(uuid_of(i + 1)).or_insert(None);
+        }
+        let own = |uuid: &[u8; 16]| uuid[5] == b'F';
+        let gone: Vec<_> = self.list.keys().filter(|id| !now.contains_key(*id) && !own(id)).copied().collect();
+        for uuid in gone {
+            self.send(self.voice.leaves_the_list(uuid))?;
+        }
+        for (uuid, entry) in &now {
+            let was = self.list.get(uuid);
+            if was == Some(entry) {
+                continue;
+            }
+            let new = was.is_none() && !own(uuid);
+            match entry {
+                Some((row, rank, hidden)) => {
+                    let (name, shown) = (short_name(&row.name), &row.shown[..]);
+                    let somebody = Listed { uuid: *uuid, name, shown, ping: row.ping, rank: *rank, hidden: *hidden };
+                    self.send_all(self.voice.lists(&somebody, new))?;
+                }
+                None => {
+                    if let Some(p) = self.voice.unlists(*uuid) {
+                        self.send(p)?;
+                    }
+                }
+            }
+        }
+        self.list = now;
         Ok(())
     }
 
@@ -540,6 +650,9 @@ impl<'f> Session<'f> {
                 Some(_) => {}
             }
             let looked = was.map(|w| w.1);
+            if looked.is_none_or(|l| (l.flags ^ look.flags) & film::INVISIBLE != 0) {
+                self.list_is_old = true;
+            }
             if looked.is_some_and(|l| l.flags != look.flags) {
                 self.send(self.voice.looks(id, look.flags))?;
             }
@@ -820,8 +933,11 @@ mod tests {
             self.stream.write_all(&p.framed()).unwrap();
         }
         /// The next packet for which this is so. (The game's own limit does not hold for what it is sent.)
+        #[track_caller]
         fn hears(&mut self, what: impl Fn(&[u8]) -> bool) -> Vec<u8> {
+            let began = Instant::now();
             loop {
+                assert!(began.elapsed() < Duration::from_secs(25), "this packet does not come");
                 let mut r = Read(&self.buffer);
                 if let Some(size) = r.var()
                     && let Some(p) = r.take(size as usize)
@@ -948,6 +1064,119 @@ mod tests {
         assert_eq!(g.hears(|p| p[0] == id("set_camera")), camera(VIEWER));
         drop(server);
         g.hears(|p| p[0] == id("disconnect"));
+    }
+
+    /// Somebody walks, is hit, a block is placed and a pearl thrown; the board and the list of players change.
+    #[test]
+    fn what_is_heard_and_what_stands_beside() {
+        // (All at once: each plays for five seconds.)
+        std::thread::scope(|all| {
+            for version in ["1.8.9", "1.21.11", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"] {
+                all.spawn(move || is_heard(version));
+            }
+        });
+    }
+
+    fn is_heard(version: &str) {
+        let n = super::super::numbers::Numbers::of(version.as_bytes());
+        // (A text as the version writes it.)
+        let text =
+            |t: &str| if n.is_some() { Packet::new(8).string(t.as_bytes()).framed()[1..].to_vec() } else { t.into() };
+        let stone = if n.is_some() { 1 } else { 16 };
+        let pearl = n.as_ref().map_or(14, |n| n.kinds.iter().position(|k| *k == "ender_pearl").unwrap() as u8);
+        let mut w = Writer::new(Vec::new(), &Head { game: version.into(), ..Head::default() }).unwrap();
+        w.section((0, 0, 3), &[stone; 4096]).unwrap();
+        for id in 0..2 {
+            let who = Who {
+                id,
+                name: format!("Player{id}").into_bytes(),
+                local: id == 0,
+                uuid: vec![id as u8],
+                ..Who::default()
+            };
+            w.comes(&who, Place::new([8.0, 64.0, 2.0 + f64::from(id)], 0.0, 0.0), Look::default());
+        }
+        let row = |name: &str, id: u8, ping| film::Row {
+            uuid: vec![id],
+            name: name.into(),
+            shown: text(&format!("[{name}]")),
+            ping,
+        };
+        w.row(0, &row("Player1", 1, 33));
+        w.row(1, &row("Guest", 9, 44));
+        w.tab(&text("Welcome"), &text("Store"), &[1, 0]);
+        w.board(&Board { title: text("DUELS"), lines: vec![(text("Kills"), text("3")), (text("Map"), text("2"))] });
+        for i in 1..=100 {
+            w.tick(1).unwrap();
+            w.is(1, Place::new([8.0, 64.0, 3.0 + f64::from(i % 20) * 0.2], 0.0, 0.0), Look::default());
+            match i {
+                30 => {
+                    w.swings(0);
+                    w.changes((0, 0, 4), &[(0x35, stone)]);
+                }
+                45 => {
+                    w.swings(0);
+                    w.hurt(1);
+                }
+                55..=65 => {
+                    let at = Place::new([8.0, 65.5, 3.0 + f64::from(i - 55)], 0.0, 0.0);
+                    w.thing(5, film::Thing { kind: pearl, ..Default::default() }, at);
+                }
+                75 => {
+                    w.row(1, &row("Guest", 9, 55));
+                    w.board(&Board { title: text("DUELS"), lines: vec![(text("Kills"), text("4"))] });
+                }
+                85 => {
+                    w.tab(&text("Welcome"), &text("Store"), &[0]);
+                    w.board(&Board::default());
+                }
+                _ => {}
+            }
+        }
+        let server = Server::start(film::read(&w.end().unwrap()).unwrap(), 0).unwrap();
+        let protocol = n.as_ref().map_or(47, |n| n.protocol);
+        let mut g = Game::joins(&server, protocol as i32, 2);
+        let id = |old: u8, new: &'static str| n.as_ref().map_or(old, |n| n.packet("s", new));
+        if let Some(n) = &n {
+            g.says(Packet::new(0).text(b"Viewer").bytes(&[0; 16]));
+            g.says(Packet::new(3));
+            g.says(Packet::new(n.hears("select_known_packs").unwrap() as u8).var(0));
+            g.says(Packet::new(n.hears("finish_configuration").unwrap() as u8));
+            g.hears(|p| p[0] == id(0, "login") && has(p, "overworld"));
+            g.says(Packet::new(0).var(1));
+        } else {
+            g.says(Packet::new(0).text(b"Viewer"));
+        }
+        let (board, line) = (id(0x3B, "set_objective"), id(0x3C, "set_score"));
+        let (list, around) = (id(0x38, "player_info_update"), id(0x47, "tab_list"));
+        g.hears(|p| p[0] == board && has(p, "DUELS"));
+        g.hears(|p| p[0] == id(0x3D, "set_display_objective") && has(p, "film"));
+        g.hears(|p| p[0] == line && has(p, "Kills"));
+        g.hears(|p| p[0] == line && has(p, "Map"));
+        g.hears(|p| p[0] == around && has(p, "Welcome") && has(p, "Store"));
+        g.hears(|p| p[0] == list && has(p, "[Player1]"));
+        g.hears(|p| p[0] == list && has(p, "[Guest]"));
+        let sound = |old: &'static str, new: &'static str| {
+            let name = if n.is_some() { new } else { old };
+            move |p: &[u8]| p[0] == id(0x29, "sound") && has(p, name)
+        };
+        g.hears(sound("step.stone", "minecraft:block.stone.step"));
+        g.hears(sound("dig.stone", "minecraft:block.stone.place"));
+        g.hears(sound("game.player.hurt", "minecraft:entity.player.hurt"));
+        if n.is_some() {
+            g.hears(sound("", "minecraft:entity.player.attack.strong"));
+        }
+        g.hears(sound("random.bow", "minecraft:entity.ender_pearl.throw"));
+        // One line fewer, and another number; the guest's ping; then the guest leaves, and there is no board.
+        g.hears(|p| p[0] == line && has(p, "Kills"));
+        if n.is_some() {
+            g.hears(|p| p[0] == id(0, "reset_score") && has(p, "film"));
+        } else {
+            g.hears(|p| p[0] == 0x3E && has(p, "line1") && p.last() == Some(&1));
+        }
+        g.hears(|p| p[0] == list && has(p, "VigilL") && has(p, "[Guest]"));
+        g.hears(|p| p[0] == board && p[1..] == *b"\x04film\x01");
+        g.hears(|p| p[0] == id(0x38, "player_info_remove") && has(p, "VigilL"));
     }
 
     /// In the middle of its way a pearl is told its speed only: a new place would make it jump.

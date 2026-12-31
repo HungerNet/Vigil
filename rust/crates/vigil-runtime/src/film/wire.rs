@@ -194,6 +194,7 @@ pub fn chat(line: &[u8]) -> Vec<u8> {
     let mut out = b"{\"text\":\"".to_vec();
     for c in String::from_utf8_lossy(line).chars() {
         match c {
+            '\n' => out.extend(b"\\n"),
             '"' | '\\' => out.extend([b'\\', c as u8]),
             c if (c as u32) < 32 => out.push(b' '),
             c => out.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
@@ -281,7 +282,8 @@ mod tests {
             Packet::new(0).angle(-90.0).at([-0.5, 1.0, 0.0]).framed()[2..],
             [192, 255, 255, 255, 240, 0, 0, 0, 32, 0, 0, 0, 0]
         );
-        assert_eq!(chat("a \"b\" \u{a7}c\n".as_bytes()), "{\"text\":\"a \\\"b\\\" \u{a7}c \"}".as_bytes());
+        assert_eq!(chat("a \"b\" \u{a7}c\t".as_bytes()), "{\"text\":\"a \\\"b\\\" \u{a7}c \"}".as_bytes());
+        assert_eq!(chat(b"two\nlines"), br#"{"text":"two\nlines"}"#);
         assert_eq!(Packet::new(4).item(&Item::default(), b"", &[]).framed(), [3, 4, 255, 255]);
     }
 }
