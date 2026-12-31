@@ -112,6 +112,10 @@ impl Voice for Old {
     fn block(&self, at: [i32; 3], state: u16) -> Packet {
         Packet::new(0x23).block(at).var(i32::from(state))
     }
+    fn breaks(&self, at: [i32; 3], state: u16) -> Packet {
+        let (id, kind) = (i32::from(state >> 4), i32::from(state & 15));
+        Packet::new(0x28).int(2001).block(at).int(id | kind << 12).yes(false)
+    }
 
     fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet> {
         // (A column without anything in it would tell the game to forget it.)
@@ -203,10 +207,14 @@ impl Voice for Old {
     fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet> {
         (slot < 5).then(|| Packet::new(0x04).var(id).short(slot as i16).item(item, b"", &[]))
     }
-    fn acts(&self, id: i32, act: Act) -> Packet {
+    fn acts(&self, id: i32, act: Act, at: Place) -> Vec<Packet> {
         match act {
-            Act::Swings => Packet::new(0x0B).var(id).byte(0),
-            Act::Hurt => Packet::new(0x1A).int(id).byte(2),
+            Act::Swings => vec![Packet::new(0x0B).var(id).byte(0)],
+            Act::Hurt => {
+                let sound = Packet::new(0x29).text(b"game.player.hurt");
+                let sound = at.pos().iter().fold(sound, |p, v| p.int((v * 8.0) as i32));
+                vec![Packet::new(0x1A).int(id).byte(2), sound.float(1.0).byte(63)]
+            }
         }
     }
 

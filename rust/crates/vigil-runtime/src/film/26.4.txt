@@ -14,12 +14,13 @@ packet s container_close 18
 packet s container_set_content 19
 packet s container_set_slot 21
 packet s set_cursor_item 99
+packet s damage_event 26
 packet s disconnect 33
 packet s forget_level_chunk 39
 packet s game_event 40
-packet s hurt_animation 44
 packet s keep_alive 46
 packet s level_chunk_with_light 47
+packet s level_event 48
 packet s login 51
 packet s open_screen 61
 packet s player_abilities 66
@@ -41,6 +42,7 @@ packet s set_subtitle_text 115
 packet s set_time 116
 packet s set_title_text 117
 packet s set_titles_animation 118
+packet s sound 120
 packet s animate 3
 packet s swing_animation 124
 packet s system_chat 125

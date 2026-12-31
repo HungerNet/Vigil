@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
-use vigil_formats::film::{self, Actor, Film, Look, Place, Sign, ThingSeen, World};
+use vigil_formats::film::{self, Actor, Change, Film, Look, Place, Sign, ThingSeen, World};
 
 /// The actors' numbers in the game begin here.
 const FIRST: i32 = 1000;
@@ -44,6 +44,8 @@ const FASTER: i16 = 6;
 const EARLIER: i16 = 7;
 const LATER: i16 = 8;
 const HEADS: usize = 54;
+/// With more changes at once nothing breaks: a part of the world has come.
+const MOST_BREAK: usize = 32;
 
 pub fn serve(stream: TcpStream, film: &Film, voice: &dyn Voice, stop: &AtomicBool) -> io::Result<()> {
     stream.set_nonblocking(false)?;
@@ -52,11 +54,16 @@ pub fn serve(stream: TcpStream, film: &Film, voice: &dyn Voice, stop: &AtomicBoo
     stream.set_write_timeout(Some(Duration::from_secs(20)))?;
     let (told, packets) = channel();
     let from = stream.try_clone()?;
-    let reader =
-        std::thread::Builder::new().name("vigil-film-reader".into()).spawn(move || voice::listen(from, &told))?;
+    from.set_read_timeout(Some(Duration::from_millis(200)))?;
+    let done = Arc::new(AtomicBool::new(false));
+    let is_done = Arc::clone(&done);
+    let reader = std::thread::Builder::new()
+        .name("vigil-film-reader".into())
+        .spawn(move || voice::listen(from, &told, &is_done))?;
     let mut s = Session::new(stream, film, voice);
     let result = s.join(&packets, stop).and_then(|joined| if joined { s.run(&packets, stop) } else { Ok(()) });
     let _ = s.stream.shutdown(Shutdown::Both);
+    done.store(true, Ordering::Relaxed);
     let _ = reader.join();
     result
 }
@@ -247,6 +254,7 @@ impl<'f> Session<'f> {
         let was = self.now as u32;
         self.now = (self.now + SPEEDS[self.speed]).min(self.end());
         let now = self.now as u32;
+        self.break_blocks(was, now)?;
         self.change_blocks(was, now)?;
         self.show(Some(was))?;
         self.show_things()?;
@@ -270,13 +278,35 @@ impl<'f> Session<'f> {
         Ok(())
     }
 
+    /// How it looks and sounds when blocks go, a few at a time.
+    fn break_blocks(&mut self, was: u32, now: u32) -> io::Result<()> {
+        let changes = self.film.changes_between(was, now);
+        if changes.len() > MOST_BREAK {
+            return Ok(());
+        }
+        let broken = |c: &Change| {
+            let before = self.world.get(&c.spot).map_or(0, |s| s[usize::from(c.at)]);
+            let seen = c.block == 0 && before != 0 && self.sent.contains(&(c.spot.0, c.spot.1));
+            seen.then(|| self.voice.breaks(self.place_of(c), before))
+        };
+        let broken: Vec<_> = changes.iter().filter_map(broken).collect();
+        self.send_all(broken)?;
+        Ok(())
+    }
+
+    fn place_of(&self, c: &Change) -> [i32; 3] {
+        let ((x, z, y), at) = (c.spot, i32::from(c.at));
+        let y = i32::from(y) + self.film.head.low;
+        [x * 16 + (at & 15), y * 16 + (at >> 8), z * 16 + (at >> 4 & 15)]
+    }
+
     fn change_blocks(&mut self, was: u32, now: u32) -> io::Result<()> {
         let film = self.film;
         let changes = film.changes_between(was, now);
         film::apply(&mut self.world, changes);
         let mut again = BTreeSet::new();
         for c in changes {
-            let (x, z, y) = c.spot;
+            let (x, z, _) = c.spot;
             if self.columns.insert((x, z)) || !self.sent.contains(&(x, z)) {
                 continue;
             }
@@ -284,10 +314,7 @@ impl<'f> Session<'f> {
                 again.insert((x, z));
                 continue;
             }
-            let at = i32::from(c.at);
-            let y = i32::from(y) + film.head.low;
-            let place = [x * 16 + (at & 15), y * 16 + (at >> 8), z * 16 + (at >> 4 & 15)];
-            self.send(self.voice.block(place, c.block))?;
+            self.send(self.voice.block(self.place_of(c), c.block))?;
         }
         for (x, z) in again {
             self.send_column(x, z)?;
@@ -524,7 +551,7 @@ impl<'f> Session<'f> {
                 }
             }
             for (_, act) in since.map_or(&[][..], |since| a.acts_between(since, tick)) {
-                self.send(self.voice.acts(id, *act))?;
+                self.send_all(self.voice.acts(id, *act, place))?;
             }
             if self.through == Some(i) {
                 self.at = place.pos();
@@ -769,6 +796,7 @@ mod tests {
             w.is(1, Place::new([9.0, 64.0, 8.0 + f64::from(n) * 0.01], 0.0, 0.0), Look::default());
             if n == 300 {
                 w.changes((0, 0, 3), &[(5, 0)]);
+                w.hurt(1);
                 w.mark(1, b"Reach");
             }
         }
@@ -836,7 +864,11 @@ mod tests {
         g.hears(|p| p[0] == 2 && has(p, "0:10"));
         g.presses(FASTER);
         g.presses(FASTER);
+        // Sandstone breaks, the block is gone, and somebody is hurt, all of it with its sound.
+        assert_eq!(g.hears(|p| p[0] == 0x28)[1..], [0, 0, 7, 0xD1, 0, 0, 1, 0x40, 0xC0, 0, 0, 0, 0, 0, 0, 24, 0]);
         g.hears(|p| p[0] == 0x23 && p[9..] == [0]);
+        assert_eq!(g.hears(|p| p[0] == 0x1A)[1..], [0, 0, 3, 0xE9, 2]);
+        g.hears(|p| p[0] == 0x29 && has(p, "game.player.hurt"));
         g.hears(|p| p[0] == 2 && has(p, "Player1") && has(p, "Reach"));
         g.says(Packet::new(1).text(b"/jump 0:01"));
         g.hears(|p| p[0] == 0x21); // the block is there again
@@ -874,6 +906,8 @@ mod tests {
         w.comes(&who, Place::new([2008.0, 64.0, -1496.0], 0.0, 0.0), Look::default());
         w.tick(1).unwrap();
         w.changes((125, -94, 8), &[(0x123, 0)]);
+        w.tick(1).unwrap();
+        w.hurt(0);
         w.tick(400).unwrap();
         let server = Server::start(film::read(&w.end().unwrap()).unwrap(), 0).unwrap();
         let id = |name| n.packet("s", name);
@@ -900,6 +934,11 @@ mod tests {
         assert!(column.windows(6).any(|w| w == [1, 0x32, 0, 65, kind, 0]));
         let gone = Packet::new(id("block_update")).spot([2003, 65, -1502]).var(0).framed();
         g.hears(|p| *p == gone[1..]);
+        let hit = n.place("damage_type", "player_attack");
+        assert!(hit > 0);
+        let hit = Packet::new(id("damage_event")).var(FIRST).var(hit).var(0).var(0).yes(false).framed();
+        g.hears(|p| *p == hit[1..]);
+        g.hears(|p| p[0] == id("sound") && has(p, "minecraft:entity.player.hurt"));
         // Hits somebody, then sneaks.
         let hit = n.hears("attack").or(n.hears("interact")).unwrap() as u8;
         g.says(Packet::new(hit).var(FIRST).var(1).yes(false));

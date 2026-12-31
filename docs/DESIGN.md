@@ -173,10 +173,11 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
   when they go down there. In a flat test world this took 0.18 ms a tick; with a ground of random blocks and 600 items, 0.44 ms.
 * **SMPs** (`data.filmSmps`): there is no match there, so everything is recorded, in parts of half an hour. Each part has the whole world around the player in it. What is far away is forgotten while recording and
   compared when it is seen again. A portal ends the film and begins another: the Nether has its blocks at the same places.
-* **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
+* **What is not in it:** chests' contents (the game knows them only while the chest is open), sounds, scoreboards, the player list, experience, armour stands, and whatever is farther away than 8 columns; mobs and items farther away than 64 blocks. The
   chat only with a switch of its own, for it has private messages in it.
 * **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries, and tags are in a table for each version, `film/26.3.txt` and so on, which
   `tools/replay/make_tables.py` makes from Mojang's server. A film is only watched in the version that it was recorded in.
+* **Hits and broken blocks** sound, although no sound is recorded: whoever is hurt turns red and cries out, and a block that goes breaks into pieces.
 * **What flies** (pearls, arrows, wind charges) is told its speed in each step and its place once a second only. The game draws a new place at once, in the middle of its own way there: told in every step, a pearl jerked.
 * **The next version** needs its table, a look at which of these packets it writes in another way (`new.rs` asks the protocol's number for that), and a test in the real game.
 

@@ -277,6 +277,9 @@ impl Voice for New {
     fn block(&self, at: [i32; 3], state: u16) -> Packet {
         self.p("block_update").spot(at).var(i32::from(state))
     }
+    fn breaks(&self, at: [i32; 3], state: u16) -> Packet {
+        self.p("level_event").int(2001).spot(at).int(i32::from(state)).yes(false)
+    }
 
     fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet> {
         let air = [0; 4096];
@@ -395,13 +398,19 @@ impl Voice for New {
     fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet> {
         Some(self.stack(self.p("set_equipment").var(id).byte(*SLOTS.get(slot)?), item, b"", &[]))
     }
-    fn acts(&self, id: i32, act: Act) -> Packet {
-        match act {
+    fn acts(&self, id: i32, act: Act, at: Place) -> Vec<Packet> {
+        vec![match act {
             // (With the hand that they have, and as fast as usual.)
             Act::Swings if self.n.protocol < V26_3 => self.p("animate").var(id).byte(0),
             Act::Swings => self.p("swing_animation").var(id).var(0).var(self.n.number("number whack")).var(6),
-            Act::Hurt => self.p("hurt_animation").var(id).float(0.0),
-        }
+            Act::Hurt => {
+                // (By a hit of nobody in particular, as servers tell it. The sound is named, not numbered; it is one of the players'.)
+                let hit = self.p("damage_event").var(id).var(self.n.place("damage_type", "player_attack"));
+                let sound = self.p("sound").var(0).text(b"minecraft:entity.player.hurt").yes(false).var(7);
+                let sound = at.pos().iter().fold(sound, |p, v| p.int((v * 8.0) as i32));
+                return vec![hit.var(0).var(0).yes(false), sound.float(1.0).float(1.0).long(0)];
+            }
+        }]
     }
 
     fn goes(&self, id: i32, uuid: Option<[u8; 16]>) -> Vec<Packet> {

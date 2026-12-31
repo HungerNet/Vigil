@@ -95,6 +95,8 @@ pub trait Voice: Send + Sync {
     fn ends(&self, line: &[u8]) -> Packet;
 
     fn block(&self, at: [i32; 3], state: u16) -> Packet;
+    /// The sound and the pieces of a block that breaks. `state`: what it was.
+    fn breaks(&self, at: [i32; 3], state: u16) -> Packet;
     /// A column in full light; `sections`: those with something in them, and which one from below in the film.
     fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet>;
     fn forget(&self, x: i32, z: i32) -> Packet;
@@ -118,7 +120,8 @@ pub trait Voice: Send + Sync {
     fn looks(&self, id: i32, flags: u8) -> Packet;
     /// `slot`: as in `Look::items`. Nothing where the version has no such slot.
     fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet>;
-    fn acts(&self, id: i32, act: Act) -> Packet;
+    /// With its sound, which the game does not make by itself for others: it comes from there.
+    fn acts(&self, id: i32, act: Act, at: Place) -> Vec<Packet>;
     /// Somebody or something is gone; `uuid`: a player.
     fn goes(&self, id: i32, uuid: Option<[u8; 16]>) -> Vec<Packet>;
     fn see_through(&self, id: i32) -> Vec<Packet>;
@@ -190,10 +193,17 @@ impl Link<'_> {
     }
 }
 
-/// Reads packets until the connection ends.
-pub fn listen(mut from: TcpStream, told: &Sender<Vec<u8>>) {
+/// Reads packets until the connection ends, or this side is done with it. (Windows does not always wake whoever reads from a connection that
+/// its own side has closed. `from` has a time limit for that.)
+pub fn listen(mut from: TcpStream, told: &Sender<Vec<u8>>, done: &AtomicBool) {
+    use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
     let (mut buffer, mut piece) = (Vec::new(), [0; 4096]);
-    while let Ok(n @ 1..) = from.read(&mut piece) {
+    while !done.load(Ordering::Relaxed) {
+        let n = match from.read(&mut piece) {
+            Ok(n @ 1..) => n,
+            Err(e) if matches!(e.kind(), Interrupted | TimedOut | WouldBlock) => continue,
+            _ => return,
+        };
         buffer.extend(&piece[..n]);
         loop {
             match next(&mut buffer) {
