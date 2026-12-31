@@ -314,10 +314,11 @@ impl Runtime {
         let available = self.ui.available();
         failure::plant_inside(failure::entry::SWAP_BUFFERS);
         app!(self, render(&engine, w, h, now, hud));
-        if available {
+        let visible = app!(self, is_open());
+        // Players are marked in the menu only. Otherwise what was read of them this tick is as it was, in every picture until the next one.
+        if available && (visible || self.core.menu_visible) {
             self.core.host.note_external_change();
         }
-        let visible = app!(self, is_open());
         if visible != self.core.last_rendered_menu_state {
             let state = if visible { "visible" } else { "hidden" };
             logf(b"runtime", format!("menu render state changed: {state} ({w}x{h})"));

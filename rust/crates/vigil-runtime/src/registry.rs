@@ -2,6 +2,7 @@
 //! the same to the byte for the same settings (through `vigil-formats`), the debounced save and the legacy import. Strings are bytes.
 
 use crate::{log, sys};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use vigil_formats::json::{self, Value};
 use vigil_jni::record;
@@ -145,6 +146,8 @@ impl Warn {
 #[derive(Debug)]
 pub struct Settings {
     settings: Vec<Setting>,
+    /// Where each one is in `settings`, by its key.
+    places: HashMap<String, usize>,
     /// Keys this version doesn't know, kept as compact JSON text and written back.
     unknown: Vec<(Vec<u8>, Vec<u8>)>,
     path: PathBuf,
@@ -181,6 +184,7 @@ impl Settings {
     pub fn new(written_by: &[u8]) -> Settings {
         Settings {
             settings: Vec::new(),
+            places: HashMap::new(),
             unknown: Vec::new(),
             path: PathBuf::new(),
             written_by: written_by.to_vec(),
@@ -194,6 +198,7 @@ impl Settings {
         if let Some(i) = self.index(&s.key) {
             return i; // idempotent registration
         }
+        self.places.insert(s.key.clone(), self.settings.len());
         self.settings.push(s);
         self.settings.len() - 1
     }
@@ -243,10 +248,10 @@ impl Settings {
     }
 
     pub fn index(&self, key: &str) -> Option<usize> {
-        self.settings.iter().position(|s| s.key == key)
+        self.places.get(key).copied()
     }
     pub fn find(&self, key: &str) -> Option<&Setting> {
-        self.settings.iter().find(|s| s.key == key)
+        self.index(key).map(|i| &self.settings[i])
     }
     pub fn get(&self, i: usize) -> &Setting {
         &self.settings[i]
