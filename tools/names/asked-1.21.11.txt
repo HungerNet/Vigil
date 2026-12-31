@@ -498,10 +498,6 @@ net/minecraft/client/gui/components/PlayerTabOverlay
   footer Lnet/minecraft/network/chat/Component;
 net/minecraft/client/multiplayer/PlayerInfo
   getProfile ()Lcom/mojang/authlib/GameProfile;
-net/minecraft/core/RegistryAccess
-net/minecraft/core/RegistryAccess$Frozen
-net/minecraft/client/multiplayer/ClientPacketListener
-  registryAccess ()Lnet/minecraft/core/RegistryAccess$Frozen;
 net/minecraft/network/chat/numbers/NumberFormat
 net/minecraft/network/chat/numbers/StyledFormat
   SIDEBAR_DEFAULT Lnet/minecraft/network/chat/numbers/StyledFormat;
@@ -513,10 +509,20 @@ net/minecraft/world/scores/PlayerScoreEntry
 net/minecraft/world/scores/Team
 net/minecraft/world/scores/PlayerTeam
   formatNameForTeam (Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;
-net/minecraft/network/codec/StreamCodec
-net/minecraft/network/codec/StreamEncoder
-  encode (Ljava/lang/Object;Ljava/lang/Object;)V
-net/minecraft/network/chat/ComponentSerialization
-  TRUSTED_STREAM_CODEC Lnet/minecraft/network/codec/StreamCodec;
-net/minecraft/network/RegistryFriendlyByteBuf
-  <init> (Lio/netty/buffer/ByteBuf;Lnet/minecraft/core/RegistryAccess;)V
+net/minecraft/network/chat/Component
+  getStyle ()Lnet/minecraft/network/chat/Style;
+  getContents ()Lnet/minecraft/network/chat/ComponentContents;
+  getSiblings ()Ljava/util/List;
+net/minecraft/network/chat/ComponentContents
+net/minecraft/network/chat/MutableComponent
+  create (Lnet/minecraft/network/chat/ComponentContents;)Lnet/minecraft/network/chat/MutableComponent;
+net/minecraft/network/chat/Style
+  applyTo (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Style;
+  getColor ()Lnet/minecraft/network/chat/TextColor;
+  isBold ()Z
+  isItalic ()Z
+  isUnderlined ()Z
+  isStrikethrough ()Z
+  isObfuscated ()Z
+net/minecraft/network/chat/TextColor
+  getValue ()I

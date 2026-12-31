@@ -171,7 +171,6 @@ net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
 net/minecraft/client/multiplayer/ClientPacketListener hig net/minecraft/class_634
   getCommands ()Lcom/mojang/brigadier/CommandDispatcher; t method_2886
   getPlayerInfo (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; a method_2871
-  registryAccess ()Lnet/minecraft/core/RegistryAccess$Frozen; y method_29091
   scoreboard ()Lnet/minecraft/world/scores/Scoreboard; C method_55823
   sendChat (Ljava/lang/String;)V c method_45729
   sendCommand (Ljava/lang/String;)V d method_45730
@@ -231,8 +230,6 @@ net/minecraft/core/Holder$Reference jd$c net/minecraft/class_6880$class_6883
 net/minecraft/core/Registry jq net/minecraft/class_2378
   getId (Ljava/lang/Object;)I a method_10206
   getKey (Ljava/lang/Object;)Lnet/minecraft/resources/Identifier; b method_10221
-net/minecraft/core/RegistryAccess jr net/minecraft/class_5455
-net/minecraft/core/RegistryAccess$Frozen jr$b net/minecraft/class_5455$class_6890
 net/minecraft/core/Vec3i jy net/minecraft/class_2382
   getX ()I u method_10263
   getY ()I v method_10264
@@ -252,34 +249,41 @@ net/minecraft/core/registries/BuiltInRegistries mi net/minecraft/class_7923
   ITEM Lnet/minecraft/core/DefaultedRegistry; h field_41178
 net/minecraft/network/FriendlyByteBuf wx net/minecraft/class_2540
   <init> (Lio/netty/buffer/ByteBuf;)V <init> <init>
-net/minecraft/network/RegistryFriendlyByteBuf xq net/minecraft/class_9129
-  <init> (Lio/netty/buffer/ByteBuf;Lnet/minecraft/core/RegistryAccess;)V <init> <init>
 net/minecraft/network/chat/ClickEvent yf net/minecraft/class_2558
 net/minecraft/network/chat/ClickEvent$RunCommand yf$g net/minecraft/class_2558$class_10609
   <init> (Ljava/lang/String;)V <init> <init>
 net/minecraft/network/chat/ClickEvent$SuggestCommand yf$i net/minecraft/class_2558$class_10610
   <init> (Ljava/lang/String;)V <init> <init>
 net/minecraft/network/chat/Component yh net/minecraft/class_2561
+  getContents ()Lnet/minecraft/network/chat/ComponentContents; b method_10851
+  getSiblings ()Ljava/util/List; c method_10855
   getString ()Ljava/lang/String; getString getString
+  getStyle ()Lnet/minecraft/network/chat/Style; a method_10866
   literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; b method_43470
-net/minecraft/network/chat/ComponentSerialization yj net/minecraft/class_8824
-  TRUSTED_STREAM_CODEC Lnet/minecraft/network/codec/StreamCodec; d field_49666
+net/minecraft/network/chat/ComponentContents yi net/minecraft/class_7417
 net/minecraft/network/chat/HoverEvent yo net/minecraft/class_2568
 net/minecraft/network/chat/HoverEvent$ShowText yo$e net/minecraft/class_2568$class_10613
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init>
 net/minecraft/network/chat/MutableComponent yw net/minecraft/class_5250
   append (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; b method_10852
+  create (Lnet/minecraft/network/chat/ComponentContents;)Lnet/minecraft/network/chat/MutableComponent; a method_43477
   setStyle (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent; b method_10862
 net/minecraft/network/chat/Style zf net/minecraft/class_2583
   EMPTY Lnet/minecraft/network/chat/Style; a field_24360
+  applyTo (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Style; a method_27702
+  getColor ()Lnet/minecraft/network/chat/TextColor; a method_10973
+  isBold ()Z c method_10984
+  isItalic ()Z d method_10966
+  isObfuscated ()Z g method_10987
+  isStrikethrough ()Z e method_10986
+  isUnderlined ()Z f method_10965
   withClickEvent (Lnet/minecraft/network/chat/ClickEvent;)Lnet/minecraft/network/chat/Style; a method_10958
   withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style; a method_10949
+net/minecraft/network/chat/TextColor zh net/minecraft/class_5251
+  getValue ()I a method_27716
 net/minecraft/network/chat/numbers/NumberFormat aag net/minecraft/class_9022
 net/minecraft/network/chat/numbers/StyledFormat aaj net/minecraft/class_9025
   SIDEBAR_DEFAULT Lnet/minecraft/network/chat/numbers/StyledFormat; c field_47567
-net/minecraft/network/codec/StreamCodec aao net/minecraft/class_9139
-net/minecraft/network/codec/StreamEncoder aaq net/minecraft/class_9142
-  encode (Ljava/lang/Object;Ljava/lang/Object;)V encode encode
 net/minecraft/network/protocol/game/VecDeltaCodec akg net/minecraft/class_7422
   getBase ()Lnet/minecraft/world/phys/Vec3; a method_60933
 net/minecraft/network/syncher/EntityDataAccessor alw net/minecraft/class_2940

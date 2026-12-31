@@ -204,6 +204,33 @@ pub fn chat(line: &[u8]) -> Vec<u8> {
     out
 }
 
+/// A piece of a text, and how it is written: its color, and whether it is bold, italic, underlined, struck through, and scrambled.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Piece {
+    pub words: Vec<u8>,
+    pub color: Option<u32>,
+    pub how: [bool; 5],
+}
+
+/// A text of these pieces, in the NBT of the network. (The first one is empty: what follows it would take over how it is written.)
+pub fn nbt(pieces: &[Piece]) -> Vec<u8> {
+    let plain = |p: &Piece| p.color.is_none() && p.how == [false; 5];
+    let p = Packet::default();
+    if pieces.iter().all(plain) {
+        return p.line(&pieces.iter().flat_map(|p| p.words.clone()).collect::<Vec<_>>()).out;
+    }
+    let p = p.byte(10).tag(8, b"text").string(b"").tag(9, b"extra").byte(10).int(pieces.len() as i32);
+    let all = pieces.iter().fold(p, |p, piece| {
+        let mut p = p.tag(8, b"text").string(&piece.words);
+        if let Some(color) = piece.color {
+            p = p.tag(8, b"color").string(format!("#{:06x}", color & 0xFF_FFFF).as_bytes());
+        }
+        let names = [&b"bold"[..], b"italic", b"underlined", b"strikethrough", b"obfuscated"];
+        names.iter().zip(piece.how).filter(|(_, is)| *is).fold(p, |p, (name, _)| p.tag(1, name).byte(1)).byte(0)
+    });
+    all.byte(0).out
+}
+
 /// What a packet of the game holds, read from the front. Everything is `None` past its end.
 #[derive(Clone, Copy, Debug)]
 pub struct Read<'a>(pub &'a [u8]);
@@ -273,6 +300,22 @@ mod tests {
         assert_eq!(next(&mut b), Some(Some(vec![9, 0, 4])));
         assert_eq!((next(&mut b), next(&mut b"GET / HTTP/1.1".to_vec())), (Some(None), Some(None)));
         assert_eq!(next(&mut vec![0xFF; 9]), None);
+    }
+
+    #[test]
+    fn a_text_in_pieces() {
+        let piece = |words: &str, color| Piece {
+            words: words.into(),
+            color,
+            how: [color.is_some(), false, false, false, false],
+        };
+        assert_eq!(nbt(&[piece("a", None), piece("b", None)]), *b"\x08\0\x02ab");
+        assert_eq!(nbt(&[]), *b"\x08\0\0");
+        let colored = nbt(&[piece("a", Some(0x12_AB34))]);
+        assert_eq!(
+            colored,
+            *b"\x0a\x08\0\x04text\0\0\x09\0\x05extra\x0a\0\0\0\x01\x08\0\x04text\0\x01a\x08\0\x05color\0\x07#12ab34\x01\0\x04bold\x01\0\0"
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ mod numbers;
 mod old;
 mod session;
 mod voice;
-mod wire;
+pub(crate) mod wire;
 
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};

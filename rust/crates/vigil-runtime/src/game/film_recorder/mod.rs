@@ -284,7 +284,7 @@ fn write(mut w: Writer<BufWriter<File>>, said: &Receiver<Say>, longest: u32) -> 
 }
 
 /// Java gives what lies beyond 16 bits, such as an emoji, as two halves of three bytes each: as one character again.
-fn whole(line: Vec<u8>) -> Vec<u8> {
+pub(super) fn whole(line: Vec<u8>) -> Vec<u8> {
     let half = |i: usize, first: u8| match line.get(i..i + 3) {
         Some(&[0xED, b, c]) if b & 0xF0 == first && c & 0xC0 == 0x80 => {
             Some(u32::from(b & 15) << 6 | u32::from(c & 63))

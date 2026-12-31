@@ -4,8 +4,9 @@
 //! come out of that in one piece. [`blocks`] reads one again, on the film's own thread.
 
 use super::ids::{Find, bindings, float, int, object, static_object, text, yes};
+use crate::film::wire::{Piece, nbt};
 use crate::game::class_finder::find_class;
-use crate::game::film_recorder::{Eyes, Glances, Ground, LONGEST_TEXT, List, Part, Step, TILES_A_STEP};
+use crate::game::film_recorder::{Eyes, Glances, Ground, LONGEST_TEXT, List, Part, Step, TILES_A_STEP, whole};
 use crate::game::sampler::BindingReport;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -37,7 +38,6 @@ bindings! {
     }
     c"net/minecraft/client/multiplayer/ClientPacketListener" {
         method scoreboard = c"scoreboard" c"()Lnet/minecraft/world/scores/Scoreboard;";
-        method registries = c"registryAccess" c"()Lnet/minecraft/core/RegistryAccess$Frozen;";
     }
     c"net/minecraft/world/scores/Scoreboard" {
         method displayed = c"getDisplayObjective" c"(Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective;";
@@ -63,16 +63,6 @@ bindings! {
     }
     c"net/minecraft/network/chat/numbers/StyledFormat" {
         value usual_number = c"SIDEBAR_DEFAULT" c"Lnet/minecraft/network/chat/numbers/StyledFormat;";
-    }
-    c"net/minecraft/network/chat/ComponentSerialization" {
-        value text_codec = c"TRUSTED_STREAM_CODEC" c"Lnet/minecraft/network/codec/StreamCodec;";
-    }
-    c"net/minecraft/network/codec/StreamEncoder" {
-        method encode = c"encode" c"(Ljava/lang/Object;Ljava/lang/Object;)V";
-    }
-    c"net/minecraft/network/RegistryFriendlyByteBuf" {
-        class text_buffer;
-        method new_text_buffer = c"<init>" c"(Lio/netty/buffer/ByteBuf;Lnet/minecraft/core/RegistryAccess;)V";
     }
     c"net/minecraft/client/multiplayer/ClientLevel" {
         method players = c"players" c"()Ljava/util/List;";
@@ -211,6 +201,28 @@ bindings! {
     }
     c"net/minecraft/network/chat/Component" {
         method string = c"getString" c"()Ljava/lang/String;";
+        method style = c"getStyle" c"()Lnet/minecraft/network/chat/Style;";
+        method contents = c"getContents" c"()Lnet/minecraft/network/chat/ComponentContents;";
+        method siblings = c"getSiblings" c"()Ljava/util/List;";
+    }
+    c"net/minecraft/network/chat/MutableComponent" {
+        class text;
+        static_method text_of = c"create" c"(Lnet/minecraft/network/chat/ComponentContents;)Lnet/minecraft/network/chat/MutableComponent;";
+    }
+    c"net/minecraft/network/chat/Style" {
+        method over = c"applyTo" c"(Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Style;";
+        method text_color = c"getColor" c"()Lnet/minecraft/network/chat/TextColor;";
+        method bold = c"isBold" c"()Z";
+        method italic = c"isItalic" c"()Z";
+        method underlined = c"isUnderlined" c"()Z";
+        method struck = c"isStrikethrough" c"()Z";
+        method scrambled = c"isObfuscated" c"()Z";
+    }
+    c"net/minecraft/network/chat/TextColor" {
+        method color_value = c"getValue" c"()I";
+    }
+    c"java/lang/Object" {
+        method hash = c"hashCode" c"()I";
     }
     c"com/mojang/authlib/GameProfile" {
         method properties = c"properties" c"()Lcom/mojang/authlib/properties/PropertyMap;";
@@ -268,6 +280,16 @@ const NOTHING: [&[u8]; 18] = [
 /// How far around the viewer signs are looked for (columns), and how many blocks with something in them are asked in one of those.
 const SIGNS_AROUND: i32 = 4;
 const MOST_TILES: i32 = 4096;
+/// The numbers of the texts beside the screen (`Modern::texts`): the title, over and under the list, each line, what is at its right, and each row.
+const TITLE: i32 = 0;
+const HEADER: i32 = 1;
+const FOOTER: i32 = 2;
+const LINES: i32 = 10;
+const NUMBERS: i32 = 30;
+const ROWS: i32 = 100;
+/// More pieces than this no text of a server has.
+const MOST_PIECES: usize = 64;
+const DEEPEST: usize = 8;
 /// A buffer that has room for most columns at once (bytes).
 const ROOM: i32 = 128 << 10;
 
@@ -277,8 +299,8 @@ pub struct Modern {
     /// What the game packs into, twice: as its own kind of buffer, and what is in that.
     buffer: Obj,
     bytes: Obj,
-    /// And as the kind of buffer that it writes texts into.
-    texts: Obj,
+    /// What each text beside the screen was at last: a number that the game has for it, and how it is written.
+    texts: HashMap<i32, (i32, Vec<u8>)>,
     /// The same on this side, and where each section ends in it.
     packed: Vec<u8>,
     ends: Vec<(u8, usize)>,
@@ -316,7 +338,7 @@ impl Modern {
             ids: Ids::find(env, find, &mut BindingReport::default()),
             buffer: Obj::NULL,
             bytes: Obj::NULL,
-            texts: Obj::NULL,
+            texts: HashMap::new(),
             packed: Vec::new(),
             ends: Vec::new(),
             kinds: RefCell::new(HashMap::new()),
@@ -378,48 +400,61 @@ impl Modern {
         !self.buffer.is_null() && !same.is_null()
     }
 
-    /// The buffer for texts. No: there is none.
-    fn has_texts(&mut self, env: &dyn Jni, mc: Obj) -> bool {
-        if self.texts.is_null() && self.has_buffer(env) {
-            let d = &self.ids;
-            let registries = object(env, object(env, mc, d.connection, &[]), d.registries, &[]);
-            if registries.is_null() || d.text_buffer.is_null() || d.new_text_buffer.is_null() {
-                return false;
-            }
-            let how = [Arg::L(self.bytes), Arg::L(registries)];
-            self.texts = global(env, env.new_object(d.text_buffer, d.new_text_buffer, &how));
+    /// A text with its colors, as the network has it; nothing where there is none, or it is too long. (The game could write it itself, but it
+    /// takes half a millisecond for that until it has done it often. It is only read again when it is another one.)
+    fn written(&mut self, env: &dyn Jni, which: i32, line: Obj) -> Vec<u8> {
+        let d = &self.ids;
+        let Some(hash) = (!line.is_null()).then(|| int(env, line, d.hash, &[])).flatten() else { return Vec::new() };
+        if let Some((_, text)) = self.texts.get(&which).filter(|t| t.0 == hash) {
+            return text.clone();
         }
-        !self.texts.is_null()
+        let mut pieces = Vec::new();
+        self.take_apart(env, line, Obj::NULL, 0, &mut pieces);
+        let mut now = nbt(&pieces);
+        if now.len() > LONGEST_TEXT {
+            now.clear();
+        }
+        self.texts.insert(which, (hash, now.clone()));
+        now
     }
 
-    /// A text as the game writes it for the network, with its colours and all; nothing where there is none, or it is too long.
-    fn written(&self, env: &dyn Jni, line: Obj) -> Vec<u8> {
+    /// What this text says itself, and then each that follows in it; `under`: how what it belongs to is written.
+    fn take_apart(&self, env: &dyn Jni, line: Obj, under: Obj, depth: usize, pieces: &mut Vec<Piece>) {
         let d = &self.ids;
-        if line.is_null() || self.texts.is_null() || d.text_codec.is_null() || d.encode.is_null() {
-            return Vec::new();
+        if depth > DEEPEST || pieces.len() >= MOST_PIECES || env.push_local_frame(24) != 0 {
+            jni_failed(env);
+            return;
         }
-        env.delete_local_ref(object(env, self.bytes, d.clear, &[]));
-        env.call_void_method(d.text_codec, d.encode, &[Arg::L(self.texts), Arg::L(line)]);
-        if jni_failed(env) {
-            return Vec::new();
+        let mut style = object(env, line, d.style, &[]);
+        if !under.is_null() {
+            style = object(env, style, d.over, &[Arg::L(under)]);
         }
-        let size = int(env, self.bytes, d.written, &[]).and_then(|n| usize::try_from(n).ok()).unwrap_or(0);
-        if !(1..=LONGEST_TEXT).contains(&size) {
-            return Vec::new();
+        let own = static_object(env, d.text, d.text_of, &[Arg::L(object(env, line, d.contents, &[]))]);
+        let words = whole(text(env, object(env, own, d.string, &[])));
+        if !words.is_empty() {
+            pieces.push(Piece {
+                words,
+                color: int(env, object(env, style, d.text_color, &[]), d.color_value, &[]).map(|c| c as u32),
+                how: [d.bold, d.italic, d.underlined, d.struck, d.scrambled].map(|is| yes(env, style, is)),
+            });
         }
-        let mut text = vec![0; size];
-        let array = object(env, self.bytes, d.array, &[]);
-        let read = !array.is_null() && env.get_bytes(array, &mut text);
-        env.delete_local_ref(array);
-        if read { text } else { Vec::new() }
+        let after = object(env, line, d.siblings, &[]);
+        for i in 0..int(env, after, d.list_size, &[]).unwrap_or(0).min(MOST_PIECES as i32) {
+            let next = object(env, after, d.list_get, &[Arg::I(i)]);
+            self.take_apart(env, next, style, depth + 1, pieces);
+            env.delete_local_ref(next);
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
     }
 
-    fn line(&self, env: &dyn Jni, board: Obj, score: Obj, number: Obj) -> (Vec<u8>, Vec<u8>) {
-        let d = &self.ids;
+    fn line(&mut self, env: &dyn Jni, at: i32, board: Obj, score: Obj, number: Obj) -> (Vec<u8>, Vec<u8>) {
+        let d = self.ids;
         let team = object(env, board, d.team_of, &[Arg::L(object(env, score, d.score_owner, &[]))]);
         let name = object(env, score, d.score_name, &[]);
         let line = static_object(env, d.team, d.team_line, &[Arg::L(team), Arg::L(name)]);
-        (self.written(env, line), self.written(env, object(env, score, d.score_number, &[Arg::L(number)])))
+        let right = object(env, score, d.score_number, &[Arg::L(number)]);
+        (self.written(env, LINES + at, line), self.written(env, NUMBERS + at, right))
     }
 
     /// The registered name; without "minecraft:" where it is the game's own.
@@ -713,10 +748,7 @@ impl Eyes for Modern {
     }
 
     fn board(&mut self, env: &dyn Jni, mc: Obj) -> Option<Board> {
-        if !self.has_texts(env, mc) {
-            return None;
-        }
-        let d = &self.ids;
+        let d = self.ids;
         let board = object(env, object(env, mc, d.connection, &[]), d.scoreboard, &[]);
         if board.is_null() || d.sidebar.is_null() {
             return None;
@@ -725,7 +757,7 @@ impl Eyes for Modern {
         if shown.is_null() {
             return Some(Board::default());
         }
-        let title = self.written(env, object(env, shown, d.title, &[]));
+        let title = self.written(env, TITLE, object(env, shown, d.title, &[]));
         let number = object(env, shown, d.number_format, &[Arg::L(d.usual_number)]);
         let scores = object(env, object(env, board, d.scores, &[Arg::L(shown)]), d.to_array, &[]);
         // The fifteen highest, equal ones by name, without the hidden ones.
@@ -743,11 +775,11 @@ impl Eyes for Modern {
         all.sort();
         all.truncate(15);
         let mut lines = Vec::new();
-        for (_, _, i) in all {
+        for (at, (_, _, i)) in (0..).zip(all) {
             if env.push_local_frame(16) != 0 {
                 return None;
             }
-            lines.push(self.line(env, board, env.get_object_array_element(scores, i), number));
+            lines.push(self.line(env, at, board, env.get_object_array_element(scores, i), number));
             jni_failed(env);
             env.pop_local_frame(Obj::NULL);
         }
@@ -757,10 +789,7 @@ impl Eyes for Modern {
     fn list(&mut self, env: &dyn Jni, mc: Obj) -> Option<List> {
         let_go(env, &mut self.everybody);
         let_go(env, &mut self.tab);
-        if !self.has_texts(env, mc) {
-            return None;
-        }
-        let d = &self.ids;
+        let d = self.ids;
         let field = |of: Obj, f: Fid| if of.is_null() || f.is_null() { Obj::NULL } else { env.get_object_field(of, f) };
         let gui = field(mc, d.gui);
         let tab = if d.hud.is_null() {
@@ -772,7 +801,8 @@ impl Eyes for Modern {
         if all.is_null() {
             return None;
         }
-        let (header, footer) = (self.written(env, field(tab, d.header)), self.written(env, field(tab, d.footer)));
+        let (header, footer) =
+            (self.written(env, HEADER, field(tab, d.header)), self.written(env, FOOTER, field(tab, d.footer)));
         let count = env.get_array_length(all);
         (self.everybody, self.tab) = (global(env, all), global(env, tab));
         Some(List { header, footer, count })
@@ -782,7 +812,7 @@ impl Eyes for Modern {
         if self.everybody.is_null() {
             return None;
         }
-        let d = &self.ids;
+        let d = self.ids;
         let one = env.get_object_array_element(self.everybody, i);
         let profile = object(env, one, d.listed_profile, &[]);
         let uuid = text(env, object(env, object(env, profile, d.uuid, &[]), d.uuid_text, &[]));
@@ -790,17 +820,18 @@ impl Eyes for Modern {
             return None;
         }
         let name = text(env, object(env, profile, d.name, &[]));
-        let shown = self.written(env, object(env, self.tab, d.listed_as, &[Arg::L(one)]));
+        let shown = self.written(env, ROWS + i, object(env, self.tab, d.listed_as, &[Arg::L(one)]));
         let ping = int(env, one, d.ping, &[]).unwrap_or(0);
         Some((Row { uuid, name, shown, ping }, Vec::new()))
     }
 
     fn release(&mut self, env: &dyn Jni) {
-        let kept = [&mut self.texts, &mut self.everybody, &mut self.tab];
+        let kept = [&mut self.everybody, &mut self.tab];
         for kept in kept.into_iter().chain([&mut self.buffer, &mut self.bytes, &mut self.everything, &mut self.tiles]) {
             let_go(env, kept);
         }
         (self.asked, self.column) = (0, 0);
+        self.texts.clear();
     }
 }
 
