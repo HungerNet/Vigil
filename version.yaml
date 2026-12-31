@@ -1,33 +1,40 @@
 run: true
-version: '1.0-alpha.15'
+version: '1.0-alpha.16'
 description: |
+  **Replays in Minecraft**
+  - They show the scoreboard and the player list, in matches recorded from this version on
+  - Players turn red when they are hurt
+  - They have sounds: footsteps, hits, bows, thrown items, and placed and broken blocks
+  - Vigil says "Replay" where the server would be, and checks nobody there
+  - Opening one from your own singleplayer world no longer freezes newer versions of the game
+  - A replay always ends when you close it
+
   **Checks**
-  - **Reach** notices a little extra reach over many hits. It learns how late each player sees others and measures their hits by that
-  - **HitFlick**, a new check in beta: the view turns away for the moment of a hit and comes back, hit after hit
-  - A slow or unstable connection leaves less Reach evidence on honest players
+  - **AutoMace** notices stun slams by software, also with the axe out for a single tick. The alert says AutoMace (StunSlam)
+  - **LungeSwap** counts only lunges after which the item from before is back, and so notices more
+  - Checks for things that happen rarely, such as AutoMace and AutoTotem, remember them for ten minutes instead of one
+  - **Reach** has a second measure in beta: how far a hit was along the attacker's view
 
-  **Auto GG and Auto GLHF**
-  - They no longer wait for the first hit: a duel begins once you are alone with your opponent
-  - The end of a match on PvP Club and Cat PvP is recognised
+  **Auto GLHF**
+  - On PvP servers it is said when you arrive in the arena
 
-  **Servers**
-  - Cat PvP has its own profile
-  - On PvP servers your opponent in a duel is no longer taken for a teammate
+  **Faster**
+  - Recording matches and drawing Vigil take less time in each frame
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - Reach that is seldom used stays unnoticed: in our own 1.8.9 fights with up to 0.9 blocks more, few hits really were long
-  - HitFlick stayed silent on a very unstable connection
-  - Reach and HitFlick were not tried in new 1.21.11 fights
-  - The changes for PvP Club and Cat PvP were not tried on the real servers yet: tell us if something is late or missing
+  - Auto GLHF on arrival was not tried on the real servers yet: tell us if it is late or missing
+  - Replays were tried in Vanilla 1.8.9 and 1.21.11 on Windows. Not yet in Lunar Client, nor in a running 26.x game
+  - Older versions of Vigil cannot fully play replays recorded with this one
+  - A server's own fonts and icons are missing from the scoreboard and player list in replays of newer versions
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.15-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.15-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.15-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.15.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.16-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.16-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.16-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.16.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.15.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.16.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
