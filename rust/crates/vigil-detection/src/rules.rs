@@ -92,6 +92,9 @@ impl Game {
                 "throwpot" => {
                     Standing::Trial("How quickly honest players throw their potions is not measured well enough yet.")
                 }
+                "hitflick" => Standing::Trial(
+                    "How often honest players look away and back as they hit is not measured well enough yet.",
+                ),
                 _ => Standing::On,
             };
         }
@@ -124,6 +127,9 @@ impl Game {
                 "How evenly honest players change to the mace and back is not measured well enough yet.",
             ),
             "autoanchor" => Standing::Trial("How fast honest players use anchors is not measured well enough yet."),
+            "hitflick" => Standing::Trial(
+                "How often honest players look away and back as they hit is not measured well enough yet.",
+            ),
             "nuker" => Standing::Trial("Where honest players look while they break a block is not measured yet."),
             "fly" => Standing::Trial("There are many new ways to move through the air here."),
             "autoblock" => Standing::Trial("Here it is a shield that blocks, and a sword only on some servers."),
@@ -219,7 +225,7 @@ mod tests {
     fn what_is_in_beta_has_a_reason() {
         for c in Engine::of(Game::V1_8_9).checks() {
             let id = c.base.id;
-            let beta = ["legitscaff", "fakelag", "nuker", "safewalk", "throwpot"].contains(&id);
+            let beta = ["legitscaff", "fakelag", "nuker", "safewalk", "throwpot", "hitflick"].contains(&id);
             assert_eq!(matches!(c.base.standing, Standing::Trial(why) if why.ends_with('.')), beta, "{id}");
             assert!(beta || c.base.standing == Standing::On);
             assert_eq!(Game::V1_8_9.standing_with(id, Combat::Modern), c.base.standing);

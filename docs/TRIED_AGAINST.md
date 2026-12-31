@@ -1,9 +1,9 @@
 # What the checks were tried against
 
 Kinds of cheat module that were switched on in a world of our own, what each check made of them, and honest play beside them. Measured on 2026-12-25 with
-the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5). This list is for whoever works on the checks: Vigil itself does not show it.
+the checks of 1.0-dev.56 and their delivered settings (AutoMace and ShieldBreaker: 1.0-dev.59, which no longer go by how short the mace or the axe is in the hand; lines with "Second client": 1.0-alpha.4; lines with "a long run" and those of AutoClicker and AutoShield: 2026-12-27, the checks after 1.0-alpha.5; Reach and HitFlick: 2026-12-30, the checks of 1.0-alpha.15). This list is for whoever works on the checks: Vigil itself does not show it.
 
-* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot in 1.8.9) alert only if the player switched that on.
+* **Alert**: enough for an alert. Checks in beta (all of them in 1.21.11 and newer; HitFlick, LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot in 1.8.9) alert only if the player switched that on.
 * **Evidence**: written down in the player's profile, but too little for an alert.
 * **Unnoticed**: nothing was written down. The last column says why.
 * For honest play, **Silent** is right and **Wrong** is not.
@@ -29,6 +29,7 @@ words, never as a setting to copy.
 | ShieldBreaker | Takes an axe when a shield is up, and puts the old item back. |
 | SilentAim | Turns the view onto the opponent for the hit only; its owner does not see it. |
 | Reach | Lets its owner hit from further away. |
+| HitFlick | Turns the view away for the moment of a hit, so that the push goes sideways, and back. |
 | Throwpot | Takes healing potions, throws them, and puts the old item back. |
 | AutoAnchor | Charges respawn anchors and sets them off by itself. |
 | CrystalAura | Places crystals and blows them up by itself. |
@@ -63,8 +64,24 @@ words, never as a setting to copy.
 | BackTrack | Far back, up to half a second | Evidence | 3 | 0 | 36 |  |
 | BackTrack | A little back | Unnoticed | 0 | 0 | 31 | Many honest connections are that slow, and their hits look the same. |
 | FakeLag | Lags only to keep others at a distance, for longer | Evidence | 7 | 0 | 144 |  |
-| FakeLag | The same delay all the time | Evidence | 3 | 0 | 72 |  |
-| Honest play | A connection that jumps by two fifths of a second | Wrong | 2 | 0 | 36 |  |
+| FakeLag | The same delay all the time | Evidence | 2 | 0 | 72 |  |
+| Reach | Up to nearly a block farther, six fights | Unnoticed | 1 | 0 | 250 | At most 5 of about 50 hits really came from beyond 3.1 blocks: the two stood closer than that. |
+| Honest play | A connection that jumps by two fifths of a second | Wrong | 1 | 0 | 36 |  |
+| Honest play | A connection of a quarter of a second that jumps, against somebody who hardly moves | Wrong | 3 | 0 | 42 |  |
+| Honest play | The same connection, against somebody who fights back | Wrong | 1 | 0 | 38 |  |
+| Honest play | A good connection, against somebody who hardly moves | Silent | 0 | 0 | 45 |  |
+
+### HitFlick
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| HitFlick | Far away, at every hit | Alert | 7 | 1 | 40 |  |
+| HitFlick | Far away, at two of five hits | Alert | 13 | 2 | 40 |  |
+| HitFlick | A little more than 30°, at every hit | Alert | 8 | 1 | 40 |  |
+| HitFlick | A little more than 30°, on a slow connection that jumps | Unnoticed | 0 | 0 | 38 | Half of the flicks look smaller than 30° then. |
+| HitFlick | Far away, on a slow connection that jumps | Unnoticed | 0 | 0 | 40 | Only 23 hits. KillAura alerted: they hit without looking there. |
+| Honest play | A slow connection that jumps | Silent | 0 | 0 | 38 |  |
+| Honest play | Real matches with 222 players | Silent | 0 | 0 | | At most 4 of 20 hits looked like it; 7 are needed. |
 
 ### Velocity
 
@@ -156,15 +173,17 @@ words, never as a setting to copy.
 
 | Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
 |---|---|---|---:|---:|---:|---|
-| BackTrack | Far back, up to half a second | Evidence | 8 | 0 | 90 |  |
+| BackTrack | Far back, up to half a second | Evidence | 7 | 0 | 90 |  |
 | BackTrack | A little back | Unnoticed | 0 | 0 | 90 | Many honest connections are that slow, and their hits look the same. |
 | BackTrack | Second client, close to half a second | Evidence | 2 | 0 | 46 |  |
 | Reach | Second client, two blocks more | Evidence | 2 | 0 | 33 | Hits from 4.2 and 5.1 blocks. |
-| Reach | Second client, more than a block farther, a long run | Evidence | 13 | 0 | 304 | See below. |
+| Reach | Second client, more than a block farther, a long run | Alert | 27 | 7 | 304 | See below. |
+| Reach | Second client, a little farther, a long run | Alert | 7 | 1 | 203 | |
 | Honest play | The same fight without a client, a long run | Silent | 0 | 0 | 306 | Played by a program, whose even hits TriggerBot rightly notices. |
 
-Why a longer reach seldom alerts: 13 of its 141 hits came from beyond 3.3 blocks, at most 5 of 40 in a row, because the two mostly stood closer than that. To remember such hits for longer does not
-work yet: in a real match 3 of 98 hits were as far, by three players over their own connections. It takes many more honest hits to know how often that happens to one of them.
+Reach has two ways to notice it. A single hit from beyond 3.3 blocks is evidence, and there are few of them, because the two mostly stand closer. Since 1.0-alpha.15
+it also learns how late somebody sees others and counts how many of their last 40 hits were too long by that. It does so only where their view tells the delay: against
+somebody who hardly moves, or on a connection that jumps about, it stays silent. A longer reach that is seldom used stays unnoticed.
 
 ### Velocity
 
@@ -325,6 +344,7 @@ which hides how smooth a turn was.
 |---|---|---|---:|---:|---:|---|
 | AutoTotem | The next totem at once | Alert | 6 | 1 | 28 |  |
 | AutoTotem | Second client | Alert | 11 | 1 | 28 |  |
+| AutoTotem | Opens the inventory for it and takes its time | Unnoticed | 0 | 0 | 39 | The next totem was there after 10 to 16 ticks. Honest players took 14 and more, and their view stands still in the inventory just the same. |
 
 ### AutoClicker
 

@@ -149,6 +149,7 @@ fn built_in() -> Vec<Profile> {
         of("Hypixel", Kind::Hypixel, &["hypixel.net"]),
         of("PvP Club", Kind::Pvp, &["mcpvp.club"]),
         of("Minemen Club", Kind::Pvp, &["minemen.club"]),
+        of("Cat PvP", Kind::Pvp, &["catpvp.com", "catpvp.net"]),
         of("PvPHQ", Kind::Pvp, &["pvphq.com", "pvphq.club"]),
     ]
 }
@@ -316,6 +317,7 @@ mod tests {
         let name = |s: &str| all.of(s.as_bytes()).map(|p| (p.name.as_str(), p.kind));
         assert_eq!(name("mc.hypixel.net:25565"), Some(("Hypixel", Kind::Hypixel)));
         assert_eq!(name("eu.mcpvp.club"), Some(("PvP Club", Kind::Pvp)));
+        assert_eq!(name("eu.catpvp.net"), Some(("Cat PvP", Kind::Pvp)));
         assert_eq!(name("NA.minemen.club"), Some(("Minemen Club", Kind::Pvp)));
         assert_eq!(name("play.pvphq.com:25565"), Some(("PvPHQ", Kind::Pvp)));
         assert_eq!(name("pvp.example.net"), Some(("Friends", Kind::Smp)), "the user's own come first");

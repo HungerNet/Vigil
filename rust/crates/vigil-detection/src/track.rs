@@ -228,6 +228,15 @@ impl PlayerTrack {
         (self.has(k) && self.tick_at(k) == tick).then_some(k)
     }
 
+    /// The `k` of `back(k)` for this tick, in every version.
+    pub fn seen_at(&self, game: Game, tick: Tick) -> Option<i32> {
+        if game != Game::V1_8_9 {
+            return self.exactly_at(tick);
+        }
+        let k = self.back_to(game, tick);
+        (k >= 0 && self.has(k)).then_some(k)
+    }
+
     pub fn update_tick_at(&self, k: i32) -> Tick {
         if self.update_ticks.is_empty() {
             return 0;

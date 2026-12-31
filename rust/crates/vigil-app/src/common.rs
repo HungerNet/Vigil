@@ -131,6 +131,7 @@ pub fn check_icon(id: &str) -> Icon {
         "autopearlcatch" => Icon::TrendUp,
         "triggerbot" => Icon::Target,
         "hitboxes" => Icon::Reach,
+        "hitflick" => Icon::Velocity,
         "breachswap" => Icon::Bolt,
         "autoanchor" => Icon::Spark,
         "nuker" => Icon::Layers,

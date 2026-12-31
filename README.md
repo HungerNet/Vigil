@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.14-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.15-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows, or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -106,18 +106,18 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
 
 ## What's inside
 
-- **Fifteen checks on one framework:** KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
+- **Sixteen checks on one framework:** KillAura, Reach, HitFlick, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
   BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker, and Throwpot, each with independent
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
   player's real movement modifiers; measurements account for latency, lag catch-ups, and server
-  stalls. In 1.8.9, LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
+  stalls. In 1.8.9, HitFlick, LegitScaff, FakeLag, Nuker, SafeWalk, and Throwpot are in beta, and in 1.21.11 and later all of them (Throwpot is in 1.8.9 only): they collect evidence, but alert only while "Beta checks" is on, in the side bar of the menu.
 - **Twelve more for newer versions:** Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, HitBoxes, BreachSwap, ShieldBreaker, CrystalAura, AutoAnchor, and Criticals, from Minecraft 1.21.11 on and in beta as well.
   Which checks fit a server's combat, 1.8's, or modern, Vigil finds out itself, or you choose.
 - **Focused on your game:** Vigil knows lobbies, queues, matches, and post-game. The roster shows
   the current game first; NPCs, bots, and duplicate entities never appear or get analyzed. A short
   match briefing names the players worth knowing about.
 - **SMPs and PvP servers:** add them to the list in Settings, or make a profile for one, and Vigil observes there by itself. A profile also says how a player is reported there:
-  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club, and PvPHQ are known already.
+  `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club, Cat PvP, and PvPHQ are known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
 - **Your matches, recorded if you want:** in 1.21.11 and later "Record every match" writes down what Vigil saw of each match. The files stay on your

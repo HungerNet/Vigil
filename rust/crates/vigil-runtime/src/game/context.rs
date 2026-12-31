@@ -2,6 +2,7 @@
 //! sidebar scoreboard every 500 ms.
 
 use super::class_finder::find_class;
+use super::greeting::named_opponent;
 use super::jvm::jstring_to_utf8;
 use super::mc::{modern, resolve_field_flex};
 use super::minecraft_util::{lower_ascii, strip_minecraft_formatting, trim};
@@ -32,6 +33,10 @@ pub struct ContextDetector {
     over_until: f64,
     /// Where the player was in the frame before.
     stood: Option<[f64; 3]>,
+    /// Who else is in this world, on a server for matches.
+    company: Company,
+    /// Whom the player fights in a duel, and whether the server named them.
+    opponent: Option<(Vec<u8>, bool)>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,14 +50,26 @@ enum Fight {
     Over,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Company {
+    #[default]
+    Nobody,
+    /// One other player, since then (ms).
+    One(f64),
+    /// More than one were seen: a lobby, or a match of many.
+    More,
+}
+
+/// A lobby shows its second player much sooner (ms) after the first one: within half a second, in recordings of PvP Club.
+const ALONE_WITH_ONE: f64 = 1_000.0;
 /// The last hits of a match are still seen for so long (ms).
 const LAST_HITS: f64 = 5_000.0;
 /// Nobody gets so far (blocks) between two frames, but by being sent to another arena or the lobby.
 const SENT_AWAY: f64 = 200.0;
 
-/// The words of a server (Minemen Club) at the start of a match. (A player's line has their name before it.)
+/// The words of a server (Minemen Club, Cat PvP) at the start of a match. (A player's line has their name before it.)
 fn says_start(line: &[u8]) -> bool {
-    trim(line) == b"Match started!"
+    trim(line) == b"Match started!" || named_opponent(line).is_some()
 }
 
 fn says_end(line: &[u8]) -> bool {
@@ -86,9 +103,15 @@ impl ContextDetector {
         if self.left { (GameContext::Unknown, b"") } else { (self.context, &self.detail) }
     }
     /// The same on a server whose sidebar may say anything. There a match, for the checks, goes from the server's word or the first hit between
-    /// two players to the server's word, to where the player is sent far away, or to the change of the world.
-    pub fn anywhere(&mut self, frame: &WorldFrame, bodies: &[(i32, Body)]) -> (GameContext, &[u8]) {
+    /// two players to the server's word, to where the player is sent far away, or to the change of the world. On a server for matches (`pvp`)
+    /// it already starts when the player is alone with one other in a new world: that is a duel.
+    pub fn anywhere(&mut self, frame: &WorldFrame, bodies: &[(i32, Body)], pvp: bool) -> (GameContext, &[u8]) {
         let before = self.fight;
+        if pvp && let Some(other) = self.alone_with_one(frame).filter(|_| self.fight == Fight::None) {
+            self.opponent.get_or_insert((other, false));
+            self.fight = Fight::On;
+            log::write(b"runtime", b"context: alone with an opponent");
+        }
         let stands = frame.players.iter().find(|p| p.is_local).map(|p| p.pos);
         let far = |a: [f64; 3], b: [f64; 3]| (a[0] - b[0]).hypot(a[2] - b[2]) > SENT_AWAY;
         if before == Fight::On && self.stood.zip(stands).is_some_and(|(a, b)| far(a, b)) {
@@ -101,6 +124,9 @@ impl ContextDetector {
         }
         let mut now = self.fight;
         for line in &frame.chat {
+            if let Some(name) = named_opponent(line).filter(|_| pvp) {
+                self.opponent = Some((name.to_vec(), true));
+            }
             if says_start(line) {
                 // (One that goes on already ends for a frame: this is another match.)
                 now = if before == Fight::On { Fight::Over } else { Fight::On };
@@ -119,6 +145,30 @@ impl ContextDetector {
             (known, _) => known,
         }
     }
+    /// A duel's opponent is no teammate, though a server (Cat PvP) gives both the same color.
+    pub fn no_teammate(&self, frame: &mut WorldFrame) {
+        let Some((name, _)) = &self.opponent else { return };
+        for p in frame.players.iter_mut().filter(|p| !p.is_local && p.name.eq_ignore_ascii_case(name)) {
+            p.is_teammate = false;
+        }
+    }
+    /// The only other player in this world, once they have been that for long enough.
+    fn alone_with_one(&mut self, frame: &WorldFrame) -> Option<Vec<u8>> {
+        let mut others = frame.players.iter().filter(|p| !p.is_local && uuid_version_of(&p.uuid) != 2);
+        let (first, more) = (others.next(), others.next().is_some());
+        if more {
+            // (The first may have been a teammate.)
+            self.opponent.take_if(|(_, named)| !*named);
+        }
+        self.company = match (self.company, usize::from(first.is_some()) + usize::from(more)) {
+            (Company::More, _) | (_, 2..) => Company::More,
+            (_, 0) => Company::Nobody,
+            (Company::One(since), _) => Company::One(since),
+            (Company::Nobody, _) => Company::One(frame.time_ms),
+        };
+        let long = matches!(self.company, Company::One(since) if frame.time_ms - since >= ALONE_WITH_ONE);
+        first.filter(|_| long).map(|p| p.name.clone())
+    }
     fn end_fight(&mut self, now_ms: f64, why: &[u8]) {
         self.fight = Fight::Over;
         self.over_until = now_ms + LAST_HITS;
@@ -132,6 +182,8 @@ impl ContextDetector {
         self.fight = Fight::None;
         self.over_until = 0.0;
         self.stood = None;
+        self.company = Company::Nobody;
+        self.opponent = None;
         self.left = true;
     }
     /// Whether the sidebar is to be read now.
@@ -401,12 +453,12 @@ mod tests {
                 .map(|p| (p.entity_id, vigil_detection::body::of_1_8_9(p)))
                 .map(|(id, body)| (id, if id == 1 { Body { hurt_by, ..body } } else { body }))
                 .collect();
-            let first = d.anywhere(&frame, &bodies).0;
+            let first = d.anywhere(&frame, &bodies, false).0;
             // It stays so while nobody fights, up to the next world.
             frame.players[0].hurt_time = 0;
-            assert_eq!(d.anywhere(&frame, &[]), (first, &b"FACTIONS"[..]));
+            assert_eq!(d.anywhere(&frame, &[], false), (first, &b"FACTIONS"[..]));
             d.world_changed();
-            assert_ne!(d.anywhere(&frame, &[]).0, GameContext::InGame);
+            assert_ne!(d.anywhere(&frame, &[], false).0, GameContext::InGame);
             first
         };
         use GameContext::{InGame, Lobby, Pregame, Unknown};
@@ -439,7 +491,7 @@ mod tests {
             let mut frame = WorldFrame { time_ms: ms, players: vec![person(1), person(2)], ..WorldFrame::default() };
             frame.chat.extend((!line.is_empty()).then(|| line.into()));
             let body = Body { hurt_by: HurtBy::Melee(2), ..vigil_detection::body::of_1_8_9(&frame.players[0]) };
-            d.anywhere(&frame, &[(1, body)]).0
+            d.anywhere(&frame, &[(1, body)], false).0
         };
         assert_eq!(at(0.0, 0.0, false, ""), Unknown);
         assert_eq!(at(1e3, 9e3, false, "Casual Match\n \u{25cf} Map: Coral"), Unknown);
@@ -459,6 +511,76 @@ mod tests {
         assert_eq!(at(30e3, 0.0, true, ""), InGame, "a fight without a word");
     }
 
+    /// PvP Club, as a player recorded it: every duel has a world of its own, and nothing is said when it starts.
+    #[test]
+    fn a_duel_starts_when_the_opponent_is_there() {
+        use GameContext::{InGame, Lobby, Unknown};
+        let mut d = ContextDetector::default();
+        let at = |d: &mut ContextDetector, ms: f64, others: i32, pvp: bool, line: &str| {
+            let person = |id: i32| PlayerFrame {
+                entity_id: id,
+                uuid: "00000000-0000-4000-8000-000000000001".into(),
+                is_local: id == 0,
+                ..PlayerFrame::default()
+            };
+            let mut frame =
+                WorldFrame { time_ms: ms, players: (0..=others).map(person).collect(), ..WorldFrame::default() };
+            frame.chat.extend((!line.is_empty()).then(|| line.into()));
+            d.anywhere(&frame, &[], pvp).0
+        };
+        // The lobby: its players appear one after the other, and leave.
+        for (ms, others) in [(0.0, 0), (200.0, 1), (400.0, 4), (1e3, 20), (5e3, 1), (9e3, 1)] {
+            assert_eq!(at(&mut d, ms, others, true, ""), Unknown);
+        }
+        d.world_changed();
+        assert_eq!(at(&mut d, 10e3, 0, true, ""), Unknown);
+        assert_eq!(at(&mut d, 12e3, 1, true, ""), Unknown);
+        assert_eq!(at(&mut d, 13e3, 1, true, ""), InGame);
+        assert_eq!(at(&mut d, 40e3, 0, true, "\n\u{1f5e1} Quill won the round! (0 - 1)\n"), InGame, "a round");
+        assert_eq!(at(&mut d, 60e3, 1, true, "\n Match Complete \n\n\u{1f5e1} Quill won the round! (0 - 2)"), InGame);
+        assert_eq!(at(&mut d, 62e3, 1, true, ""), Lobby, "over, though the opponent is still there");
+        d.world_changed();
+        for ms in [70e3, 90e3] {
+            assert_eq!(at(&mut d, ms, 1, false, ""), Unknown, "two friends on any other server");
+        }
+    }
+
+    /// Cat PvP gives both players of a duel the same color.
+    #[test]
+    fn an_opponent_is_no_teammate() {
+        let mut d = ContextDetector::default();
+        let mut at = |ms: f64, others: &[&str], pvp: bool, line: &str| {
+            let person = |(id, name): (i32, &&str)| PlayerFrame {
+                entity_id: id,
+                name: name.as_bytes().to_vec(),
+                uuid: "00000000-0000-4000-8000-000000000001".into(),
+                is_local: id == 0,
+                is_teammate: id != 0,
+                ..PlayerFrame::default()
+            };
+            if ms == 0.0 {
+                d.world_changed();
+            }
+            let players = (0..).zip([&"Me"].into_iter().chain(others)).map(person).collect();
+            let mut frame = WorldFrame { time_ms: ms, players, ..WorldFrame::default() };
+            frame.chat.extend((!line.is_empty()).then(|| line.into()));
+            d.anywhere(&frame, &[], pvp);
+            d.no_teammate(&mut frame);
+            frame.players[1..].iter().map(|p| p.is_teammate).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            at(0.0, &["Quill", "Kestrel"], true, "Opponent: Quill \u{2139}"),
+            [false, true],
+            "the server names them"
+        );
+        assert_eq!(at(9e3, &["Quill", "Kestrel"], true, "Duel Results"), [false, true], "up to the next world");
+        assert_eq!(at(0.0, &["Quill"], true, ""), [true]);
+        assert_eq!(at(1e3, &["Quill"], true, ""), [false], "alone with them");
+        assert_eq!(at(2e3, &["Quill", "Kestrel"], true, ""), [true, true], "two against two: the teammate came first");
+        assert_eq!(at(0.0, &["Quill"], false, "Opponent: Quill"), [true]);
+        assert_eq!(at(9e3, &["Quill"], false, ""), [true], "any other server");
+    }
+
     /// By hand, with a recording of a real server: how its matches are told apart. `VIGIL_TRACE` in, `VIGIL_TRACE_OUT` the same with the context.
     #[test]
     #[ignore = "needs a recording"]
@@ -475,7 +597,11 @@ mod tests {
             }
             let (frame, bodies) = vigil_formats::trace::parse_frame_with(line).unwrap();
             let start = *began.get_or_insert(frame.time_ms);
-            let context = d.anywhere(&frame, &bodies).0;
+            if frame.world_changed {
+                d.world_changed();
+                tracker.on_world_changed();
+            }
+            let context = d.anywhere(&frame, &bodies, true).0;
             let u = tracker.on_frame(context, &frame.chat, frame.time_ms);
             if u.match_started || u.match_ended {
                 println!("{:7.1} {}", (frame.time_ms - start) / 1e3, if u.match_started { "starts" } else { "ends" });

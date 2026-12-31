@@ -5,7 +5,7 @@ use super::super::alerts::{
     ReportClick, alert_marks, build_alert_json, build_alert_legacy, build_reminder_json, chat_prefix,
 };
 use super::super::chat_language::{NickInfo, briefing_line, build_briefing, resolve_player};
-use super::super::greeting::{announces_last_second, announces_start};
+use super::super::greeting::{announces_last_second, announces_start, named_opponent};
 use super::super::mc::{play_sound, print_chat, print_json_chat, send_chat_message};
 use super::super::minecraft_util::{lower_ascii, trim};
 use super::super::presence::{self, Scene, Shares};
@@ -16,11 +16,13 @@ use crate::services::ServicesCaller;
 use crate::utilities::{self, ActivityKind};
 use vigil_detection::matchtracker::matches_game_end;
 use vigil_formats::servers::{Kind, reason_of, report_line};
-use vigil_formats::trace::GameContext;
+use vigil_formats::trace::WorldFrame;
 use vigil_jni::jni::{Jni, Obj};
 
 /// So many players the reminder names.
 const REMIND_AT_MOST: usize = 5;
+/// With more players around, the first hit of others is no beginning of the user's match.
+const MOST_IN_A_MATCH: usize = 10;
 
 impl Core {
     pub(super) fn read_chat(&mut self, env: &dyn Jni, mc: Obj, now: f64) {
@@ -52,15 +54,17 @@ impl Core {
         let wait = self.glhf_wait();
         if announces_last_second(line) {
             self.greeting.announced(wait.map(|wait| wait + 1000.0), now);
-        } else if !self.hypixel && announces_start(line) {
+        } else if !self.hypixel && (announces_start(line) || named_opponent(line).is_some()) {
             self.greeting.announced(wait, now);
         }
     }
 
     /// "glhf", if the match has just begun.
-    pub(super) fn greet(&mut self, env: &dyn Jni, mc: Obj, context: GameContext, now: f64) {
-        let (wait, pvp) = (self.glhf_wait(), !self.hypixel && self.servers.kind() == Kind::Pvp);
-        self.greeting.place(context, pvp, wait, now);
+    pub(super) fn greet(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
+        // (In a crowd the first hit is between others, as a rule: a lobby where people fight.)
+        let crowd = frame.players.len() > MOST_IN_A_MATCH;
+        let (wait, pvp) = (self.glhf_wait(), !self.hypixel && self.servers.kind() == Kind::Pvp && !crowd);
+        self.greeting.place(frame.context, pvp, wait, now);
         if self.greeting.due(now) && wait.is_some() {
             self.say(env, mc, ActivityKind::AutoGlhf, "utilities.autoGlhf.message", "glhf", "began");
         }

@@ -673,9 +673,10 @@ impl Runtime {
             } else if c.hypixel || !c.servers.are_wanted() && !crate::names::is_modern() {
                 c.context.of_this_world()
             } else {
-                c.context.anywhere(&frame, &bodies)
+                c.context.anywhere(&frame, &bodies, c.servers.kind() == Kind::Pvp)
             };
             (frame.context, frame.context_detail) = (context, detail.to_vec());
+            c.context.no_teammate(&mut frame);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
             if c.trace.active() {
@@ -702,7 +703,7 @@ impl Runtime {
             let caller = c.caller_set.then_some(&c.services as &dyn ServicesCaller);
             c.utilities.on_spawns(caller, &spawns, now);
             c.announce_match(env, mc);
-            c.greet(env, mc, frame.context, now);
+            c.greet(env, mc, &frame, now);
             c.after_the_match(env, mc, now);
             c.record_matches(now);
             c.record_film(env, mc, &frame, now);

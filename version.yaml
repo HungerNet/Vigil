@@ -1,43 +1,33 @@
 run: true
-version: '1.0-alpha.14'
+version: '1.0-alpha.15'
 description: |
-  **Easier to find**
-  - Matches: **Watch in Minecraft** plays a recorded match again, in your own game
-  - Settings: a field that finds a setting. The search begins with what is wanted often
-
-  **Sounds and looks**
-  - Alerts have their own volume, and a card in Settings › Sounds lets you try every sound
-  - Nine more accent colors
-  - The logo is drawn right, and no more bars while a theme changes
-
-  **Replays in Minecraft**
-  - Pearls, arrows, and wind charges fly smoothly
-  - The buttons are clearer: green is playing, red is paused
+  **Checks**
+  - **Reach** notices a little extra reach over many hits. It learns how late each player sees others and measures their hits by that
+  - **HitFlick**, a new check in beta: the view turns away for the moment of a hit and comes back, hit after hit
+  - A slow or unstable connection leaves less Reach evidence on honest players
 
   **Auto GG and Auto GLHF**
-  - Both are said at once. A wait of your own is kept
-  - More ways in which servers announce the end of a match are recognised
+  - They no longer wait for the first hit: a duel begins once you are alone with your opponent
+  - The end of a match on PvP Club and Cat PvP is recognised
 
-  **Servers and files**
-  - Matches on Minemen Club and PvPHQ are recognised
-  - Clearer names: replays end in `.vreplay`, check recordings in `.vcheck`, and developer recordings in `.vdev`. Your older files are renamed by themselves
-
-  **Good to know**
-  - The checks judge as in 1.0-alpha.13
+  **Servers**
+  - Cat PvP has its own profile
+  - On PvP servers your opponent in a duel is no longer taken for a teammate
 
   **From 1.0-dev.66 or older, download this version yourself.** Those take an alpha for older than themselves and do not offer it
 
   **Still open**
-  - Pasting the file into an email was not tried in every mail program. If yours does not take it, use Save as a file and attach it
-  - Recording whole matches was tried in every version on Linux, in small test worlds. Not yet on big servers, nor in the game on Windows and macOS: tell us how it goes
-  - Auto GG and Auto GLHF were tried on a small test server only, and matches on Minemen Club and PvPHQ not yet on the real servers: tell us if something is late or missing
+  - Reach that is seldom used stays unnoticed: in our own 1.8.9 fights with up to 0.9 blocks more, few hits really were long
+  - HitFlick stayed silent on a very unstable connection
+  - Reach and HitFlick were not tried in new 1.21.11 fights
+  - The changes for PvP Club and Cat PvP were not tried on the real servers yet: tell us if something is late or missing
   - Vigil Inject for Linux and macOS was tried on GitHub's computers only
   - Checks marked Beta are on trial: tell us when one is wrong
 
   **Take one of these files**
-  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.14-windows.exe`
-  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.14-linux`
-  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.14-macos.dmg`
-  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.14.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
+  - **Vigil Inject** for Windows: `Vigil-Inject-1.0-alpha.15-windows.exe`
+  - **Vigil Inject** for Linux (x64): `Vigil-Inject-1.0-alpha.15-linux`
+  - **Vigil Inject** for macOS: `Vigil-Inject-1.0-alpha.15-macos.dmg`
+  - **Vigil Mod**, `Vigil-Mod-1.0-alpha.15.jar`: for the folder `mods` of Fabric, NeoForge, or Forge, on Windows, Linux, and macOS
 
-  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.14.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download
+  The other files are for Vigil itself: `Vigil.update` and `Vigil-Mod.update` tell installed copies of this version, `Vigil-1.0-alpha.15.exe` is the file for Windows under its old name for their updates, and `SHA256SUMS` is for checking a download

@@ -14,7 +14,7 @@
       "id": "reach",
       "indicators": [
         "distance",
-        "consistency"
+        "long"
       ]
     },
     {
@@ -114,6 +114,12 @@
       "id": "throwpot",
       "indicators": [
         "unseen"
+      ]
+    },
+    {
+      "id": "hitflick",
+      "indicators": [
+        "flick"
       ]
     }
   ]
