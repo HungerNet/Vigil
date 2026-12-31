@@ -10,6 +10,7 @@ use crate::game::sampler::BindingReport;
 use crate::log;
 use vigil_formats::json::{self, Value};
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Obj, jni_failed};
+use vigil_ui::sound::{GameNote, GameSound};
 
 bindings! {
     c"net/minecraft/client/Minecraft" {
@@ -148,12 +149,30 @@ bindings! {
     }
     c"net/minecraft/client/resources/sounds/SimpleSoundInstance" {
         class ui_sound;
-        static_method new_ui_sound = c"forUI" c"(Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;" [before V26_4];
+        static_method new_ui_sound = c"forUI" c"(Lnet/minecraft/sounds/SoundEvent;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;" [before V26_4];
         static_method new_ui_sound_at = c"forUI" c"(Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;" [since V26_4];
     }
     c"net/minecraft/sounds/SoundEvents" {
+        value button = c"UI_BUTTON_CLICK" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
+        value button_holder = c"UI_BUTTON_CLICK" c"Lnet/minecraft/core/Holder;" [since V26_4];
+        value harp = c"NOTE_BLOCK_HARP" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
+        value harp_holder = c"NOTE_BLOCK_HARP" c"Lnet/minecraft/core/Holder;" [since V26_4];
+        value bass = c"NOTE_BLOCK_BASS" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
+        value bass_holder = c"NOTE_BLOCK_BASS" c"Lnet/minecraft/core/Holder;" [since V26_4];
+        value hat = c"NOTE_BLOCK_HAT" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
+        value hat_holder = c"NOTE_BLOCK_HAT" c"Lnet/minecraft/core/Holder;" [since V26_4];
         value pling = c"NOTE_BLOCK_PLING" c"Lnet/minecraft/core/Holder$Reference;" [before V26_4];
         value pling_holder = c"NOTE_BLOCK_PLING" c"Lnet/minecraft/core/Holder;" [since V26_4];
+        value chest_open = c"CHEST_OPEN" c"Lnet/minecraft/sounds/SoundEvent;";
+        value chest_close = c"CHEST_CLOSE" c"Lnet/minecraft/sounds/SoundEvent;";
+        value orb = c"EXPERIENCE_ORB_PICKUP" c"Lnet/minecraft/sounds/SoundEvent;";
+        value level_up = c"PLAYER_LEVELUP" c"Lnet/minecraft/sounds/SoundEvent;";
+        value pop = c"ITEM_PICKUP" c"Lnet/minecraft/sounds/SoundEvent;";
+    }
+    c"net/minecraft/core/Holder" {
+        class holder;
+        method held_sound = c"value" c"()Ljava/lang/Object;";
+        static_method hold_sound = c"direct" c"(Ljava/lang/Object;)Lnet/minecraft/core/Holder;" [since V26_4];
     }
     c"java/util/Collection" {
         method to_array = c"toArray" c"()[Ljava/lang/Object;";
@@ -455,20 +474,42 @@ impl Client {
         });
     }
 
-    /// The sound of an alert.
-    pub fn play_pling(&self, env: &dyn Jni, mc: Obj, pitch: f32) {
+    /// One of the game's own sounds, as its menus play them: heard the same wherever the player is.
+    pub fn play_sound(&self, env: &dyn Jni, mc: Obj, note: GameNote) {
         let d = &self.ids;
-        // Since 26.4 it is told how loud: as loud as the game's own were until then.
-        let (new, given) = if d.new_ui_sound_at.is_null() {
-            (d.new_ui_sound, &[Arg::L(d.pling), Arg::F(pitch)][..])
-        } else {
-            (d.new_ui_sound_at, &[Arg::L(d.pling_holder), Arg::F(pitch), Arg::F(0.25)][..])
+        // Some of them the game keeps in a holder. Until 26.4 it plays what is in one, since then only a holder.
+        let (held, bare) = match note.sound {
+            GameSound::Button => ([d.button, d.button_holder], Obj::NULL),
+            GameSound::Harp => ([d.harp, d.harp_holder], Obj::NULL),
+            GameSound::Bass => ([d.bass, d.bass_holder], Obj::NULL),
+            GameSound::Hat => ([d.hat, d.hat_holder], Obj::NULL),
+            GameSound::Pling => ([d.pling, d.pling_holder], Obj::NULL),
+            GameSound::ChestOpen => ([Obj::NULL; 2], d.chest_open),
+            GameSound::ChestClose => ([Obj::NULL; 2], d.chest_close),
+            GameSound::Orb => ([Obj::NULL; 2], d.orb),
+            GameSound::LevelUp => ([Obj::NULL; 2], d.level_up),
+            GameSound::Pop => ([Obj::NULL; 2], d.pop),
         };
-        if d.ui_sound.is_null() || new.is_null() || (d.pling.is_null() && d.pling_holder.is_null()) {
+        let held = held.into_iter().find(|o| !o.is_null()).unwrap_or(Obj::NULL);
+        let new = if d.new_ui_sound_at.is_null() { d.new_ui_sound } else { d.new_ui_sound_at };
+        if d.ui_sound.is_null() || new.is_null() || (held.is_null() && bare.is_null()) {
             return;
         }
         framed(env, 8, || {
-            let sound = env.call_static_object_method(d.ui_sound, new, given);
+            let what = if d.new_ui_sound_at.is_null() {
+                if held.is_null() { bare } else { object(env, held, d.held_sound, &[]) }
+            } else if !held.is_null() {
+                held
+            } else if d.holder.is_null() || d.hold_sound.is_null() {
+                Obj::NULL
+            } else {
+                env.call_static_object_method(d.holder, d.hold_sound, &[Arg::L(bare)])
+            };
+            if jni_failed(env) || what.is_null() {
+                return Obj::NULL;
+            }
+            let given = [Arg::L(what), Arg::F(note.pitch), Arg::F(note.volume)];
+            let sound = env.call_static_object_method(d.ui_sound, new, &given);
             if !jni_failed(env) && !sound.is_null() {
                 object(env, object(env, mc, d.sounds, &[]), d.play, &[Arg::L(sound)]);
             }

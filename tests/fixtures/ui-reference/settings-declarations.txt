@@ -1085,13 +1085,13 @@ alerts.chat	type=0	label=Chat alerts	group=Alerts	advanced=0	deferred=0	def=1	te
 	tooltip=A chat line for each detection. Hover it for the evidence.
 	warning=
 alerts.clickReport	type=0	label=Click to report	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Clicking a chat alert reports the player: /wdr on Hypixel, /report elsewhere. Off: it opens them in Vigil.
+	tooltip=Clicking a chat alert reports the player. Off: it opens them in Vigil.
 	warning=
-alerts.sound	type=0	label=Alert sound	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=A note from Minecraft for each detection.
+alerts.tone	type=3	label=Detection sound	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Off|Note|Alert sounds|Both	warnWhen=0	warningAtDefault=0
+	tooltip=When somebody is flagged. The note is Minecraft's.
 	warning=
 alerts.toast	type=0	label=On-screen notifications	group=On screen	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=A card for each detection. Press the menu key while it is visible to open that player.
+	tooltip=A card for each detection. The menu key opens that player.
 	warning=
 highlight.enabled	type=0	label=Suspect Highlight	group=Suspect Highlight	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Outlines suspicious players. Only you see it.
@@ -1103,7 +1103,7 @@ highlight.confirmed	type=0	label=Highlight confirmed players	group=Suspect Highl
 	tooltip=Outline players you confirmed, whatever the suspicion.
 	warning=
 highlight.markers	type=0	label=Over-head markers	group=Suspect Highlight	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=A small marker above them: ◇ elevated, ◆ high, ▲ critical, or your verdict.
+	tooltip=A small marker above them: ◇ elevated, ◆ high, ▲ critical.
 	warning=
 highlight.thickness	type=1	label=Outline width	group=Suspect Highlight	advanced=0	deferred=0	def=2	textDef=	range=1,6,1,0,px	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Line width of the outline.
@@ -1124,16 +1124,16 @@ servers.own	type=5	label=Your server profiles	group=Your servers	advanced=0	defe
 	tooltip=Servers with a name of their own: whether it is an SMP or a server for PvP, how people fight there, and its addresses.
 	warning=
 general.compatibility	type=0	label=Look up what Vigil works with	group=Updates	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Gets the list of supported games and clients from GitHub once a day.
+	tooltip=Gets the list of supported games from GitHub once a day.
 	warning=
 discord.presence	type=0	label=Show Vigil on Discord	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Your Discord profile shows that you play with Vigil, your Minecraft version, and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.
+	tooltip=Your Discord profile shows that you play with Vigil. Needs the Discord app.
 	warning=
 discord.game	type=0	label=Server and game	group=Discord	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Adds where you play, such as “Hypixel · Bed Wars”. Servers Vigil does not know are just “a server”.
+	tooltip=Adds where you play, such as “Hypixel · Bed Wars”.
 	warning=
 discord.numbers	type=0	label=Numbers of the match	group=Discord	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How many players Vigil watches in your match, and how many it flagged. No names.
+	tooltip=How many players Vigil watches and flagged. No names.
 	warning=
 diagnostics.recordTape	type=0	label=Developer recording	group=	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Record the runtime's boundary to the folder developer recordings (at most 10 minutes or 256 MB; contains names and chat). Read at start.
@@ -1142,7 +1142,7 @@ ui.theme	type=3	label=Theme	group=Appearance	advanced=0	deferred=0	def=0	textDef
 	tooltip=The overall look of Vigil.
 	warning=
 ui.accent	type=3	label=Accent	group=Appearance	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Theme|Iris|Gold|Mint|Coral|Violet|Sky|Teal|Lime|Lemon|Orange|Red|Rose|Pink|Blue|Silver	warnWhen=0	warningAtDefault=0
-	tooltip=Accent color used for focus, selection, and charts. "Theme" keeps each theme's own signature color.
+	tooltip=The color of buttons, selections, and charts.
 	warning=
 ui.scale	type=2	label=Interface scale	group=Appearance	advanced=0	deferred=1	def=1	textDef=	range=0.5,2,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Limited by the size of the game window.
@@ -1157,21 +1157,21 @@ ui.focusRing	type=3	label=Keyboard focus ring	group=Accessibility	advanced=0	def
 	tooltip=Marks the control you reached with Tab.
 	warning=
 ui.sounds	type=3	label=Interface sounds	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Off|On	warnWhen=0	warningAtDefault=0
-	tooltip=Quiet sounds for alerts, the match briefing, saved profiles, and errors.
+	tooltip=In the menu, and for messages.
 	warning=
-ui.clickSounds	type=0	label=Click sounds	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Buttons, switches, and sliders in the menu, and opening and closing it.
+ui.clickSounds	type=0	label=Clicks in the menu	group=Sounds	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=Buttons, switches, sliders, and opening and closing it.
 	warning=
-ui.soundPack	type=3	label=Sounds for touches	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=0	warningAtDefault=0
-	tooltip=Clicks, switches, sliders, opening, and closing. Choosing one plays it.
+ui.soundPack	type=3	label=Click sounds	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble|Minecraft|Note Block	warnWhen=0	warningAtDefault=0
+	tooltip=Choosing one plays it. Minecraft and Note Block are the game's own.
 	warning=
-ui.alertSoundPack	type=3	label=Sounds for alerts	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Same as touches|Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble	warnWhen=0	warningAtDefault=0
-	tooltip=Alerts and messages. Choosing one plays it.
+ui.alertSoundPack	type=3	label=Alert sounds	group=Sounds	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Same as clicks|Soft|Velvet|Wood|Felt|Marimba|Dusk|Tap|Hush|Ember|Feather|Pebble|Minecraft|Note Block	warnWhen=0	warningAtDefault=0
+	tooltip=For alerts and messages. Choosing one plays it.
 	warning=
-ui.soundVolume	type=2	label=Volume of touches	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+ui.soundVolume	type=2	label=Click volume	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Compared to your system volume.
 	warning=
-ui.alertSoundVolume	type=2	label=Volume of alerts	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
+ui.alertSoundVolume	type=2	label=Alert volume	group=Sounds	advanced=0	deferred=0	def=0.5	textDef=	range=0.050000000000000003,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Compared to your system volume.
 	warning=
 ui.blur	type=2	label=Backdrop blur	group=Appearance	advanced=0	deferred=0	def=1	textDef=	range=0,3,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
@@ -1196,10 +1196,13 @@ ui.cardY	type=2	label=Place on screen	group=	advanced=0	deferred=0	def=0	textDef
 	tooltip=Set by dragging in “Move the overlay”.
 	warning=
 ui.toastSize	type=3	label=Notification size	group=On screen	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=Compact|Detailed	warnWhen=0	warningAtDefault=0
-	tooltip=Compact: who, which check, and why. Detailed: also the confidence of the last minute.
+	tooltip=Detailed adds the last minute as a graph.
 	warning=
 alerts.briefing	type=3	label=Match briefing	group=Alerts	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=Off|On screen|Screen and chat	warnWhen=0	warningAtDefault=0
-	tooltip=Who to look out for when a match starts: confirmed, watched, flagged before, or nicked.
+	tooltip=Lists players to look out for when a match starts.
+	warning=
+utilities.matchSummary	type=0	label=Match summary	group=Alerts	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
+	tooltip=A card after each match: who was flagged, and whom you reported.
 	warning=
 ui.menuKey	type=4	label=Open Vigil	group=Keybinds	advanced=0	deferred=0	def=161	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Also opens the player of a notification. /vigil in chat works too.
@@ -1232,7 +1235,7 @@ ui.custom.surfaceHue	type=2	label=Surface hue	group=Theme editor	advanced=0	defe
 	tooltip=Which color that is, counted from the accent's hue: 0° is the same, 180° the opposite one.
 	warning=
 ui.custom.surfaceLight	type=2	label=Surface brightness	group=Theme editor	advanced=0	deferred=0	def=0	textDef=	range=-1,1,0.050000000000000003,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Darker or lighter windows and cards than those of the theme you started from.
+	tooltip=How dark or light windows and cards are.
 	warning=
 ui.custom.contrast	type=2	label=Contrast	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0.80000000000000004,1.3999999999999999,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Strength of borders and secondary text.
@@ -1247,10 +1250,10 @@ ui.custom.shadow	type=2	label=Shadows	group=Theme editor	advanced=0	deferred=0	d
 	tooltip=How strongly windows and cards stand out from what is behind them.
 	warning=
 ui.custom.dim	type=2	label=Backdrop dim	group=Theme editor	advanced=0	deferred=0	def=1	textDef=	range=0,1.5,0.050000000000000003,2,x	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How much the game behind Vigil is darkened, or brightened in a light theme.
+	tooltip=How much the game behind Vigil is darkened.
 	warning=
 data.replays	type=0	label=Evidence replays	group=Replays	advanced=0	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Keeps the seconds around each piece of evidence to watch again. Uses up to 32 MB of memory.
+	tooltip=Keeps the seconds around evidence. Uses up to 32 MB of memory.
 	warning=
 data.replayBefore	type=2	label=Seconds before evidence	group=Replays	advanced=0	deferred=0	def=10	textDef=	range=3,30,1,0, s	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Longer replays take more memory, so fewer are kept.
@@ -1262,7 +1265,7 @@ data.matches	type=0	label=Match history	group=Data	advanced=0	deferred=0	def=1	t
 	tooltip=Your last 500 matches: server, length, and who was flagged.
 	warning=
 utilities.autoWho	type=0	label=Auto Who	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Sends /who as soon as a game starts so you see everyone in the lobby.
+	tooltip=Sends /who when a game starts, to see who is in it.
 	warning=
 utilities.autoWho.delay	type=1	label=Delay	group=Utilities	advanced=1	deferred=0	def=400	textDef=	range=0,3000,50,0,ms	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Wait this long after the game-start message before sending /who.
@@ -1271,7 +1274,7 @@ utilities.autoWho.key	type=4	label=Toggle Auto Who	group=Utilities	advanced=1	de
 	tooltip=Keyboard shortcut that turns Auto Who on or off.
 	warning=
 utilities.fastBuy	type=0	label=Fast Buy	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).
+	tooltip=Makes a left click in the Quick Buy menu buy at once.
 	warning=
 utilities.fastBuy.key	type=4	label=Toggle Fast Buy	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Keyboard shortcut that turns Fast Buy on or off.
@@ -1292,13 +1295,13 @@ utilities.announce	type=0	label=Announce in chat	group=Utilities	advanced=0	defe
 	tooltip=Print utility results (parties found, /who sent) as a Vigil chat line. Results always appear on the Utilities page.
 	warning=
 utilities.autoGlhf	type=0	label=Auto GLHF	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Says “glhf” once when a match begins, not when you join one late.
+	tooltip=Says “glhf” when a match begins.
 	warning=
 utilities.autoGlhf.message	type=5	label=Message	group=Utilities	advanced=1	deferred=0	def=0	textDef=glhf	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=On Hypixel it goes to everybody (/achat).
 	warning=
 utilities.autoGlhf.wait	type=1	label=Wait	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,5000,100,0,ms	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How long after the match begins it is said. If you have left the match by then, it is not.
+	tooltip=How long after the match begins.
 	warning=
 utilities.autoGlhf.key	type=4	label=Toggle Auto GLHF	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Keyboard shortcut that turns Auto GLHF on or off.
@@ -1310,16 +1313,13 @@ utilities.autoGg.message	type=5	label=Message	group=Utilities	advanced=1	deferre
 	tooltip=On Hypixel it goes to everybody (/achat).
 	warning=
 utilities.autoGg.wait	type=1	label=Wait	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,5000,100,0,ms	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=How long after the announcement it is said. If you are back in the lobby by then, it is not.
+	tooltip=How long after the match ends.
 	warning=
 utilities.autoGg.key	type=4	label=Toggle Auto GG	group=Utilities	advanced=1	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Keyboard shortcut that turns Auto GG on or off.
 	warning=
-utilities.matchSummary	type=0	label=Match summary	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Shows a card after each match: how long it was, who was flagged, and which of them you reported.
-	warning=
 utilities.reportReminder	type=0	label=Report reminder	group=Utilities	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=After a match, lists in chat the players you confirmed but have not reported yet. Click a name to report them.
+	tooltip=Lists the players you confirmed but have not reported after a match. Click one to report them.
 	warning=
 identity.skinDenick	type=0	label=Skin denicker	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Recognises nicked players and identifies the account that owns their skin. Looking up an owner contacts Mojang's public profile service.
@@ -1331,7 +1331,7 @@ identity.numberDenick	type=0	label=Number denicker	group=Identity	advanced=0	def
 	tooltip=Works on Hypixel only: uses the lifetime counters Bed Wars announces ("final #23,835", "bed #21,362") to find candidate accounts for nicked players. Requires your own Bordic API key.
 	warning=
 identity.bordicKey	type=5	label=Bordic API key	group=Identity	advanced=0	deferred=0	def=0	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
-	tooltip=Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.
+	tooltip=Your key for the number denicker. Sent only to Bordic.
 	warning=
 identity.announce	type=0	label=Announce in chat	group=Identity	advanced=1	deferred=0	def=1	textDef=	range=0,1,0,2,	choices=	warnWhen=0	warningAtDefault=0
 	tooltip=Print a Vigil chat line when a nicked player is identified.

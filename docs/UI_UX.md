@@ -17,7 +17,7 @@ through the window-procedure hook.
 | Motion | `vigil-ui/src/anim.rs` | Springs with sub-stepping, curated easing curves, Full/Reduced/Off |
 | Themes | `vigil-ui/src/theme.rs` | Nine themes, accent choices, and one theme of the user's own, which a line of text can hold (`vigil-theme …`) |
 | No bands | `vigil-ui/src/dither.rs` | The window's background passes through few steps of brightness, each a visible stripe. Its pixels are mixed from two neighbouring steps instead, and a faint grain hides the steps of the blur |
-| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in eleven packs, one for touches and one for alerts, each with its volume; off until the user wants them. What happened out of view is never cut off by a click. On Windows `sys/wave.rs` plays them and writes into `vigil.log` how that went |
+| Sounds | `vigil-ui/src/sound.rs` | Made by calculation, in eleven packs, one for touches and one for alerts, each with its volume; off until the user wants them. Two more packs, Minecraft and Note Block, have the game play its own sounds. What happened out of view is never cut off by a click. On Windows `sys/wave.rs` plays them and writes into `vigil.log` how that went |
 | Widgets | `vigil-ui/src/widgets` | Immediate-mode controls with retained animation state; setting rows generated from the registry |
 | Shell & pages | `vigil-app/src/app.rs`, `pages` | Navigation rail, transitions, toasts, nine pages |
 
@@ -32,11 +32,11 @@ Layout is in density-independent units; the scale follows the window height and 
 | **Players** | Everyone seen, and a profile each: Summary (confidence over the session, what drives it, the strongest evidence in plain words), Evidence (timeline, observations, the reasoning behind each, and a replay of the seconds around it), Behavior, Identity |
 | **Records** | Marked players, saved profiles, exports, and imports |
 | **Matches** | Past matches, each with **Watch in Minecraft** if its replay was saved: the server, the length, who was flagged, whom you confirmed or reported, and the evidence as it was; and for each server how often somebody is flagged |
-| **Replays** | Every replay that is kept: those of this session, and those in the profiles of past matches and in saved ones. The list on the left, the replay on the right. Full matches: those that the game itself plays again |
-| **Checks** | The checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
-| **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the match summary, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker |
-| **Settings** | Tabs under headings, and a field that finds a setting in all of them. Detection: General, Servers, Players. Alerts: Alerts, On screen, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Replays, Data, Storage, Recordings. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
-| **Status** | Whether Vigil runs correctly, part by part; the diagnostics report |
+| **Replays** | Every replay that is kept: in two tabs. Matches: those that the game itself plays again, to rename and to keep. Clips: the seconds around evidence, of this session, of past matches, and of saved profiles. The list on the left, the replay on the right |
+| **Checks** | One sensitivity for all checks (it asks before it replaces values of the user's own), whether those in beta alert, and the checks by category, each with a switch; how it works, its sensitivity, its indicators, the advanced settings on demand |
+| **Utilities** | Two tabs. Every server: Auto GLHF, Auto GG, the report reminder, the skin denicker. Hypixel: Auto Who, Fast Buy (1.8.9 only), the party detectors, the number denicker. What is off shows only what it does |
+| **Settings** | Tabs under headings, and a field that finds a setting in all of them. Detection: General, Servers, Players. Alerts: Alerts, Suspect Highlight, Sounds. Menu: Appearance, Accessibility, Keybinds. Data: Recordings, Data. More: Discord, Updates, Advanced (everything a player need not know, with one button that resets it), About |
+| **Status** | Whether Vigil runs correctly, and what is wrong if it does not. Part by part under "Details" |
 | **Help** | Something is wrong, or a cheater was missed: what is needed goes into one file and an email is begun |
 
 ## The first start
@@ -115,11 +115,11 @@ automatically on light surfaces to keep contrast.
 
 - **Alerts** on the screen, three at most. Compact (the default): who, which check, and why, in two lines; one line below them names
   the key and the player it opens. Detailed: the confidence of the last minute as well. The corner and the time are settings,
-  and "Move the overlay" (Settings → On screen, `vigil-app/src/overlay_editor.rs`) puts them, and the cards about a match, anywhere. A place is a share of the free room, so it fits every size of the window.
+  and "Move the overlay" (Settings → Alerts, `vigil-app/src/overlay_editor.rs`) puts them, and the cards about a match, anywhere. A place is a share of the free room, so it fits every size of the window.
 - **Chat alert**: `[Vigil] Name · Check 82%`; hover shows the evidence; click reports the player (or
   opens them in Vigil when *Click to report* is off). A report is the server's command: `/wdr <player>` on Hypixel, `/report <player>` elsewhere, or what
   the server's profile says; one with `<reason>` in it asks for the reason first.
-- **After a match** (Utilities, off until turned on): a card with its length, who was flagged, and whom you reported; and in chat, a line to
+- **After a match** (Settings → Alerts and Utilities, off until turned on): a card with its length, who was flagged, and whom you reported; and in chat, a line to
   click for each player you confirmed but have not reported.
 - **Suspect Highlight**: outlines players above the threshold in world space, colored from
   amber to red by suspicion, with an optional faint tinted volume.

@@ -242,8 +242,8 @@ net/minecraft/client/renderer/texture/TextureManager net/minecraft/client/render
   getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture; getTexture getTexture getTexture - -
   getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/TextureHandle; - - - getTexture getTexture
 net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance net/minecraft/client/resources/sounds/SimpleSoundInstance
-  forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; forUI forUI forUI - -
   forUI (Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; - - - forUI forUI
+  forUI (Lnet/minecraft/sounds/SoundEvent;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; forUI forUI forUI - -
 net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance net/minecraft/client/resources/sounds/SoundInstance
 net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult net/minecraft/client/sounds/SoundEngine$PlayResult
 net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager net/minecraft/client/sounds/SoundManager
@@ -257,6 +257,7 @@ net/minecraft/core/ClientAsset$Texture net/minecraft/core/ClientAsset$Texture ne
   texturePath ()Lnet/minecraft/resources/Identifier; texturePath texturePath texturePath texturePath texturePath
 net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry net/minecraft/core/DefaultedRegistry
 net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder net/minecraft/core/Holder
+  direct (Ljava/lang/Object;)Lnet/minecraft/core/Holder; - - - direct direct
   getRegisteredName ()Ljava/lang/String; getRegisteredName getRegisteredName getRegisteredName getRegisteredName getRegisteredName
   value ()Ljava/lang/Object; value value value value value
 net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference net/minecraft/core/Holder$Reference
@@ -333,9 +334,23 @@ net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/B
   getId ()I getId getId getId getId getId
   getPos ()Lnet/minecraft/core/BlockPos; getPos getPos getPos getPos getPos
   getProgress ()I getProgress getProgress getProgress getProgress getProgress
+net/minecraft/sounds/SoundEvent net/minecraft/sounds/SoundEvent net/minecraft/sounds/SoundEvent net/minecraft/sounds/SoundEvent net/minecraft/sounds/SoundEvent net/minecraft/sounds/SoundEvent
 net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents
+  CHEST_CLOSE Lnet/minecraft/sounds/SoundEvent; CHEST_CLOSE CHEST_CLOSE CHEST_CLOSE CHEST_CLOSE CHEST_CLOSE
+  CHEST_OPEN Lnet/minecraft/sounds/SoundEvent; CHEST_OPEN CHEST_OPEN CHEST_OPEN CHEST_OPEN CHEST_OPEN
+  EXPERIENCE_ORB_PICKUP Lnet/minecraft/sounds/SoundEvent; EXPERIENCE_ORB_PICKUP EXPERIENCE_ORB_PICKUP EXPERIENCE_ORB_PICKUP EXPERIENCE_ORB_PICKUP EXPERIENCE_ORB_PICKUP
+  ITEM_PICKUP Lnet/minecraft/sounds/SoundEvent; ITEM_PICKUP ITEM_PICKUP ITEM_PICKUP ITEM_PICKUP ITEM_PICKUP
+  NOTE_BLOCK_BASS Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_BASS NOTE_BLOCK_BASS NOTE_BLOCK_BASS - -
+  NOTE_BLOCK_BASS Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_BASS NOTE_BLOCK_BASS
+  NOTE_BLOCK_HARP Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_HARP NOTE_BLOCK_HARP NOTE_BLOCK_HARP - -
+  NOTE_BLOCK_HARP Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_HARP NOTE_BLOCK_HARP
+  NOTE_BLOCK_HAT Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_HAT NOTE_BLOCK_HAT NOTE_BLOCK_HAT - -
+  NOTE_BLOCK_HAT Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_HAT NOTE_BLOCK_HAT
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_PLING NOTE_BLOCK_PLING NOTE_BLOCK_PLING - -
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
+  PLAYER_LEVELUP Lnet/minecraft/sounds/SoundEvent; PLAYER_LEVELUP PLAYER_LEVELUP PLAYER_LEVELUP PLAYER_LEVELUP PLAYER_LEVELUP
+  UI_BUTTON_CLICK Lnet/minecraft/core/Holder$Reference; UI_BUTTON_CLICK UI_BUTTON_CLICK UI_BUTTON_CLICK - -
+  UI_BUTTON_CLICK Lnet/minecraft/core/Holder; - - - UI_BUTTON_CLICK UI_BUTTON_CLICK
 net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage
   getRaw ()[J getRaw getRaw getRaw getRaw getRaw
 net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop

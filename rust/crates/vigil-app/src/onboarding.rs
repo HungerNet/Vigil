@@ -6,7 +6,6 @@
 //! 3. The user's choices: which alerts, where, how sensitive, the beta checks, which theme.
 //! 4. The helpers, new versions of the mod, and what goes online.
 
-use vigil_detection::check::Check;
 use vigil_detection::session::ConfidencePoint;
 use vigil_ui::anim::{ease, motion, motion_level};
 use vigil_ui::cpp::{clampi, maxf, minf};
@@ -22,7 +21,7 @@ use vigil_ui::widgets::{
 use crate::common::{beta, checks_running, key_label, set_beta, sparkline};
 use crate::host::{self, NullHost};
 use crate::hud::{AlertCard, Places, draw_alert_card, toast_rect};
-use crate::pages::checks::{apply_preset, setting_for};
+use crate::pages::checks::{apply_preset, common_preset};
 use crate::pages::settings::reveal_setting;
 use crate::state::{AppState, Ctx, Page, lh, tw, txt, txta};
 use crate::suspicion::{HaloStyle, PlayerMarks, player_halo, suspicion_label};
@@ -541,14 +540,6 @@ fn named_toggle(ctx: &mut Ctx<'_>, key: &str, x: f32, y: f32, name: &str) -> f32
     46.0 + txt(ui, ty::BODY, x + 46.0, y + 2.0, name, if on { t.text } else { t.text_muted })
 }
 
-/// The preset all checks have in common, or -1.
-fn common_preset(ctx: &Ctx<'_>) -> i32 {
-    let of = |c: &Check| setting_for(ctx, c.base.preset_param()).map(|i| ctx.settings.get(i).i());
-    let mut all = ctx.e.checks().iter().filter_map(of);
-    let Some(first) = all.next() else { return -1 };
-    if (0..=2).contains(&first) && all.all(|p| p == first) { first } else { -1 }
-}
-
 /// The switch for the beta checks; returns the height it took. `all`: every check is one, so that without it nobody is ever reported.
 fn beta_choice(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32, on: bool, all: bool) -> f32 {
     let ui = &mut *ctx.ui;
@@ -605,7 +596,7 @@ fn choices(ctx: &mut Ctx<'_>, x: f32, y0: f32, w: f32) -> f32 {
     let mut ax = cx;
     ax += named_toggle(ctx, "alerts.toast", ax, y, "On the screen") + 26.0;
     ax += named_toggle(ctx, "alerts.chat", ax, y, "In chat") + 26.0;
-    named_toggle(ctx, "alerts.sound", ax, y, "With a sound");
+    named_toggle(ctx, "alerts.tone", ax, y, "With a sound");
     y += 46.0;
 
     // Where they appear: four small screens.

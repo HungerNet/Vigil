@@ -55,6 +55,8 @@ net/minecraft/client/Minecraft ave net/minecraft/class_1600
   theWorld Lnet/minecraft/client/multiplayer/WorldClient; f field_71441_e field_3803
   timer Lnet/minecraft/util/Timer; Y field_71428_T field_3778
 net/minecraft/client/audio/ISound bpj net/minecraft/class_1900
+net/minecraft/client/audio/ISound$AttenuationType bpj$a net/minecraft/class_1900$class_1901
+  NONE Lnet/minecraft/client/audio/ISound$AttenuationType; a NONE field_8162
 net/minecraft/client/audio/PositionedSoundRecord bpf net/minecraft/class_1895
   create (Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147673_a method_7051
   create (Lnet/minecraft/util/ResourceLocation;F)Lnet/minecraft/client/audio/PositionedSoundRecord; a func_147674_a method_7052

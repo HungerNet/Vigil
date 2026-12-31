@@ -215,7 +215,7 @@ net/minecraft/client/renderer/texture/AbstractTexture ikz net/minecraft/class_10
 net/minecraft/client/renderer/texture/TextureManager ilr net/minecraft/class_1060
   getTexture (Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture; b method_4619
 net/minecraft/client/resources/sounds/SimpleSoundInstance iph net/minecraft/class_1109
-  forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; a method_47978
+  forUI (Lnet/minecraft/sounds/SoundEvent;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance; a method_4757
 net/minecraft/client/resources/sounds/SoundInstance ipm net/minecraft/class_1113
 net/minecraft/client/sounds/SoundEngine$PlayResult iqo$b net/minecraft/class_1140$class_11518
 net/minecraft/client/sounds/SoundManager iqr net/minecraft/class_1144
@@ -300,8 +300,18 @@ net/minecraft/server/level/BlockDestructionProgress awe net/minecraft/class_3191
   getId ()I a method_34868
   getPos ()Lnet/minecraft/core/BlockPos; b method_13991
   getProgress ()I c method_13988
+net/minecraft/sounds/SoundEvent bcz net/minecraft/class_3414
 net/minecraft/sounds/SoundEvents bda net/minecraft/class_3417
+  CHEST_CLOSE Lnet/minecraft/sounds/SoundEvent; fp field_14823
+  CHEST_OPEN Lnet/minecraft/sounds/SoundEvent; fr field_14982
+  EXPERIENCE_ORB_PICKUP Lnet/minecraft/sounds/SoundEvent; kp field_14627
+  ITEM_PICKUP Lnet/minecraft/sounds/SoundEvent; pG field_15197
+  NOTE_BLOCK_BASS Lnet/minecraft/core/Holder$Reference; uv field_14624
+  NOTE_BLOCK_HARP Lnet/minecraft/core/Holder$Reference; uA field_15114
+  NOTE_BLOCK_HAT Lnet/minecraft/core/Holder$Reference; uB field_15204
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; uC field_14622
+  PLAYER_LEVELUP Lnet/minecraft/sounds/SoundEvent; xc field_14709
+  UI_BUTTON_CLICK Lnet/minecraft/core/Holder$Reference; DJ field_15015
 net/minecraft/util/BitStorage beq net/minecraft/class_6490
   getRaw ()[J a method_15212
 net/minecraft/util/thread/BlockableEventLoop cbr net/minecraft/class_1255

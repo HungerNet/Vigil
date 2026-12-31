@@ -118,7 +118,7 @@ fn editor(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let made = derive_custom_theme(&custom);
     let c = Rect::new(x, y, w, 336.0);
     card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "YOUR THEME", "you see each change at once");
+    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "YOUR THEME", "");
     let (left, top) = (c.x + 22.0, c.y + 46.0);
     let field_w = minf(270.0, w * 0.46);
     let field = Rect::new(left, top, field_w, FIELD);
@@ -166,7 +166,7 @@ fn editor(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     }
     let ratio = contrast_ratio(&made.accent, &made.surface);
     let (icon, tone, words) = if ratio >= 3.0 {
-        (Icon::Check, t.sev_clear, "This accent stands out well on your cards.")
+        (Icon::Check, t.sev_clear, "Easy to see on your cards.")
     } else {
         (
             Icon::Warning,
@@ -186,7 +186,7 @@ fn editor(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let about = if ctx.ui.time < ctx.state.theme_note_until {
         ctx.state.theme_note
     } else {
-        "Copy it to keep this theme or give it to a friend; paste one here to use it."
+        "Copy it to share this theme, or paste one here."
     };
     txta(ctx.ui, ty::SMALL, left + 100.0, yy + 15.5, about, t.text_muted, Align::Left, c.r() - 122.0 - left);
     let (copy, usual) = ("Copy", "Start over");
@@ -282,18 +282,7 @@ fn theme_tile(ctx: &mut Ctx<'_>, th: &Theme, rc: Rect, sel: bool, id: Id) -> boo
         })
         .collect();
     ui.r.polyline(&spark, 1.4, th.accent, false);
-    txt(ui, ty::BODY_STRONG, rc.x + 12.0, rc.b() - 54.0, th.name, th.text);
-    ui.fonts.draw_wrapped(
-        &mut ui.r,
-        &ty::CAPTION,
-        rc.x + 12.0,
-        rc.b() - 36.0,
-        rc.w - 20.0,
-        th.description,
-        th.text_muted,
-        0.0,
-        2,
-    );
+    txt(ui, ty::BODY_STRONG, rc.x + 12.0, rc.b() - 28.0, th.name, th.text);
     ui.r.round_rect_stroke(
         rc,
         12.0,
@@ -320,7 +309,7 @@ pub fn draw(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     // Where five are too narrow for what they say, four.
     let cols = if (w - 36.0 - gap * 4.0) / 5.0 < 100.0 { 4 } else { 5 };
     let cw = (w - 36.0 - gap * (cols - 1) as f32) / cols as f32;
-    let ch = 136.0f32;
+    let ch = 112.0f32;
     let tiles = custom_index + 1;
     let rows = (tiles + cols - 1) / cols;
     // The accents, in as many lines as they need.

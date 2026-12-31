@@ -72,10 +72,13 @@ pub enum Pack {
     Ember,
     Feather,
     Pebble,
+    /// The game's own sounds, played by the game ([`GameNote`]).
+    Minecraft,
+    NoteBlock,
 }
 
 impl Pack {
-    pub const ALL: [Pack; 11] = [
+    pub const ALL: [Pack; 13] = [
         Pack::Soft,
         Pack::Velvet,
         Pack::Wood,
@@ -87,10 +90,55 @@ impl Pack {
         Pack::Ember,
         Pack::Feather,
         Pack::Pebble,
+        Pack::Minecraft,
+        Pack::NoteBlock,
     ];
     /// As the settings list them.
-    pub const NAMES: [&'static str; 11] =
-        ["Soft", "Velvet", "Wood", "Felt", "Marimba", "Dusk", "Tap", "Hush", "Ember", "Feather", "Pebble"];
+    pub const NAMES: [&'static str; 13] = [
+        "Soft",
+        "Velvet",
+        "Wood",
+        "Felt",
+        "Marimba",
+        "Dusk",
+        "Tap",
+        "Hush",
+        "Ember",
+        "Feather",
+        "Pebble",
+        "Minecraft",
+        "Note Block",
+    ];
+
+    /// What the game plays for this sound: nothing for a pack that Vigil makes itself.
+    pub fn of_the_game(self, s: Sound) -> &'static [(GameSound, f32, f32)] {
+        use GameSound::{Bass, Button, ChestClose, ChestOpen, Harp, Hat, LevelUp, Orb, Pling, Pop};
+        match (self, s) {
+            (Pack::Minecraft, Sound::Notify) => &[(Orb, 1.0, 0.6)],
+            (Pack::Minecraft, Sound::Briefing) => &[(Pop, 0.8, 0.8)],
+            (Pack::Minecraft, Sound::Confirm) => &[(LevelUp, 1.3, 0.5)],
+            (Pack::Minecraft, Sound::Saved) => &[(Orb, 1.6, 0.4)],
+            (Pack::Minecraft, Sound::Error) => &[(Bass, 0.7, 0.8)],
+            (Pack::Minecraft, Sound::Click) => &[(Button, 1.0, 0.5)],
+            (Pack::Minecraft, Sound::On) => &[(Button, 1.2, 0.5)],
+            (Pack::Minecraft, Sound::Off) => &[(Button, 0.85, 0.5)],
+            (Pack::Minecraft, Sound::Tick) => &[(Button, 1.9, 0.15)],
+            (Pack::Minecraft, Sound::Open) => &[(ChestOpen, 1.0, 0.4)],
+            (Pack::Minecraft, Sound::Close) => &[(ChestClose, 1.0, 0.4)],
+            (Pack::NoteBlock, Sound::Notify) => &[(Pling, 1.6, 0.5)],
+            (Pack::NoteBlock, Sound::Briefing) => &[(Pling, 0.8, 0.4), (Pling, 1.2, 0.4)],
+            (Pack::NoteBlock, Sound::Confirm) => &[(Harp, 1.0, 0.5), (Harp, 1.26, 0.5), (Harp, 1.5, 0.5)],
+            (Pack::NoteBlock, Sound::Saved) => &[(Harp, 2.0, 0.5)],
+            (Pack::NoteBlock, Sound::Error) => &[(Bass, 0.7, 0.8)],
+            (Pack::NoteBlock, Sound::Click) => &[(Harp, 1.2, 0.35)],
+            (Pack::NoteBlock, Sound::On) => &[(Harp, 1.5, 0.35)],
+            (Pack::NoteBlock, Sound::Off) => &[(Harp, 1.0, 0.35)],
+            (Pack::NoteBlock, Sound::Tick) => &[(Hat, 1.6, 0.2)],
+            (Pack::NoteBlock, Sound::Open) => &[(Harp, 0.75, 0.35), (Harp, 1.12, 0.35)],
+            (Pack::NoteBlock, Sound::Close) => &[(Harp, 0.56, 0.35), (Harp, 0.84, 0.35)],
+            _ => &[],
+        }
+    }
 
     pub fn of(choice: i32) -> Pack {
         Pack::ALL[choice.clamp(0, Pack::ALL.len() as i32 - 1) as usize]
@@ -109,6 +157,9 @@ impl Pack {
         let round = |cut, room, level| Some(Round { cut, room, level });
         match self {
             Pack::Soft => even(&[[1.0, 1.0, 1.0], [2.0, 0.18, 1.0], [3.0, 0.06, 1.0]]),
+            // (Where no game plays them.)
+            Pack::Minecraft => Pack::Wood.timbre(),
+            Pack::NoteBlock => Pack::Marimba.timbre(),
             Pack::Wood => Timbre {
                 attack: 0.001,
                 pitch: 0.62,
@@ -207,6 +258,54 @@ impl Pack {
             },
         }
     }
+}
+
+/// A sound that Minecraft has, in every version that Vigil knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GameSound {
+    Button,
+    ChestOpen,
+    ChestClose,
+    Orb,
+    LevelUp,
+    Pop,
+    Harp,
+    Bass,
+    Hat,
+    Pling,
+}
+
+impl GameSound {
+    pub const ALL: [GameSound; 10] = [
+        GameSound::Button,
+        GameSound::ChestOpen,
+        GameSound::ChestClose,
+        GameSound::Orb,
+        GameSound::LevelUp,
+        GameSound::Pop,
+        GameSound::Harp,
+        GameSound::Bass,
+        GameSound::Hat,
+        GameSound::Pling,
+    ];
+}
+
+/// One sound for the game to play. Its own volume settings count, too.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GameNote {
+    pub sound: GameSound,
+    pub pitch: f32,
+    pub volume: f32,
+}
+
+/// Whether a game takes them, and what waits for it: the game plays on its own thread, 15 ms later at the most.
+static GAME_PLAYS: AtomicBool = AtomicBool::new(false);
+static FOR_THE_GAME: Mutex<Vec<GameNote>> = Mutex::new(Vec::new());
+
+/// What the game is to play now. Whoever asks plays them.
+pub fn take_game_notes() -> Vec<GameNote> {
+    GAME_PLAYS.store(true, Ordering::Relaxed);
+    std::mem::take(&mut *FOR_THE_GAME.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 struct Timbre {
@@ -432,17 +531,25 @@ struct Cache {
 }
 
 impl Cache {
-    /// What is to be played now, if anything.
-    fn next(&mut self, s: Sound, pack: Pack, volume: f32, now: Instant) -> Option<Arc<[u8]>> {
+    /// Whether it may be heard now.
+    fn due(&mut self, s: Sound, now: Instant) -> bool {
         if s.is_touch() && self.telling_until.is_some_and(|end| now < end) {
-            return None;
+            return false;
         }
         if s == Sound::Tick {
             // A slider that is dragged: a ripple, no buzzing.
             if self.ticked.is_some_and(|at| now.saturating_duration_since(at) < Duration::from_millis(45)) {
-                return None;
+                return false;
             }
             self.ticked = Some(now);
+        }
+        true
+    }
+
+    /// What is to be played now, if anything.
+    fn next(&mut self, s: Sound, pack: Pack, volume: f32, now: Instant) -> Option<Arc<[u8]>> {
+        if !self.due(s, now) {
+            return None;
         }
         let of = &mut self.of[usize::from(s.is_touch())];
         if *of != Some((pack, volume.to_bits())) {
@@ -467,8 +574,27 @@ pub fn play_sound(s: Sound, enabled: bool, pack: Pack, volume: f32) {
         return;
     }
     let next = {
-        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        cache.get_or_insert_with(Cache::default).next(s, pack, volume, Instant::now())
+        let (mut cache, now) = (CACHE.lock().unwrap_or_else(|e| e.into_inner()), Instant::now());
+        let cache = cache.get_or_insert_with(Cache::default);
+        let notes = pack.of_the_game(s);
+        if !notes.is_empty() && GAME_PLAYS.load(Ordering::Relaxed) {
+            if cache.due(s, now) {
+                if !s.is_touch() {
+                    cache.telling_until = Some(now + Duration::from_millis(400));
+                }
+                let mut waiting = FOR_THE_GAME.lock().unwrap_or_else(|e| e.into_inner());
+                // (A game that stands still does not play everything at once afterwards.)
+                if waiting.len() < 8 {
+                    waiting.extend(notes.iter().map(|&(sound, pitch, loud)| GameNote {
+                        sound,
+                        pitch,
+                        volume: loud * clampf(volume, 0.0, 1.0),
+                    }));
+                }
+            }
+            return;
+        }
+        cache.next(s, pack, volume, now)
     };
     if let Some(wav) = next {
         report(&format!("{s:?} of {pack:?} at volume {volume:.2}, {} bytes", wav.len()));
@@ -520,12 +646,26 @@ mod tests {
     }
 
     #[test]
+    fn the_games_packs_have_every_sound() {
+        for pack in [Pack::Minecraft, Pack::NoteBlock] {
+            for s in Sound::ALL {
+                let notes = pack.of_the_game(s);
+                assert!(!notes.is_empty(), "{s:?} of {pack:?}");
+                // (The game plays no other pitch.)
+                assert!(notes.iter().all(|n| (0.5..=2.0).contains(&n.1) && n.2 > 0.0 && n.2 <= 1.0), "{s:?}");
+            }
+        }
+        assert_eq!((Pack::of(11), Pack::of(12)), (Pack::Minecraft, Pack::NoteBlock));
+    }
+
+    #[test]
     fn every_pack_is_heard_and_has_its_own_sounds() {
         let samples = |wav: &[u8]| -> Vec<i32> {
             wav[44..].chunks_exact(2).map(|b| i32::from(i16::from_le_bytes([b[0], b[1]]))).collect()
         };
+        let own = Pack::ALL.iter().filter(|p| p.of_the_game(Sound::Click).is_empty());
         for s in Sound::ALL {
-            let all: Vec<Vec<i32>> = Pack::ALL.iter().map(|p| samples(&synthesize_sound(s, *p, 1.0))).collect();
+            let all: Vec<Vec<i32>> = own.clone().map(|p| samples(&synthesize_sound(s, *p, 1.0))).collect();
             for (i, one) in all.iter().enumerate() {
                 let peak = one.iter().map(|x| x.abs()).max().unwrap() as f32 / 32767.0;
                 let level = s.level() * Pack::ALL[i].timbre().round.map_or(1.0, |r| r.level);

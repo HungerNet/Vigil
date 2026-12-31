@@ -30,7 +30,8 @@ use crate::match_summary::Follower;
 use crate::records::RecordsService;
 use crate::settings::{ConfigCache, Settings};
 use crate::state::{
-    AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, play_sample, s, tw, txt, txta,
+    AppState, Ctx, MarkEdit, Overlay, PAGE_COUNT, Page, ProfileTab, lh, play, play_detection, play_sample, s, tw, txt,
+    txta,
 };
 use crate::suspicion::build_briefing;
 use crate::{common, discord_offer, onboarding, overlay_editor, pages, search, suspicion};
@@ -40,7 +41,7 @@ struct RailItem {
     group: Option<&'static str>,
 }
 
-const RAIL: [RailItem; 9] = [
+const RAIL: [RailItem; 10] = [
     RailItem { page: Page::Overview, group: Some("MONITOR") },
     RailItem { page: Page::Players, group: Some("INVESTIGATE") },
     RailItem { page: Page::Records, group: None },
@@ -49,6 +50,7 @@ const RAIL: [RailItem; 9] = [
     RailItem { page: Page::Checks, group: Some("CONFIGURE") },
     RailItem { page: Page::Utilities, group: None },
     RailItem { page: Page::Settings, group: None },
+    RailItem { page: Page::Status, group: Some("SYSTEM") },
     RailItem { page: Page::Help, group: None },
 ];
 
@@ -308,7 +310,7 @@ impl App {
             }
             if !self.shell.open && toasts {
                 self.hud.on_alert(a, self.ui.time);
-                play(&self.settings, Sound::Notify);
+                play_detection(&self.settings);
             }
         }
         let m = e.match_tracker();
@@ -885,8 +887,10 @@ impl App {
         };
         if let Some(rest) = option.strip_prefix("check=") {
             st.selected_check = num(rest);
+        } else if option == "status-details" {
+            self.state.status_details = true;
         } else if let Some(rest) = option.strip_prefix("replays-tab=") {
-            st.replays_tab = num(rest).clamp(0, 2);
+            st.replays_tab = num(rest).clamp(0, 1);
         } else if let Some(rest) = option.strip_prefix("utility-tab=") {
             st.utility_tab = num(rest).clamp(0, 1);
         } else if let Some(rest) = option.strip_prefix("scope=") {

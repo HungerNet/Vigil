@@ -204,7 +204,7 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `replays/*.vreplay` | The film recorder (`game/film_recorder`) | whole matches to watch again (`film/`), and beside the picture a `vigil-trace` with what the checks saw | Off by default; the oldest go when the room is full, but not those that were renamed or kept (`replay_files.rs`, `history/kept-replays.json`) |
 | `check recordings/*.vcheck` | Versions until 1.0-alpha.16 | `vigil-trace` format 1 | The one of a recorded match goes into its replay (`replay_convert.rs`); others stay. Help can still send them |
 | `developer recordings/*.vdev` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat, and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory, and the version (`secrets.rs`) |
-| `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
+| `diagnostics/*.txt` | Status → Diagnostics, in older versions | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
 | `shadow/services-difference-*.txt` | No longer written (the services' difference reports of the two-implementation releases, P6–P7A; old files are left alone) | plain text | Contain chat lines and names; the Bordic key is masked |
 | `logs/<channel>.log` | `log.rs` | text, 4 MB rotation | — |

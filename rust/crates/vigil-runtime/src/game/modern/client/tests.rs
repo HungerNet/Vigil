@@ -216,9 +216,11 @@ fn what_vigil_tells_is_the_same_under_all_names() {
             }
             assert!(!client.print_alert(java, mc, b"no JSON"));
 
-            client.play_pling(java, mc, 1.6);
-            let played = told();
-            assert_eq!((played.len(), played[0].0.as_str()), (1, "play"));
+            for sound in GameSound::ALL {
+                client.play_sound(java, mc, GameNote { sound, pitch: 1.6, volume: 0.25 });
+                let played = told();
+                assert_eq!((played.len(), played[0].0.as_str()), (1, "play"), "{naming:?}: {sound:?}");
+            }
             client.release(java);
             assert_eq!(java.0.kept.get(), 0, "{naming:?}");
         }
@@ -251,7 +253,9 @@ fn every_call_may_throw() {
             let alerted = client.print_alert(java, mc, &alert(true));
             let parts = ["setStyle", "withClickEvent", "withHoverEvent", "<init>"];
             assert_eq!(alerted, printed && !parts.contains(&throws), "{throws}");
-            client.play_pling(java, mc, 1.6);
+            for sound in [GameSound::Pling, GameSound::Orb] {
+                client.play_sound(java, mc, GameNote { sound, pitch: 1.6, volume: 0.25 });
+            }
             client.typed(java, client.screen(java, mc));
             assert!(!java.exception_check(), "{throws}");
             client.release(java);

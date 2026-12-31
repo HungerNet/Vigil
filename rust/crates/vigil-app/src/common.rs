@@ -431,6 +431,15 @@ pub struct Health {
     pub title: String,
     pub detail: String,
     pub issues: i32,
+    /// What is wrong, each in a few words.
+    pub problems: Vec<String>,
+}
+
+impl Health {
+    fn wrong(&mut self, what: &str) {
+        self.issues += 1;
+        self.problems.push(what.to_string());
+    }
 }
 
 pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
@@ -439,18 +448,18 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
     let rs = host::runtime_status(ctx.host);
     if rs.hosted {
         if !rs.present_hook {
-            h.issues += 1;
+            h.wrong("Render hook: not installed");
         }
         if !rs.input_hook {
-            h.issues += 1;
+            h.wrong("Input hook: missing");
         }
         if !rs.client_pump {
-            h.issues += 1;
+            h.wrong("Client pump: not running");
         }
         if rs.sampler_resolved {
             for s in &rs.signals {
                 if !s.available {
-                    h.issues += 1;
+                    h.wrong(&format!("{}: the game does not give it", s.name));
                 }
             }
         }

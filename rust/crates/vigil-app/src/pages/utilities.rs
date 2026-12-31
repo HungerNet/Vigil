@@ -95,12 +95,21 @@ fn kind_icon(k: ActivityKind) -> Icon {
     }
 }
 
+/// Whether the card shows the settings, too: while it is off only when somebody looks for one of them.
+fn is_open(ctx: &Ctx<'_>, u: &UtilityInfo) -> bool {
+    let sought = |i: &usize| ctx.settings.get(*i).key == ctx.state.focus_setting;
+    u.enabled.is_some_and(|i| ctx.settings.get(i).b()) || u.options.iter().flatten().any(sought)
+}
+
 /// As high as what is in it, at this width.
 fn card_height(ctx: &mut Ctx<'_>, u: &UtilityInfo, w: f32) -> f32 {
     let tip = u.enabled.map(|i| ctx.settings.get(i).tooltip.clone()).unwrap_or_default();
     let options: f32 = u.options.iter().flatten().map(|&i| setting_row_height(ctx.ui, ctx.settings, i, w - 30.0)).sum();
     let ui = &mut *ctx.ui;
     let tip_h = ui.fonts.wrap(&ty::SMALL, &tip, w - 40.0).len() as f32 * (lh(ui, ty::SMALL) + 3.0);
+    if !is_open(ctx, u) {
+        return 74.0 + tip_h + 14.0;
+    }
     74.0 + tip_h + 12.0 + if u.key.is_some() { 32.0 } else { 0.0 } + options + 48.0
 }
 
@@ -156,6 +165,10 @@ fn utility_card(ctx: &mut Ctx<'_>, u: &UtilityInfo, rc: Rect, live: &LiveState) 
         y += ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, rc.x + 20.0, y, rc.w - 40.0, &tip, t.text_muted, 3.0, 0)
             + 12.0;
     }
+    if !is_open(ctx, u) {
+        return rc.h;
+    }
+    let ui = &mut *ctx.ui;
     if let Some(k) = u.key {
         let code = ctx.settings.get(k).i();
         let kn = key_name(code);
@@ -218,7 +231,7 @@ fn identity_tool(ctx: &mut Ctx<'_>, hypixel: bool, live: &LiveState, x: f32, y: 
     let t = ctx.ui.th();
     let st = host::identity_stats(ctx.host);
     let mut y = y;
-    section_header(ctx.ui, x + 4.0, y, "IDENTITY TOOL", "only for nicked players");
+    section_header(ctx.ui, x + 4.0, y, "IDENTITY TOOL", "");
     y += 24.0;
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
     let enabled = k(ctx, if hypixel { "identity.numberDenick" } else { "identity.skinDenick" });
@@ -314,15 +327,10 @@ fn identity_tool(ctx: &mut Ctx<'_>, hypixel: bool, live: &LiveState, x: f32, y: 
 
 /// The tab that has this setting.
 pub fn tab_of(key: &str) -> i32 {
-    let everywhere = matches!(
-        key,
-        "identity.skinDenick"
-            | "identity.autoLookup"
-            | "identity.announce"
-            | "utilities.matchSummary"
-            | "utilities.reportReminder"
-    ) || key.starts_with("utilities.autoGg")
-        || key.starts_with("utilities.autoGlhf");
+    let everywhere =
+        matches!(key, "identity.skinDenick" | "identity.autoLookup" | "identity.announce" | "utilities.reportReminder")
+            || key.starts_with("utilities.autoGg")
+            || key.starts_with("utilities.autoGlhf");
     i32::from(!everywhere)
 }
 
@@ -346,7 +354,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
 }
 
-/// Auto GLHF and Auto GG beside each other, and beneath them the summary and the reminder.
+/// Auto GLHF and Auto GG beside each other, and beneath them the reminder.
 fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -> f32 {
     let k = |ctx: &Ctx<'_>, key: &str| ctx.settings.index_of(key);
     let glhf = UtilityInfo {
@@ -365,14 +373,6 @@ fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -
         key: k(ctx, "utilities.autoGg.key"),
         options: vec![k(ctx, "utilities.autoGg.message"), k(ctx, "utilities.autoGg.wait")],
     };
-    let summary = UtilityInfo {
-        kind: ActivityKind::MatchSummary,
-        icon: Icon::Evidence,
-        name: "Match summary",
-        enabled: k(ctx, "utilities.matchSummary"),
-        key: None,
-        options: vec![],
-    };
     let reminder = UtilityInfo {
         kind: ActivityKind::ReportReminder,
         icon: Icon::Report,
@@ -383,13 +383,13 @@ fn around_a_match(ctx: &mut Ctx<'_>, live: &LiveState, x: f32, y: f32, w: f32) -
     };
     let (gap, mut y) = (14.0, y);
     let half = (w - gap) * 0.5;
-    for (left, right) in [(&glhf, &gg), (&summary, &reminder)] {
-        let h = maxf(card_height(ctx, left, half), card_height(ctx, right, half));
-        utility_card(ctx, left, Rect::new(x, y, half, h), live);
-        utility_card(ctx, right, Rect::new(x + half + gap, y, half, h), live);
-        y += h + gap;
-    }
-    y
+    let h = maxf(card_height(ctx, &glhf, half), card_height(ctx, &gg, half));
+    utility_card(ctx, &glhf, Rect::new(x, y, half, h), live);
+    utility_card(ctx, &gg, Rect::new(x + half + gap, y, half, h), live);
+    y += h + gap;
+    let h = card_height(ctx, &reminder, w);
+    utility_card(ctx, &reminder, Rect::new(x, y, w, h), live);
+    y + h + gap
 }
 
 /// What only Hypixel has a use for: its Bed Wars helpers and the number denicker.

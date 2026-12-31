@@ -59,13 +59,13 @@ Everything is in `%LOCALAPPDATA%\Vigil` (on Linux: `~/.local/share/Vigil`; on ma
 | `Vigil-Inject.jar` | Vigil Inject's file on Linux; on macOS it is in `~/Library/Vigil`. Nothing about you |
 | `diagnostics` | Reports that you saved, which hold no player names, and the files that Help made for an email: they hold what you chose there. Logs and detections have players' names in them; recordings have none unless you want that, and never the chat or the server's address. Developer recordings and records go in as they are, with names, notes, and chat, only if you choose them; settings go in without your Bordic key. Beside a file with recordings is a list of who is who, for you alone. Vigil opens the email in your own mail program; nothing is sent before you send it |
 
-Replays, check recordings, evidence cards, and exported profiles can go to other folders: Settings → Storage. There they are in a folder `Vigil`.
+Replays, check recordings, evidence cards, and exported profiles can go to other folders: Settings → Data. There they are in a folder `Vigil`.
 
 Look into a file before you attach it to a public bug report. The diagnostics report is made for that.
 
 ## How to delete it
 
-Close the game and delete the folder, and the `Vigil` folders in the places you chose under Settings → Storage: nothing else deletes those. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
+Close the game and delete the folder, and the `Vigil` folders in the places you chose under Settings → Data: nothing else deletes those. Or, if you installed Vigil: remove it with the menu of its icon, in Windows' list of apps, or on Linux with a right click in the applications menu, and tick
 "Delete settings, records, and history too". The Vigil mod is removed by deleting its file from the folder `mods`. On Linux and macOS, if you wrote Vigil's line
 `-javaagent:…` into your launcher, take that out first: without the file the game does not start. Files that you put into `imports` yourself stay.
 

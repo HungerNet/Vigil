@@ -28,7 +28,7 @@ use super::class_finder::find_class;
 use super::context::ContextDetector;
 use super::greeting::Greeting;
 use super::jvm::globals;
-use super::mc::{offer_command, print_chat, somebody_is_there};
+use super::mc::{offer_command, play_sound, print_chat, somebody_is_there};
 use super::minecraft_util::{is_hypixel_server_active, read_minecraft_server_host, update_hypixel_server_whitelist};
 use super::modern::extras::Extras;
 use super::modern::highlight::Highlight;
@@ -483,7 +483,7 @@ impl Runtime {
                 &legacy,
                 &[
                     ("anticheat", "general.monitoring"),
-                    ("ac_flagsound", "alerts.sound"),
+                    ("ac_flagsound", "alerts.tone"),
                     ("ac_killaura", "checks.killaura.enabled"),
                     ("ac_bhop", "checks.bhop.enabled"),
                     ("ac_autoblock", "checks.autoblock.enabled"),
@@ -607,6 +607,9 @@ impl Runtime {
         if c.menu_used && now - c.menu_use_told >= 1000.0 {
             (c.menu_used, c.menu_use_told) = (false, now);
             somebody_is_there(env, mc);
+        }
+        for note in vigil_ui::sound::take_game_notes() {
+            play_sound(env, mc, note);
         }
         c.pumps_in_window += 1;
         c.update_rates(now);

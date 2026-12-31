@@ -200,7 +200,7 @@ What only a person can check, beside the tests above and GitHub's [real games](.
 
 | Tool | Where | Use it to |
 |---|---|---|
-| **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, what was found in the game, the engine, services, and changed settings. No names, keys, or notes. Paste it into the issue |
+| **Diagnostics report** | Help → Report, then Save as a file | Capture versions, hooks, what was found in the game, the engine, services, and changed settings. No names, keys, or notes. Paste it into the issue |
 | **Recording** | Replays → Record now, then Help → Recordings | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
 | **Runtime tape** | `"diagnostics.recordTape": true` in `config.json`, set with the game closed (Windows) | Record every call between Vigil and the game, for the first 10 minutes or 256 MB after each start; `vigil-runtime-harness replay` replays it. Holds names, chat, and server addresses: only for finding a fault in Vigil, never in public. Set it back afterwards |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log`, `vigil.log`, `runtime.log`, `detections.log` |

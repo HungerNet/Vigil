@@ -15,6 +15,12 @@ What is still to do, in this order. What is done: [the history](docs/ARCHITECTUR
 | C2 | AutoClicker for modern combat, NoSlow, and FastEat by the items' own times | **Done, without a new check**: NoSlow goes by them already; modern clicks look like a hand's, and those that wait for the weapon are TriggerBot's; FastEat works only on a server that is a 1.8, and waits for a recording of one |
 | C3 | Reach in newer versions: remember far hits for longer | Known how often honest players do it, from many more real matches |
 
+## Later
+
+* **AutoCart**: a check for TNT minecarts that are placed and lit by a program. It needs recordings of players who do it by hand.
+* A check for bridging, for hits through walls, for sprinting where nobody can, and for Fly in 1.8.9.
+* Clips to share: a few seconds of a match as a file of their own.
+
 ## Needs people
 
 * **Honest matches with "Beta checks" on**, one of them with Vigil Mod, and three to five on Hypixel with a modern version. If honest players stay clean, the checks there leave Beta; if not and it cannot be

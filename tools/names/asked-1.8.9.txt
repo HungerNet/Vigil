@@ -3,6 +3,7 @@
 net/minecraft/block/Block
 net/minecraft/block/state/IBlockState
 net/minecraft/client/Minecraft
+net/minecraft/client/audio/ISound$AttenuationType
 net/minecraft/client/audio/PositionedSoundRecord
 net/minecraft/client/entity/AbstractClientPlayer
 net/minecraft/client/entity/EntityOtherPlayerMP
@@ -229,6 +230,7 @@ onGround Z
 onGuiClosed ()V
 otherPlayerMPPitch D
 partialBlockProgress I
+NONE Lnet/minecraft/client/audio/ISound$AttenuationType;
 playSound (Lnet/minecraft/client/audio/ISound;)V
 playerController Lnet/minecraft/client/multiplayer/PlayerControllerMP;
 playerEntities Ljava/util/List;

@@ -390,9 +390,10 @@ impl Fake {
                 }
                 "greedyString" => V::L(self.the("com/mojang/brigadier/arguments/StringArgumentType")),
                 "literal" => V::L(self.component(&self.text_of(given(0)))),
+                "direct" => V::L(self.add("net/minecraft/core/Holder", &[("value", V::L(given(0)))])),
                 "forUI" => {
                     let class = "net/minecraft/client/resources/sounds/SimpleSoundInstance";
-                    let (Arg::F(pitch), None | Some(Arg::F(0.25))) = (args[1], args.get(2)) else { panic!("{args:?}") };
+                    let (Arg::F(pitch), Some(Arg::F(0.25))) = (args[1], args.get(2)) else { panic!("{args:?}") };
                     V::L(self.add(class, &[("sound", V::L(given(0))), ("pitch", V::F(pitch))]))
                 }
                 "isKeyDown" => {
@@ -552,7 +553,16 @@ impl Jni for Fake {
         assert_eq!(c.0 - CLASS, f.0 / 1000, "{name}");
         let of = |t: &Thing| t.values.contains_key(&format!("static {name}"));
         let known = self.things.borrow().iter().position(of);
-        known.map_or_else(|| self.add("java/lang/String", &[(&format!("static {name}"), V::Z(true))]), |k| Obj(k + 1))
+        // (Some sounds the game keeps in a holder.)
+        let class = match name.as_str() {
+            n if n.starts_with("NOTE_BLOCK_") || n == "UI_BUTTON_CLICK" => "net/minecraft/core/Holder",
+            _ => "java/lang/String",
+        };
+        if let Some(k) = known {
+            return Obj(k + 1);
+        }
+        let held = self.add("java/lang/String", &[]);
+        self.add(class, &[(&format!("static {name}"), V::Z(true)), ("value", V::L(held))])
     }
     fn new_object(&self, c: Obj, m: Mid, a: &[Arg]) -> Obj {
         assert!(!self.pending.get(), "a call with an exception pending");

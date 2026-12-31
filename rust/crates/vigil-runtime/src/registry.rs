@@ -159,7 +159,8 @@ pub struct Settings {
 }
 
 /// Settings that earlier versions had and that say nothing to this one. The next save leaves them out of the file.
-const GONE: [&[u8]; 16] = [
+const GONE: [&[u8]; 17] = [
+    b"alerts.sound",
     b"data.recordMatches",
     b"data.recordMinutes",
     b"data.recordRoom",
@@ -384,6 +385,17 @@ impl Settings {
         {
             self.set(i, 1.0);
         }
+        // (A detection had two sounds with a switch each. Whoever has not chosen yet hears what they heard.)
+        let saved = root.get("settings");
+        let (note, own) = (saved.get("alerts.sound"), saved.get("ui.sounds"));
+        if !saved.get("alerts.tone").is_number()
+            && (note.is_bool() || own.is_number())
+            && let Some(i) = self.index("alerts.tone")
+        {
+            let note = !note.is_bool() || note.as_bool();
+            let own = own.is_number() && own.as_number() != 0.0;
+            self.set(i, f64::from(u8::from(note) + 2 * u8::from(own)));
+        }
         self.dirty = false;
         self.revision += 1;
         let mut line = format!("config: loaded {applied} values from ").into_bytes();
@@ -563,6 +575,38 @@ mod tests {
         assert!(!after(r#"{"settings":{"data.recordMatches":false}}"#).0);
         let folder = after(r#"{"settings":{"storage.traces":"D:\\x"}}"#).1;
         assert_eq!(folder.as_deref(), Some(&b"D:\\x"[..]), "the older recordings are still found");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `alerts.tone`: 0 off, 1 the note, 2 Vigil's own sounds, 3 both.
+    #[test]
+    fn the_sound_of_a_detection_stays_as_it_was() {
+        let dir = std::env::temp_dir().join(format!("vigil-runtime-tone-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let after = |text: &str| {
+            let mut s = Settings::new(b"test");
+            let of = |max| SettingRange { max, ..Default::default() };
+            s.add_int("ui.sounds", "", 0, of(2.0), "");
+            let tone = s.add_int("alerts.tone", "", 1, of(3.0), "");
+            std::fs::write(&path, text).unwrap();
+            s.set_path(&path);
+            assert!(s.load());
+            s.get(tone).value
+        };
+        for (note, own, tone) in [("false", 0, 0.0), ("true", 0, 1.0), ("false", 1, 2.0), ("true", 2, 3.0)] {
+            assert_eq!(
+                after(&format!(r#"{{"settings":{{"alerts.sound":{note},"ui.sounds":{own}}}}}"#)),
+                tone,
+                "{note} {own}"
+            );
+        }
+        assert_eq!(
+            after(r#"{"settings":{"alerts.sound":true,"ui.sounds":2,"alerts.tone":0}}"#),
+            0.0,
+            "somebody chose that"
+        );
+        assert_eq!(after(r#"{"settings":{}}"#), 1.0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

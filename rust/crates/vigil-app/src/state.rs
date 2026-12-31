@@ -151,9 +151,11 @@ pub struct AppState {
     /// The file of the kept profile that is open; empty: none.
     pub match_profile: String,
 
-    // Replays: 0 those of now, 1 the kept ones; and the file of the kept profile that is open.
+    /// Status: whether more than the problems is shown.
+    pub status_details: bool,
+
+    // Replays: 0 the matches, 1 the clips; and the match that is chosen.
     pub replays_tab: i32,
-    pub replays_file: String,
     pub replays_match: String,
     /// The replay that is being renamed, and what was typed.
     pub replays_rename: Option<(String, String)>,
@@ -192,9 +194,7 @@ pub struct AppState {
     pub onboarding_step: i32,
     pub onboarding_step_at: f64,
 
-    // Status → Diagnostics: the last action's note.
-    pub diag_note: String,
-    pub diag_note_at: f64,
+    // Help: what was done last.
     pub record_note: &'static str,
     pub record_note_at: f64,
     /// Whether the next copy of a recording keeps the players' names. Asked anew after each start of the game.
@@ -288,8 +288,8 @@ impl Default for AppState {
             selected_match: 0.0,
             selected_server: String::new(),
             match_profile: String::new(),
+            status_details: false,
             replays_tab: 0,
-            replays_file: String::new(),
             replays_match: String::new(),
             replays_rename: None,
             selected_check: 0,
@@ -311,8 +311,6 @@ impl Default for AppState {
             onboarding_open: false,
             onboarding_step: 0,
             onboarding_step_at: 0.0,
-            diag_note: String::new(),
-            diag_note_at: -100.0,
             record_note: "",
             record_note_at: -100.0,
             copy_names: false,
@@ -533,12 +531,18 @@ pub fn play(settings: &Settings, snd: Sound) {
     play_if(settings, snd, on("ui.sounds") && (!snd.is_touch() || on("ui.clickSounds")));
 }
 
-/// What a pack that was just chosen is like, the one for touches or the one for alerts: heard with the sounds off, too.
+/// A detection sounds as its own setting says, whether or not the menu has sounds.
+pub fn play_detection(settings: &Settings) {
+    let tone = settings.find("alerts.tone").map_or(0, |s| s.i());
+    play_if(settings, Sound::Notify, matches!(tone, 2 | 3));
+}
+
+/// What a pack that was just chosen is like, the one for clicks or the one for alerts: heard with the sounds off, too.
 pub fn play_sample(settings: &Settings, touch: bool) {
     play_if(settings, if touch { Sound::On } else { Sound::Notify }, true);
 }
 
-/// The pack of this sound. For alerts the first choice is the one that touches have.
+/// The pack of this sound. For alerts the first choice is the one that clicks have.
 pub fn pack_for(settings: &Settings, snd: Sound) -> Pack {
     let chosen = |key: &str| settings.find(key).map_or(0, |s| s.i());
     match chosen("ui.alertSoundPack") {

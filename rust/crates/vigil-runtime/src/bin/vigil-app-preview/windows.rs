@@ -1146,6 +1146,7 @@ pub fn main() -> ExitCode {
         register_combat_setting(&mut p.settings);
     }
     register_film_settings(&mut p.settings);
+    register_trial_setting(&mut p.settings);
     register_storage_settings(&mut p.settings);
     register_interface_settings(&mut p.settings);
     if place_of(&o.game).by_mod {

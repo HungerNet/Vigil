@@ -149,10 +149,9 @@ fn row_height(ui: &mut Ui, s: &Setting, w: f32) -> f32 {
 /// What a setting is without effect without: one of these switches has to be on.
 fn needs(key: &str) -> &'static [&'static str] {
     match key {
-        // (Alerts can have the pack of the touches, so that one does not wait for click sounds.)
-        "ui.clickSounds" | "ui.soundPack" | "ui.alertSoundPack" | "ui.soundVolume" | "ui.alertSoundVolume" => {
-            &["ui.sounds"]
-        }
+        "ui.clickSounds" | "ui.soundVolume" => &["ui.sounds"],
+        // (Alerts can have the pack of the clicks, and a detection is heard without the menu's sounds.)
+        "ui.soundPack" | "ui.alertSoundPack" | "ui.alertSoundVolume" => &["ui.sounds", "alerts.tone"],
         "alerts.clickReport" => &["alerts.chat"],
         "data.replayBefore" | "data.replayAfter" => &["data.replays"],
         "data.filmRoom" | "data.filmSmps" | "data.filmChat" => &["data.films"],

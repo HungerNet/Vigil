@@ -95,41 +95,36 @@ fn accent_names() -> Vec<String> {
 
 /// The interface's sounds: whether, which, and how loud.
 fn register_sound_settings(s: &mut Settings) {
-    let mode = s.add_choice(
-        "ui.sounds",
-        "Interface sounds",
-        0,
-        names(&["Off", "On"]),
-        "Quiet sounds for alerts, the match briefing, saved profiles, and errors.",
-    );
+    let mode =
+        s.add_choice("ui.sounds", "Interface sounds", 0, names(&["Off", "On"]), "In the menu, and for messages.");
     s.meta(mode).group = "Sounds".into();
     let i = s.add_bool(
         "ui.clickSounds",
-        "Click sounds",
+        "Clicks in the menu",
         true,
-        "Buttons, switches, and sliders in the menu, and opening and closing it.",
+        "Buttons, switches, sliders, and opening and closing it.",
     );
     grp(s, i, "Sounds", false);
     let i = s.add_choice(
         "ui.soundPack",
-        "Sounds for touches",
+        "Click sounds",
         0,
         names(&vigil_ui::sound::Pack::NAMES),
-        "Clicks, switches, sliders, opening, and closing. Choosing one plays it.",
+        "Choosing one plays it. Minecraft and Note Block are the game's own.",
     );
     grp(s, i, "Sounds", false);
-    let packs: Vec<&str> = std::iter::once("Same as touches").chain(vigil_ui::sound::Pack::NAMES).collect();
+    let packs: Vec<&str> = std::iter::once("Same as clicks").chain(vigil_ui::sound::Pack::NAMES).collect();
     let i = s.add_choice(
         "ui.alertSoundPack",
-        "Sounds for alerts",
+        "Alert sounds",
         0,
         names(&packs),
-        "Alerts and messages. Choosing one plays it.",
+        "For alerts and messages. Choosing one plays it.",
     );
     grp(s, i, "Sounds", false);
     let i = s.add_float(
         "ui.soundVolume",
-        "Volume of touches",
+        "Click volume",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
         "Compared to your system volume.",
@@ -137,7 +132,7 @@ fn register_sound_settings(s: &mut Settings) {
     grp(s, i, "Sounds", false);
     let i = s.add_float(
         "ui.alertSoundVolume",
-        "Volume of alerts",
+        "Alert volume",
         0.5,
         range(0.05, 1.0, 0.05, 2, ""),
         "Compared to your system volume.",
@@ -148,12 +143,7 @@ fn register_sound_settings(s: &mut Settings) {
 /// `utilities::registerSettings`.
 fn register_utility_settings(s: &mut Settings) {
     let u = "Utilities";
-    let i = s.add_bool(
-        "utilities.autoWho",
-        "Auto Who",
-        false,
-        "Sends /who as soon as a game starts so you see everyone in the lobby.",
-    );
+    let i = s.add_bool("utilities.autoWho", "Auto Who", false, "Sends /who when a game starts, to see who is in it.");
     grp(s, i, u, false);
     let i = s.add_int(
         "utilities.autoWho.delay",
@@ -169,12 +159,8 @@ fn register_utility_settings(s: &mut Settings) {
     // Later versions of the game never send the shop's middle click for a player in survival: there Vigil has no Fast Buy, and what 1.8.9
     // has set stays in the file.
     if !crate::names::is_modern() {
-        let i = s.add_bool(
-            "utilities.fastBuy",
-            "Fast Buy",
-            false,
-            "In the Bed Wars Quick Buy menu, a left click buys instantly (it is sent as the shop's middle-click purchase).",
-        );
+        let i =
+            s.add_bool("utilities.fastBuy", "Fast Buy", false, "Makes a left click in the Quick Buy menu buy at once.");
         grp(s, i, u, false);
         let i = s.add_key(
             "utilities.fastBuy.key",
@@ -222,12 +208,7 @@ fn register_utility_settings(s: &mut Settings) {
          Utilities page.",
     );
     grp(s, i, u, false);
-    let i = s.add_bool(
-        "utilities.autoGlhf",
-        "Auto GLHF",
-        false,
-        "Says \u{201c}glhf\u{201d} once when a match begins, not when you join one late.",
-    );
+    let i = s.add_bool("utilities.autoGlhf", "Auto GLHF", false, "Says \u{201c}glhf\u{201d} when a match begins.");
     grp(s, i, u, false);
     let i = s.add_text("utilities.autoGlhf.message", "Message", b"glhf", "On Hypixel it goes to everybody (/achat).");
     grp(s, i, u, true);
@@ -236,7 +217,7 @@ fn register_utility_settings(s: &mut Settings) {
         "Wait",
         0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
-        "How long after the match begins it is said. If you have left the match by then, it is not.",
+        "How long after the match begins.",
     );
     grp(s, i, u, true);
     let i =
@@ -256,23 +237,16 @@ fn register_utility_settings(s: &mut Settings) {
         "Wait",
         0,
         range(0.0, 5000.0, 100.0, 0, "ms"),
-        "How long after the announcement it is said. If you are back in the lobby by then, it is not.",
+        "How long after the match ends.",
     );
     grp(s, i, u, true);
     let i = s.add_key("utilities.autoGg.key", "Toggle Auto GG", 0, "Keyboard shortcut that turns Auto GG on or off.");
     grp(s, i, u, true);
     let i = s.add_bool(
-        "utilities.matchSummary",
-        "Match summary",
-        false,
-        "Shows a card after each match: how long it was, who was flagged, and which of them you reported.",
-    );
-    grp(s, i, u, false);
-    let i = s.add_bool(
         "utilities.reportReminder",
         "Report reminder",
         false,
-        "After a match, lists in chat the players you confirmed but have not reported yet. Click a name to report them.",
+        "Lists the players you confirmed but have not reported after a match. Click one to report them.",
     );
     grp(s, i, u, false);
 }
@@ -308,7 +282,7 @@ fn register_identity_settings(s: &mut Settings) {
         crate::secrets::KEY,
         "Bordic API key",
         b"",
-        "Your personal key for the number denicker (Hypixel only). Stored only in Vigil's configuration file and sent only to Bordic.",
+        "Your key for the number denicker. Sent only to Bordic.",
     );
     grp(s, i, g, false);
     let i = s.add_bool(
@@ -326,13 +300,7 @@ pub fn register_interface_settings(s: &mut Settings) {
     themes.push("Custom".into());
     let i = s.add_choice("ui.theme", "Theme", 0, themes, "The overall look of Vigil.");
     grp(s, i, "Appearance", false);
-    let i = s.add_choice(
-        "ui.accent",
-        "Accent",
-        0,
-        accent_names(),
-        "Accent color used for focus, selection, and charts. \"Theme\" keeps each theme's own signature color.",
-    );
+    let i = s.add_choice("ui.accent", "Accent", 0, accent_names(), "The color of buttons, selections, and charts.");
     grp(s, i, "Appearance", false);
     let i = s.add_float(
         "ui.scale",
@@ -408,7 +376,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Notification size",
         0,
         names(&["Compact", "Detailed"]),
-        "Compact: who, which check, and why. Detailed: also the confidence of the last minute.",
+        "Detailed adds the last minute as a graph.",
     );
     grp(s, i, "On screen", false);
     let i = s.add_choice(
@@ -416,7 +384,14 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Match briefing",
         1,
         names(&["Off", "On screen", "Screen and chat"]),
-        "Who to look out for when a match starts: confirmed, watched, flagged before, or nicked.",
+        "Lists players to look out for when a match starts.",
+    );
+    grp(s, i, "Alerts", false);
+    let i = s.add_bool(
+        "utilities.matchSummary",
+        "Match summary",
+        false,
+        "A card after each match: who was flagged, and whom you reported.",
     );
     grp(s, i, "Alerts", false);
     let i = s.add_key(
@@ -496,7 +471,7 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Surface brightness",
         0.0,
         range(-1.0, 1.0, 0.05, 2, ""),
-        "Darker or lighter windows and cards than those of the theme you started from.",
+        "How dark or light windows and cards are.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_float(
@@ -536,14 +511,14 @@ pub fn register_interface_settings(s: &mut Settings) {
         "Backdrop dim",
         1.0,
         range(0.0, 1.5, 0.05, 2, "x"),
-        "How much the game behind Vigil is darkened, or brightened in a light theme.",
+        "How much the game behind Vigil is darkened.",
     );
     grp(s, i, "Theme editor", false);
     let i = s.add_bool(
         "data.replays",
         "Evidence replays",
         true,
-        "Keeps the seconds around each piece of evidence to watch again. Uses up to 32 MB of memory.",
+        "Keeps the seconds around evidence. Uses up to 32 MB of memory.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_float(
@@ -599,7 +574,7 @@ pub fn register_mod_settings(s: &mut Settings) {
         WAITS,
         "Wait for the key that opens Vigil",
         false,
-        "Vigil stays out of the game until you press the key. Applies from the next start.",
+        "Vigil starts when you press the key. Applies from the next start.",
     );
     grp(s, i, "Start", false);
     let i = s.add_bool(
@@ -613,14 +588,14 @@ pub fn register_mod_settings(s: &mut Settings) {
         "mod.updatesItself",
         "Update by itself",
         false,
-        "Gets new versions between matches and starts them with your next game. If one crashes twice, the last working version comes back.",
+        "New versions start with your next game. If one crashes twice, the last one comes back.",
     );
     grp(s, i, "Updates", false);
     let i = s.add_bool(
         "mod.replacesFile",
         "Replace the file in mods, too",
         false,
-        "Also replaces the file in the mods folder once a new version has worked. Leave this off in a modpack.",
+        "Also replaces the file in the mods folder. Leave this off in a modpack.",
     );
     grp(s, i, "Updates", false);
 }
@@ -632,7 +607,7 @@ pub fn register_combat_setting(s: &mut Settings) {
         "Combat rules",
         0,
         names(&["Automatic", "1.8", "Modern"]),
-        "1.8: every click hits fully. Modern: attacks have a cooldown. Automatic finds out by itself.",
+        "1.8 has no attack cooldown, Modern has one.",
     );
     grp(s, i, "Where checks run", false);
 }
@@ -643,14 +618,14 @@ pub fn register_film_settings(s: &mut Settings) {
         crate::match_recorder::FILMS,
         "Save matches as replays",
         false,
-        "Watch them again in Minecraft. They also hold what the checks saw. Stays on this computer.",
+        "Watch your matches again in Minecraft. They stay on this computer.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
         crate::match_recorder::FILM_SMPS,
         "Save SMPs, too",
         false,
-        "Everything you see there, in parts of half an hour. SMPs are the ones under Servers.",
+        "In parts of half an hour. SMPs are set under Servers.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
@@ -665,7 +640,7 @@ pub fn register_film_settings(s: &mut Settings) {
         "Room for replays",
         crate::match_recorder::USUAL_FILM_ROOM,
         range(64.0, 8192.0, 64.0, 0, " MB"),
-        "The oldest ones are deleted when this is full. Renamed and kept ones stay.",
+        "When full, the oldest are deleted. Renamed and kept ones stay.",
     );
     grp(s, i, "Replays", false);
 }
@@ -685,21 +660,21 @@ fn register_discord_settings(s: &mut Settings) {
         presence::ON,
         "Show Vigil on Discord",
         false,
-        "Your Discord profile shows that you play with Vigil, your Minecraft version, and for how long. Needs the Discord app. If another program shows your game too, Discord may show only one.",
+        "Your Discord profile shows that you play with Vigil. Needs the Discord app.",
     );
     grp(s, on, "Discord", false);
     let i = s.add_bool(
         presence::GAME,
         "Server and game",
         true,
-        "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}. Servers Vigil does not know are just \u{201c}a server\u{201d}.",
+        "Adds where you play, such as \u{201c}Hypixel \u{b7} Bed Wars\u{201d}.",
     );
     grp(s, i, "Discord", false);
     let i = s.add_bool(
         presence::NUMBERS,
         "Numbers of the match",
         false,
-        "How many players Vigil watches in your match, and how many it flagged. No names.",
+        "How many players Vigil watches and flagged. No names.",
     );
     grp(s, i, "Discord", false);
 }
@@ -714,16 +689,22 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "alerts.clickReport",
         "Click to report",
         true,
-        "Clicking a chat alert reports the player: /wdr on Hypixel, /report elsewhere. Off: it opens them in Vigil.",
+        "Clicking a chat alert reports the player. Off: it opens them in Vigil.",
     );
     grp(s, i, "Alerts", false);
-    let i = s.add_bool("alerts.sound", "Alert sound", true, "A note from Minecraft for each detection.");
+    let i = s.add_choice(
+        "alerts.tone",
+        "Detection sound",
+        1,
+        names(&["Off", "Note", "Alert sounds", "Both"]),
+        "When somebody is flagged. The note is Minecraft's.",
+    );
     grp(s, i, "Sounds", false);
     let i = s.add_bool(
         "alerts.toast",
         "On-screen notifications",
         true,
-        "A card for each detection. Press the menu key while it is visible to open that player.",
+        "A card for each detection. The menu key opens that player.",
     );
     grp(s, i, "On screen", false);
     let h = "Suspect Highlight";
@@ -748,7 +729,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "highlight.markers",
         "Over-head markers",
         true,
-        "A small marker above them: \u{25C7} elevated, \u{25C6} high, \u{25B2} critical, or your verdict.",
+        "A small marker above them: \u{25C7} elevated, \u{25C6} high, \u{25B2} critical.",
     );
     grp(s, i, h, false);
     let i = s.add_int(
@@ -798,7 +779,7 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "general.compatibility",
         "Look up what Vigil works with",
         true,
-        "Gets the list of supported games and clients from GitHub once a day.",
+        "Gets the list of supported games from GitHub once a day.",
     );
     grp(s, i, "Updates", false);
     register_discord_settings(s);
