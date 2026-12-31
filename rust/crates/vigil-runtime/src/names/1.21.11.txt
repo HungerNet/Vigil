@@ -165,6 +165,8 @@ net/minecraft/client/input/MouseButtonEvent gzc net/minecraft/class_11909
 net/minecraft/client/multiplayer/ClientChunkCache hhz net/minecraft/class_631
   getChunk (IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk; b method_2857
 net/minecraft/client/multiplayer/ClientLevel hif net/minecraft/class_638
+  DEFAULT_QUIT_MESSAGE Lnet/minecraft/network/chat/Component; a field_61021
+  disconnect (Lnet/minecraft/network/chat/Component;)V a method_8525
   entitiesForRendering ()Ljava/lang/Iterable; f method_18112
   getChunkSource ()Lnet/minecraft/client/multiplayer/ClientChunkCache; j method_2935
   players ()Ljava/util/List; E method_18456

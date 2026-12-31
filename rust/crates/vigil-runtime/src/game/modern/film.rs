@@ -68,6 +68,8 @@ bindings! {
         method players = c"players" c"()Ljava/util/List;";
         method everything = c"entitiesForRendering" c"()Ljava/lang/Iterable;";
         method chunks = c"getChunkSource" c"()Lnet/minecraft/client/multiplayer/ClientChunkCache;";
+        method leave = c"disconnect" c"(Lnet/minecraft/network/chat/Component;)V";
+        value goodbye = c"DEFAULT_QUIT_MESSAGE" c"Lnet/minecraft/network/chat/Component;";
     }
     c"net/minecraft/world/level/Level" {
         method dimension = c"dimension" c"()Lnet/minecraft/resources/ResourceKey;";
@@ -520,6 +522,12 @@ pub fn join(env: &dyn Jni, mc: Obj, to: &str) -> bool {
     let server = env.new_object(d.server, d.new_server, &[Arg::L(name), Arg::L(to), Arg::L(d.other)]);
     if jni_failed(env) || address.is_null() || server.is_null() {
         return false;
+    }
+    // The old server hears that the player has gone. Without that a world of the player's own never ends, and the game waits for that.
+    let world = env.get_object_field(mc, d.level);
+    if !jni_failed(env) && !world.is_null() && !d.leave.is_null() && !d.goodbye.is_null() {
+        env.call_void_method(world, d.leave, &[Arg::L(d.goodbye)]);
+        jni_failed(env);
     }
     let none = Arg::L(Obj::NULL);
     let how = [none, Arg::L(mc), Arg::L(address), Arg::L(server), Arg::Z(false), none];

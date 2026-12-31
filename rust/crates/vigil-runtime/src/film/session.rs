@@ -205,7 +205,7 @@ impl<'f> Session<'f> {
     fn begin(&mut self, name: &[u8], packets: &Receiver<Vec<u8>>, stop: &AtomicBool) -> io::Result<()> {
         self.send_all(self.voice.begin(name, uuid_of(0)))?;
         if !self.film.tabs.is_empty() {
-            self.send_all(self.voice.list_begins())?;
+            self.send_all(self.voice.list_begins(uuid_of(0)))?;
         }
         self.send_all(self.voice.fly())?;
         let first = self.film.actors.iter().find(|a| a.who.local).or(self.film.actors.first());

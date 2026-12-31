@@ -173,8 +173,8 @@ pub trait Voice: Send + Sync {
 
     /// Another board than before; one without lines and a title is none.
     fn board(&self, before: &Board, now: &Board) -> Vec<Packet>;
-    /// Before anybody is told to be in the list of players.
-    fn list_begins(&self) -> Vec<Packet> {
+    /// Before anybody is told to be in the list of players: the viewer is not.
+    fn list_begins(&self, _viewer: [u8; 16]) -> Vec<Packet> {
         Vec::new()
     }
     fn around_the_list(&self, header: &[u8], footer: &[u8]) -> Packet;

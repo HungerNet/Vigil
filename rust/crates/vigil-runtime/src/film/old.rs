@@ -365,9 +365,10 @@ impl Voice for Old {
         all
     }
 
-    fn list_begins(&self) -> Vec<Packet> {
+    fn list_begins(&self, viewer: [u8; 16]) -> Vec<Packet> {
         let new = |i| Packet::new(0x3E).text(&place_in_the_list(i)).byte(0).text(b"").text(b"").text(b"");
-        (0..LISTED).map(|i| new(i).byte(2).text(b"always").byte(15).var(0)).collect()
+        let places = (0..LISTED).map(|i| new(i).byte(2).text(b"always").byte(15).var(0));
+        places.chain([self.leaves_the_list(viewer)]).collect()
     }
     fn around_the_list(&self, header: &[u8], footer: &[u8]) -> Packet {
         Packet::new(0x47).says(header).says(footer)

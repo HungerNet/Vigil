@@ -183,7 +183,9 @@ net/minecraft/client/multiplayer/ClientChunkCache net/minecraft/client/multiplay
 net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl - - - net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl
   commandSuggestions ()Lnet/minecraft/commands/SuggestionBox; - - - commandSuggestions commandSuggestions
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
+  DEFAULT_QUIT_MESSAGE Lnet/minecraft/network/chat/Component; DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE
   destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; - destroyingBlocks destroyingBlocks destroyingBlocks destroyingBlocks
+  disconnect (Lnet/minecraft/network/chat/Component;)V disconnect disconnect disconnect disconnect disconnect
   entitiesForRendering ()Ljava/lang/Iterable; entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering
   getChunkSource ()Lnet/minecraft/client/multiplayer/ClientChunkCache; getChunkSource getChunkSource getChunkSource getChunkSource getChunkSource
   players ()Ljava/util/List; players players players players players
