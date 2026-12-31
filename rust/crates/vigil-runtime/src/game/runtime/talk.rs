@@ -65,6 +65,16 @@ impl Core {
         let crowd = frame.players.len() > MOST_IN_A_MATCH;
         let (wait, pvp) = (self.glhf_wait(), !self.hypixel && self.servers.kind() == Kind::Pvp && !crowd);
         self.greeting.place(frame.context, pvp, wait, now);
+        // (The game is asked only until the match is known.)
+        if pvp && wait.is_some() && self.greeting.is_open() {
+            let dressed = frame.players.len() <= 2
+                && if crate::names::is_modern() {
+                    self.extras.wears_a_chestplate(env, mc)
+                } else {
+                    self.extras_1_8_9.wears_a_chestplate(env, mc, frame)
+                };
+            self.greeting.dressed(dressed, wait, now);
+        }
         if self.greeting.due(now) && wait.is_some() {
             self.say(env, mc, ActivityKind::AutoGlhf, "utilities.autoGlhf.message", "glhf", "began");
         }

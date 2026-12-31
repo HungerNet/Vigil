@@ -185,6 +185,24 @@ impl Extras {
         more
     }
 
+    /// Whether the user has one on.
+    pub fn wears_a_chestplate(&mut self, env: &dyn Jni, mc: Obj) -> bool {
+        let find = self.find;
+        let d = *self.ids.get_or_insert_with(|| Ids::find(env, find, &mut BindingReport::default()));
+        if d.player.is_null() || d.chest.is_null() {
+            return false;
+        }
+        if env.push_local_frame(16) != 0 {
+            jni_failed(env);
+            return false;
+        }
+        let stack = object(env, env.get_object_field(mc, d.player), d.worn, &[Arg::L(d.chest)]);
+        let is = self.item_in(env, &d, stack).ends_with(b"_chestplate");
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+        is
+    }
+
     /// Only what has changed; the turn on the screen as long as it is another one.
     fn tell(&mut self, id: i32, look: Look, more: &mut More) {
         let told = self.told.entry(id).or_default();
@@ -209,12 +227,15 @@ impl Extras {
             slot(d.legs),
             slot(d.feet),
         ];
-        stacks.map(|stack| {
-            let item = object(env, stack, d.stack_item, &[]);
-            let number = if item.is_null() { None } else { int(env, d.items, d.registry_number, &[Arg::L(item)]) };
-            let Some(number) = number else { return Vec::new() };
-            self.items.entry(number).or_insert_with(|| name(env, d, d.items, item)).clone()
-        })
+        stacks.map(|stack| self.item_in(env, d, stack))
+    }
+
+    /// The name of what a stack is of.
+    fn item_in(&mut self, env: &dyn Jni, d: &Ids, stack: Obj) -> Vec<u8> {
+        let item = object(env, stack, d.stack_item, &[]);
+        let number = if item.is_null() { None } else { int(env, d.items, d.registry_number, &[Arg::L(item)]) };
+        let Some(number) = number else { return Vec::new() };
+        self.items.entry(number).or_insert_with(|| name(env, d, d.items, item)).clone()
     }
 
     fn things(&mut self, env: &dyn Jni, d: &Ids, level: Obj, here: [f64; 3], more: &mut More) {

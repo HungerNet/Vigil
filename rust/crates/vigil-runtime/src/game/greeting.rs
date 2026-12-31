@@ -4,6 +4,9 @@ use vigil_formats::trace::GameContext;
 
 /// The same beginning is often announced more than once.
 const ONE_BEGINNING_MS: f64 = 60_000.0;
+/// Somebody who comes into an arena has their armor on so long (ms), and nobody but the opponent in sight. (In recordings of PvP Club it is on
+/// within a tick, in a lobby never; the opponent is 95 blocks away, and is seen 5 to 15 seconds later.)
+const DRESSED_MS: f64 = 1_000.0;
 
 #[derive(Debug, Default)]
 pub struct Greeting {
@@ -11,6 +14,8 @@ pub struct Greeting {
     waited: bool,
     /// A match was seen in this world.
     played: bool,
+    /// The user stands there with their armor on, since then.
+    dressed_ms: Option<f64>,
     greeted_ms: Option<f64>,
     due_ms: Option<f64>,
 }
@@ -28,6 +33,20 @@ impl Greeting {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// No match was seen in this world yet.
+    pub fn is_open(&self) -> bool {
+        !self.played
+    }
+
+    /// On a server for matches: whether the user has armor on with at most one other player around, which is an arena.
+    pub fn dressed(&mut self, dressed: bool, wait: Option<f64>, now: f64) {
+        if !dressed {
+            self.dressed_ms = None;
+        } else if now - *self.dressed_ms.get_or_insert(now) >= DRESSED_MS && !self.played {
+            self.announced(wait, now);
         }
     }
 
@@ -179,6 +198,27 @@ mod tests {
         assert!(g.due(10_000.0));
         g.place(InGame, true, Some(0.0), 99_000.0);
         assert!(!g.due(99_000.0), "the first hit, long after the server's word");
+    }
+
+    #[test]
+    fn armor_on_in_an_arena() {
+        let mut g = Greeting::default();
+        g.dressed(true, Some(0.0), 0.0);
+        g.dressed(false, Some(0.0), 500.0);
+        g.dressed(true, Some(0.0), 600.0);
+        g.dressed(true, Some(0.0), 1500.0);
+        assert!(!g.due(1500.0), "not for long enough");
+        g.dressed(true, Some(0.0), 1600.0);
+        assert!(g.due(1600.0) && !g.is_open());
+        g.place(InGame, true, Some(0.0), 90_000.0);
+        assert!(!g.due(90_000.0), "the first hit");
+        g.ended();
+        g.dressed(true, Some(0.0), 99_000.0);
+        assert!(!g.due(99_000.0), "still there after the match");
+        g.world_changed();
+        g.dressed(true, Some(0.0), 100_000.0);
+        g.dressed(true, Some(0.0), 101_000.0);
+        assert!(g.due(101_000.0), "the next arena");
     }
 
     #[test]
