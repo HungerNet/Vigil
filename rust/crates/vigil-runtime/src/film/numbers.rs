@@ -36,6 +36,60 @@ pub struct Numbers {
     data: BTreeMap<&'static str, Slot>,
     /// The states of blocks that have something in them: the first, the last, and which kind it is.
     holds: Vec<(u16, u16, i32)>,
+    pub noises: Noises,
+}
+
+/// What a block sounds like.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Noise {
+    pub step: &'static str,
+    pub place: &'static str,
+    pub volume: f32,
+    pub pitch: f32,
+}
+
+/// Which blocks sound like what: by their states, in 1.8.9 by their numbers.
+#[derive(Debug, Default)]
+pub struct Noises {
+    kinds: Vec<Noise>,
+    /// The first, the last, and which kind it is.
+    of: Vec<(u16, u16, usize)>,
+}
+
+impl Noises {
+    /// Those of 1.8.9, of which nothing else is in a table.
+    pub fn old() -> Noises {
+        let mut all = Noises::default();
+        for line in include_str!("1.8.9.txt").lines() {
+            let mut words = line.split(' ');
+            let kind = words.next().unwrap_or_default();
+            all.take(kind, &mut words);
+        }
+        all
+    }
+
+    /// A line of a table, if it is one of these.
+    fn take(&mut self, kind: &str, words: &mut std::str::Split<'static, char>) -> Option<()> {
+        match kind {
+            "noise" => self.kinds.push(Noise {
+                step: words.next()?,
+                place: words.next()?,
+                volume: words.next()?.parse().ok()?,
+                pitch: words.next()?.parse().ok()?,
+            }),
+            "sounds" => {
+                self.of.push((words.next()?.parse().ok()?, words.next()?.parse().ok()?, words.next()?.parse().ok()?));
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    /// `None`: nothing is heard.
+    pub fn of(&self, block: u16) -> Option<Noise> {
+        let i = self.of.partition_point(|s| s.1 < block);
+        self.kinds.get(self.of.get(i).filter(|s| s.0 <= block)?.2).copied()
+    }
 }
 
 fn numbers<'a>(words: impl Iterator<Item = &'a str>) -> Vec<i32> {
@@ -74,6 +128,7 @@ impl Numbers {
                 }
                 "kinds" => n.kinds = words.collect(),
                 "chests" => n.chests = numbers(words),
+                "noise" | "sounds" => n.noises.take(kind, &mut words)?,
                 "data" => {
                     n.data.insert(words.next()?, (words.next()?.parse().ok()?, words.next()?.parse().ok()?));
                 }
@@ -124,6 +179,12 @@ impl Numbers {
     pub fn holds(&self, state: u16) -> Option<i32> {
         let i = self.holds.partition_point(|h| h.1 < state);
         self.holds.get(i).filter(|h| h.0 <= state).map(|h| h.2)
+    }
+
+    /// Whether an entry of a registry belongs to a tag.
+    pub fn is(&self, registry: &str, tag: &str, n: i32) -> bool {
+        let tags = self.tags.iter().find(|t| t.0 == registry);
+        tags.and_then(|t| t.1.iter().find(|t| t.0 == tag)).is_some_and(|t| t.1.contains(&n))
     }
 
     /// How many bits a state has in a section that lists them all.
@@ -178,6 +239,26 @@ mod tests {
             );
         }
         assert!(Numbers::of(b"1.8.9").is_none());
+    }
+
+    #[test]
+    fn what_blocks_sound_like() {
+        for (version, table) in TABLES {
+            let n = Numbers::of(version.as_bytes()).unwrap();
+            let lines = |of: &str| table.lines().filter(|l| l.starts_with(of)).count();
+            assert_eq!((n.noises.kinds.len(), n.noises.of.len()), (lines("noise "), lines("sounds ")), "{version}");
+            assert!(n.noises.of.is_sorted() && n.noises.of.iter().all(|s| s.2 < n.noises.kinds.len()));
+            // (Air, and stone.)
+            assert_eq!((n.noises.of(0), n.noises.of(1).map(|s| s.step)), (None, Some("block.stone.step")), "{version}");
+            let mace = n.number("item mace");
+            assert!(mace > 0 && !n.is("item", "swords", mace) && n.tags.iter().any(|t| t.0 == "item"));
+        }
+        let old = Noises::old();
+        let stone = Noise { step: "step.stone", place: "dig.stone", volume: 1.0, pitch: 1.0 };
+        assert_eq!(
+            (old.of(1), old.of(0), old.of(8), old.of(35).map(|s| s.step)),
+            (Some(stone), None, None, Some("step.cloth"))
+        );
     }
 
     /// What is packed here is what the recorder reads.

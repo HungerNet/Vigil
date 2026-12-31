@@ -1,8 +1,34 @@
 //! Plays a film for the game, to look at it: `film serve FILE [PORT]`; `film demo FILE` and `film demo26 FILE` make small ones that nobody
 //! played, and `film about FILE` says what is in one.
 
-use vigil_formats::film::{self, GLIDES, Head, Item, Look, Place, SNEAKS, SPRINTS, Section, Thing, Who, Writer};
+use vigil_formats::film::{
+    self, Board, GLIDES, Head, Item, Look, Place, Row, SNEAKS, SPRINTS, Section, Thing, Who, Writer,
+};
 use vigil_runtime::film::{PORT, Server};
+
+/// The board and the list of players at this tick: two of them are in the world too. `text`: as the version writes one.
+fn beside(w: &mut Writer<Vec<u8>>, n: i32, text: impl Fn(&str) -> Vec<u8>) {
+    if n % 100 != 0 {
+        return;
+    }
+    let names = ["You", "Morrow", "Kestrel", "Somebody", "Another"];
+    for (i, name) in (0..).zip(names) {
+        let shown = text(&format!("\u{a7}{}{name}", if i % 2 == 0 { 'b' } else { 'c' }));
+        w.row(i as u32, &Row { uuid: vec![i as u8], name: name.into(), shown, ping: 20 + i * 150 + n / 100 });
+    }
+    let order: &[u32] = if n / 100 % 4 == 3 { &[1, 0, 2, 3] } else { &[0, 2, 4, 1, 3] };
+    w.tab(&text("\u{a7}bVigil\n\u{a7}7a demo"), &text(&format!("\u{a7}e{} of them", order.len())), order);
+    let line = |name: &str, right: i32| (text(name), text(&right.to_string()));
+    let mut board = Board {
+        title: text("\u{a7}e\u{a7}lBED WARS"),
+        lines: vec![line("\u{a7}7a very long line that needs all three parts", 5)],
+    };
+    board.lines.extend([line("", 4), line(&format!("Kills: \u{a7}a{}", n / 100), 3), line("", 2)]);
+    if n / 100 % 2 == 0 {
+        board.lines.push(line("\u{a7}cRed: \u{a7}a\u{2714}", 1));
+    }
+    w.board(&if n / 100 % 5 == 4 { Board::default() } else { board });
+}
 
 fn demo() -> Vec<u8> {
     let head =
@@ -29,11 +55,12 @@ fn demo() -> Vec<u8> {
     };
     let names: [&[u8]; 3] = [b"You", b"Morrow", b"Kestrel"];
     for (id, name) in (0..3).zip(names) {
-        let who = Who { id, name: name.to_vec(), local: id == 0, ..Who::default() };
+        let who = Who { id, name: name.to_vec(), local: id == 0, uuid: vec![id as u8], ..Who::default() };
         w.comes(&who, Place::new([8.0, 64.0, -6.0], 0.0, 0.0), Look::default());
     }
     for n in 0..1200 {
         w.tick(1).expect("in memory");
+        beside(&mut w, n, |t| t.into());
         let a = f64::from(n) * 0.08;
         let hop = 1.2 * (a * 2.0).sin().max(0.0);
         w.is(
@@ -111,12 +138,15 @@ fn modern_demo(version: &str, n: &[i32; 18]) -> Vec<u8> {
     };
     let names: [&[u8]; 3] = [b"You", b"Morrow", b"Kestrel"];
     for (id, name) in (0..3).zip(names) {
-        let who = Who { id, name: name.to_vec(), local: id == 0, ..Who::default() };
+        let who = Who { id, name: name.to_vec(), local: id == 0, uuid: vec![id as u8], ..Who::default() };
         w.comes(&who, Place::new([x0 + 8.0, 64.0, z0 + 2.0], 0.0, 0.0), Look::default());
     }
     let thing = |kind: u8, held: i32| Thing { kind, item: item(held) };
+    // (A text in NBT; all of these are short, and without anything that Java writes in another way.)
+    let text = |t: &str| [&[8, 0, t.len() as u8], t.as_bytes()].concat();
     for n in 0..2400 {
         w.tick(1).expect("in memory");
+        beside(&mut w, n, text);
         let a = f64::from(n) * 0.05;
         w.is(
             0,
@@ -181,6 +211,7 @@ fn main() {
             }
             let kinds = film.things.iter().map(|t| (t.thing.kind, t.thing.item.id, t.from, t.to, t.places.len()));
             println!("{:?}\n{:?}\n{:?}", kinds.take(12).collect::<Vec<_>>(), film.signs, film.said);
+            println!("{} boards, {} lists; at the end {:?}", film.boards.len(), film.tabs.len(), film.boards.last());
         }
         ["serve", file, ref port @ ..] => {
             let film = film::read(&std::fs::read(file).expect("a file")).expect("a film");

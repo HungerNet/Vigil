@@ -757,6 +757,31 @@
       "tooltip": "How strongly one observation from this indicator raises confidence, relative to other indicators."
     },
     {
+      "key": "checks.reach.ind.sight.enabled",
+      "type": "bool",
+      "default": true,
+      "label": "Long hits along the view",
+      "group": "Indicators",
+      "advanced": false,
+      "tooltip": "Hit after hit is too long along the attacker's own view, as the game measures it. In beta.",
+      "warning": "Turning an indicator off removes that evidence source; detections will rely on the remaining indicators.",
+      "warns": true
+    },
+    {
+      "key": "checks.reach.ind.sight.weight",
+      "type": "float",
+      "default": 2.4000000953674316,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "decimals": 2,
+      "unit": "x",
+      "label": "Long hits along the view weight",
+      "group": "Indicators",
+      "advanced": true,
+      "tooltip": "How strongly one observation from this indicator raises confidence, relative to other indicators."
+    },
+    {
       "key": "checks.reach.threshold",
       "type": "float",
       "default": 3.3,
@@ -799,6 +824,20 @@
       "group": "Detection",
       "advanced": true,
       "tooltip": "How many of the last 40 hits have to be long ones. Honest players stay below 0.1."
+    },
+    {
+      "key": "checks.reach.sightShare",
+      "type": "float",
+      "default": 0.35,
+      "min": 0.2,
+      "max": 1,
+      "step": 0.05,
+      "decimals": 2,
+      "unit": "",
+      "label": "Share of long hits along the view",
+      "group": "Detection",
+      "advanced": true,
+      "tooltip": "How many of the last 40 hits have to be too long along the view. In beta."
     },
     {
       "key": "checks.reach.sampling.enabled",
@@ -4367,9 +4406,9 @@
       "tooltip": "Time for confidence to fall by half when no new evidence arrives. Longer values remember past behavior; shorter values forgive faster."
     },
     {
-      "key": "checks.throwpot.window",
+      "key": "checks.throwpot.memory",
       "type": "float",
-      "default": 60,
+      "default": 600,
       "min": 10,
       "max": 600,
       "step": 5,

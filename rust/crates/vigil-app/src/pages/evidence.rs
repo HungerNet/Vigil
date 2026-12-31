@@ -117,11 +117,7 @@ fn timeline(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             y: chart.y + 6.0,
             ev: 0,
             det: d.id,
-            tip: format!(
-                "Detection \u{b7} {} {}%",
-                checks[d.check as usize].base.name,
-                format_number(f64::from(d.confidence), 0)
-            ),
+            tip: format!("Detection \u{b7} {} {}%", s(d.title()), format_number(f64::from(d.confidence), 0)),
         });
     }
     for (li, &ci) in lanes.iter().enumerate() {
@@ -622,7 +618,7 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
             ty::TITLE,
             x,
             y,
-            &format!("{} \u{b7} {}%", chk.base.name, format_number(f64::from(det.confidence), 0)),
+            &format!("{} \u{b7} {}%", s(det.title()), format_number(f64::from(det.confidence), 0)),
             t.text,
         );
         y += 26.0;

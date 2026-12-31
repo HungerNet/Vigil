@@ -456,7 +456,11 @@ pub fn compute_health(ctx: &mut Ctx<'_>) -> Health {
         }
     }
     let live = ctx.live();
-    if !e.monitoring_enabled_in(&live) {
+    if host::runtime_status(ctx.host).server == host::REPLAY {
+        h.level = HealthLevel::Paused;
+        h.title = "Replay".into();
+        h.detail = "Nothing is checked here".into();
+    } else if !e.monitoring_enabled_in(&live) {
         h.level = HealthLevel::Paused;
         h.title = "Paused".into();
         h.detail = "Monitoring is turned off".into();

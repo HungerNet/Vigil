@@ -61,12 +61,14 @@ net/minecraft/client/Minecraft
   - toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
 net/minecraft/client/gui/Gui
   - getChat ()Lnet/minecraft/client/gui/components/ChatComponent;
+  - getTabList ()Lnet/minecraft/client/gui/components/PlayerTabOverlay;
   + hud Lnet/minecraft/client/gui/Hud;
   + screen ()Lnet/minecraft/client/gui/screens/Screen;
   + setScreen (Lnet/minecraft/client/gui/screens/Screen;)V
   + toastManager Lnet/minecraft/client/gui/components/toasts/ToastManager;
 net/minecraft/client/gui/Hud
   + getChat ()Lnet/minecraft/client/gui/components/ChatComponent;
+  + getTabList ()Lnet/minecraft/client/gui/components/PlayerTabOverlay;
 net/minecraft/client/renderer/GameRenderer
   = getMainCamera ()Lnet/minecraft/client/Camera; mainCamera
   = getGameRenderState ()Lnet/minecraft/client/renderer/state/GameRenderState; gameRenderState

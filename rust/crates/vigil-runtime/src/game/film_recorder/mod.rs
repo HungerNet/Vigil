@@ -18,7 +18,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use vigil_formats::film::{self, Head, Item, Look, Place, Section, Spot, Thing, Who, Writer};
+use vigil_formats::film::{self, Board, Head, Item, Look, MOST_ROWS, Place, Row, Section, Spot, Thing, Who, Writer};
 use vigil_formats::trace::{PlayerFrame, WorldFrame};
 use vigil_jni::jni::{Jni, Obj, jni_failed};
 
@@ -30,6 +30,8 @@ const BELOW: i32 = 4;
 pub(super) const TILES_A_STEP: i32 = 32;
 /// Of them so many each tick: all of them in a little more than a second.
 const COLUMNS_A_TICK: usize = 12;
+/// Of so many rounds through them, one reads everything, and the others only what is not as it was at a glance.
+const WHOLE_ROUND: usize = 4;
 /// More parts of the world than this are not kept (8 KB each in memory).
 const MOST_SECTIONS: usize = 12_000;
 /// What somebody wears is read that often (ticks); what they hold, always.
@@ -48,6 +50,12 @@ const THINGS_NEAR: f64 = 64.0;
 const MOST_THINGS: usize = 200;
 /// So many blocks with something in them are asked each tick whether they are a sign.
 const SIGNS_A_TICK: usize = 24;
+/// The board at the side of the screen is read that often (ticks). Of the list of players so many are read each tick, and it has no more of them.
+const BOARD_EVERY: u32 = 10;
+const ROWS_A_TICK: i32 = 8;
+const MOST_LISTED: usize = 80;
+/// A text that is longer is left out (bytes).
+pub(super) const LONGEST_TEXT: usize = 4096;
 /// No world is higher (sections).
 pub(super) const MOST_HIGH: i32 = 64;
 
@@ -82,6 +90,35 @@ pub(super) enum Step {
     Nothing,
 }
 
+/// What each section looked like at a glance, where the version has one that costs less than reading it.
+#[derive(Debug, Default)]
+pub(super) struct Glances {
+    seen: HashMap<Spot, u64>,
+    /// Everything is read, whatever a glance says. (A server can send a part of the world again with other blocks in the same pattern.)
+    all: bool,
+}
+
+impl Glances {
+    /// Whether this section has to be read.
+    pub(super) fn is_new(&mut self, spot: Spot, glance: Option<u64>) -> bool {
+        let same = match glance {
+            Some(print) => self.seen.insert(spot, print) == Some(print),
+            None => {
+                self.seen.remove(&spot);
+                false
+            }
+        };
+        self.all || !same
+    }
+}
+
+/// The list of players as it begins: what is over and under it, and how many are in it.
+pub(super) struct List {
+    pub header: Vec<u8>,
+    pub footer: Vec<u8>,
+    pub count: i32,
+}
+
 /// How a version of the game is asked. Whatever these return is a local reference, or null.
 pub(super) trait Eyes: Debug + Send {
     /// Without this there is nothing to watch.
@@ -104,8 +141,16 @@ pub(super) trait Eyes: Debug + Send {
     /// Mojang's text about the skin, and its signature.
     fn skin(&self, env: &dyn Jni, e: Obj) -> Option<(Vec<u8>, Vec<u8>)>;
 
-    /// The sections of a column that `which` has a bit for, from below.
-    fn column(&mut self, env: &dyn Jni, world: Obj, at: (i32, i32), which: u64, part: &mut dyn FnMut(u8, Part<'_>));
+    /// The sections of a column that `which` has a bit for, from below. Those that are as they were by `glances` can be left out.
+    fn column(
+        &mut self,
+        env: &dyn Jni,
+        world: Obj,
+        at: (i32, i32),
+        which: u64,
+        glances: &mut Glances,
+        part: &mut dyn FnMut(u8, Part<'_>),
+    );
 
     /// How many things there are; `anew`: another round begins, and the list may be another one.
     fn things(&mut self, env: &dyn Jni, world: Obj, anew: bool) -> i32;
@@ -116,6 +161,13 @@ pub(super) trait Eyes: Debug + Send {
 
     /// The next block of those near this column that could be a sign.
     fn next_sign(&mut self, env: &dyn Jni, world: Obj, near: (i32, i32)) -> Step;
+
+    /// The board at the side of the screen, empty if there is none; `None`: it could not be read.
+    fn board(&mut self, env: &dyn Jni, mc: Obj) -> Option<Board>;
+    /// The list of players, anew.
+    fn list(&mut self, env: &dyn Jni, mc: Obj) -> Option<List>;
+    /// One of them, and by what the game sorts them; the same for all: they are in order.
+    fn row(&mut self, env: &dyn Jni, i: i32) -> Option<(Row, Vec<u8>)>;
 
     /// The film has ended: whatever is kept of the game goes.
     fn release(&mut self, _env: &dyn Jni) {}
@@ -139,6 +191,9 @@ enum Say {
     ThingGoes(i32),
     Said(Vec<u8>),
     Sign([i32; 3], [Vec<u8>; 4]),
+    Board(Board),
+    Row(u32, Row),
+    Tab(Vec<u8>, Vec<u8>, Vec<u32>),
 }
 
 /// The films that are being written now.
@@ -219,6 +274,9 @@ fn write(mut w: Writer<BufWriter<File>>, said: &Receiver<Say>, longest: u32) -> 
             Say::ThingGoes(id) => w.thing_goes(id),
             Say::Said(line) => w.said(&whole(line)),
             Say::Sign(at, lines) => w.sign(at, &lines.map(whole)),
+            Say::Board(board) => w.board(&board),
+            Say::Row(n, row) => w.row(n, &row),
+            Say::Tab(header, footer, rows) => w.tab(&header, &footer, &rows),
         }
     }
     let file = w.end()?.into_inner().map_err(io::IntoInnerError::into_error)?;
@@ -226,7 +284,7 @@ fn write(mut w: Writer<BufWriter<File>>, said: &Receiver<Say>, longest: u32) -> 
 }
 
 /// Java gives what lies beyond 16 bits, such as an emoji, as two halves of three bytes each: as one character again.
-fn whole(line: Vec<u8>) -> Vec<u8> {
+pub(super) fn whole(line: Vec<u8>) -> Vec<u8> {
     let half = |i: usize, first: u8| match line.get(i..i + 3) {
         Some(&[0xED, b, c]) if b & 0xF0 == first && c & 0xC0 == 0x80 => {
             Some(u32::from(b & 15) << 6 | u32::from(c & 63))
@@ -328,6 +386,8 @@ struct Running {
     kept: Kept,
     /// Where the film's thread keeps the world: what each section looked like, packed.
     prints: HashMap<Spot, u64>,
+    glances: Glances,
+    rounds: usize,
     players: HashMap<i32, Seen>,
     names: HashMap<Vec<u8>, i32>,
     /// What everything else here is, by the entities' numbers; `None`: nothing for a film. And in which round it was seen last.
@@ -337,10 +397,56 @@ struct Running {
     next_thing: i32,
     shown: usize,
     signs: HashMap<[i32; 3], [Vec<u8>; 4]>,
+    board: Board,
+    listed: Listed,
     next: usize,
     ticks: u32,
     took: Duration,
     longest: Duration,
+}
+
+/// The list of players as the film has it, and how far this round through it is.
+#[derive(Debug, Default)]
+struct Listed {
+    /// Everybody who was ever in it, by their UUID: the number that they have in the film.
+    rows: HashMap<Vec<u8>, (u32, Row)>,
+    told: (Vec<u8>, Vec<u8>, Vec<u32>),
+    round: (Vec<u8>, Vec<u8>, i32),
+    next: i32,
+    found: Vec<(Vec<u8>, u32)>,
+}
+
+impl Listed {
+    /// Somebody of this round: whether they are another one than before.
+    fn has(&mut self, row: Row, order: Vec<u8>) -> Option<Say> {
+        let next = self.rows.len();
+        let known = self.rows.get(&row.uuid);
+        if known.is_none() && next >= MOST_ROWS {
+            return None;
+        }
+        let n = known.map_or(next as u32, |k| k.0);
+        self.found.push((order, n));
+        if known.is_some_and(|k| k.1 == row) {
+            return None;
+        }
+        self.rows.insert(row.uuid.clone(), (n, row.clone()));
+        Some(Say::Row(n, row))
+    }
+
+    /// The round is over: the list, where it is another one.
+    fn ends(&mut self) -> Option<Say> {
+        self.next = 0;
+        self.found.sort_by(|a, b| a.0.cmp(&b.0));
+        self.found.truncate(MOST_LISTED);
+        let (header, footer, _) = std::mem::take(&mut self.round);
+        let now = (header, footer, self.found.drain(..).map(|f| f.1).collect());
+        if self.told == now {
+            return None;
+        }
+        self.told = now;
+        let (header, footer, rows) = self.told.clone();
+        Some(Say::Tab(header, footer, rows))
+    }
 }
 
 #[derive(Debug, Default)]
@@ -447,6 +553,8 @@ impl FilmRecorder {
             ground,
             kept: Kept::default(),
             prints: HashMap::new(),
+            glances: Glances::default(),
+            rounds: 0,
             players: HashMap::new(),
             names: HashMap::new(),
             things: HashMap::new(),
@@ -454,6 +562,8 @@ impl FilmRecorder {
             next_thing: 0,
             shown: 0,
             signs: HashMap::new(),
+            board: Board::default(),
+            listed: Listed::default(),
             next: 0,
             ticks: 0,
             took: Duration::ZERO,
@@ -516,6 +626,10 @@ impl FilmRecorder {
                 r.follow_things(env, eyes, world, frame);
             }
             r.follow_signs(env, eyes, world, frame);
+            if r.ticks % BOARD_EVERY < ticks {
+                r.follow_board(env, eyes, mc);
+            }
+            r.follow_list(env, eyes, mc);
             r.follow_blocks(env, eyes, world, frame);
         }
         jni_failed(env);
@@ -597,6 +711,7 @@ impl Running {
         if self.ticks % 100 == 0 {
             self.kept.forget(here);
             self.prints.retain(|s, _| is_near(s, here));
+            self.glances.seen.retain(|s, _| is_near(s, here));
             self.say(Say::Near(cx, cz));
         }
         // Whoever builds or digs moves their arm: there a block is to come in time.
@@ -619,7 +734,10 @@ impl Running {
         for _ in 0..COLUMNS_A_TICK {
             let (x, z) = ((self.next % side) as i32 - AROUND, (self.next / side) as i32 - AROUND);
             self.next = (self.next + 1) % (side * side);
+            self.glances.all = self.rounds % WHOLE_ROUND == 0;
             self.follow_column(env, eyes, world, (cx + x, cz + z), which);
+            self.glances.all = false;
+            self.rounds += usize::from(self.next == 0);
             if began.elapsed() > BUDGET {
                 break;
             }
@@ -705,6 +823,59 @@ impl Running {
         jni_failed(env);
     }
 
+    fn follow_board(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, mc: Obj) {
+        if env.push_local_frame(32) != 0 {
+            jni_failed(env);
+            return;
+        }
+        if let Some(board) = eyes.board(env, mc)
+            && board != self.board
+        {
+            self.board = board.clone();
+            self.say(Say::Board(board));
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+    }
+
+    /// Some of the list of players, the others with the next ticks.
+    fn follow_list(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, mc: Obj) {
+        if env.push_local_frame(32) != 0 {
+            jni_failed(env);
+            return;
+        }
+        if self.listed.next == 0 {
+            self.listed.found.clear();
+            self.listed.round =
+                eyes.list(env, mc).map_or_else(Default::default, |l| (l.header, l.footer, l.count.min(256)));
+            jni_failed(env);
+        }
+        let count = self.listed.round.2;
+        for i in self.listed.next..count.min(self.listed.next + ROWS_A_TICK) {
+            if env.push_local_frame(24) != 0 {
+                break;
+            }
+            if let Some((row, order)) = eyes.row(env, i)
+                && let Some(say) = self.listed.has(row, order)
+            {
+                self.say(say);
+            }
+            jni_failed(env);
+            env.pop_local_frame(Obj::NULL);
+        }
+        jni_failed(env);
+        env.pop_local_frame(Obj::NULL);
+        self.listed.next += ROWS_A_TICK;
+        // (Nobody: the game is between two worlds, or could not say.)
+        if count == 0 {
+            self.listed.next = 0;
+        } else if self.listed.next >= count
+            && let Some(say) = self.listed.ends()
+        {
+            self.say(say);
+        }
+    }
+
     /// Reads these sections of a column.
     fn follow_column(&mut self, env: &dyn Jni, eyes: &mut dyn Eyes, world: Obj, at: (i32, i32), which: u64) {
         if env.push_local_frame(40) != 0 {
@@ -713,7 +884,7 @@ impl Running {
         }
         let which = which & 1u64.checked_shl(self.ground.high as u32).map_or(u64::MAX, |bit| bit - 1);
         let (kept, prints, tell) = (&mut self.kept, &mut self.prints, &self.tell);
-        eyes.column(env, world, at, which, &mut |y, part| {
+        eyes.column(env, world, at, which, &mut self.glances, &mut |y, part| {
             let spot = (at.0, at.1, y);
             let say = match part {
                 Part::Blocks(now) => match kept.follow(spot, now) {
@@ -744,6 +915,27 @@ fn column_of_the_viewer(frame: &WorldFrame) -> Option<(i32, i32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only what is new is written, in the game's order, also where the game sorts by something else than the film knows.
+    #[test]
+    fn the_list_of_players() {
+        let row = |name: &str, ping| Row { uuid: name.into(), name: name.into(), shown: name.into(), ping };
+        let mut l = Listed::default();
+        let mut goes = |all: &[(&str, i32, &str)]| {
+            l.round = (b"over".to_vec(), Vec::new(), all.len() as i32);
+            let new = all.iter().filter(|(n, ping, order)| l.has(row(n, *ping), order.as_bytes().to_vec()).is_some());
+            let new = new.count();
+            let order = match l.ends() {
+                Some(Say::Tab(_, _, rows)) => Some(rows),
+                _ => None,
+            };
+            (new, order)
+        };
+        assert_eq!(goes(&[("a", 1, "red"), ("b", 1, "blue"), ("c", 1, "blue")]), (3, Some(vec![1, 2, 0])));
+        assert_eq!(goes(&[("a", 1, "red"), ("b", 1, "blue"), ("c", 1, "blue")]), (0, None));
+        assert_eq!(goes(&[("a", 7, "red"), ("c", 1, "blue")]), (1, Some(vec![2, 0])));
+        assert_eq!(goes(&[("d", 7, ""), ("a", 7, ""), ("c", 1, "")]), (1, Some(vec![3, 0, 2])));
+    }
 
     #[test]
     fn an_emoji_is_one_character() {
@@ -800,6 +992,21 @@ mod tests {
         assert!(kept.follow((0, 0, 1), &now).is_none());
         kept.forget((90, 0));
         assert!(matches!(kept.follow((0, 0, 1), &[0; 4096]), Some(New::Section(_))), "seen again");
+    }
+
+    /// A glance spares reading what is as it was; every so often everything is read all the same.
+    #[test]
+    fn a_glance_is_enough_for_what_did_not_change() {
+        let mut g = Glances::default();
+        let spot = (1, 2, 3);
+        assert!(g.is_new(spot, Some(7)), "never seen");
+        assert!(!g.is_new(spot, Some(7)));
+        assert!(g.is_new((1, 2, 4), Some(7)), "another one");
+        assert!(g.is_new(spot, Some(8)) && !g.is_new(spot, Some(8)));
+        assert!(g.is_new(spot, None) && g.is_new(spot, None), "a version that has no glance reads it each time");
+        assert!(g.is_new(spot, Some(8)), "nobody knows what it was in between");
+        g.all = true;
+        assert!(g.is_new(spot, Some(8)));
     }
 
     #[test]

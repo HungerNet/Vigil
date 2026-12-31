@@ -1,7 +1,7 @@
 # Design
 
 For developers: the decisions behind Vigil's larger parts, and why they were made. How the parts fit together is in [ARCHITECTURE.md](ARCHITECTURE.md), how they are tested
-in [VALIDATION.md](VALIDATION.md). The plans that this was condensed from are in Git ([HISTORY.md](HISTORY.md)).
+in [VALIDATION.md](VALIDATION.md). The plans that this was condensed from are in Git ([ARCHITECTURE.md](ARCHITECTURE.md#9-history)).
 
 ## Drawing
 
@@ -168,7 +168,8 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
 * **Recording** (`game/film_recorder`, with one pair of `Eyes` for each kind of game): the game's thread reads up to 12 of the 17 × 17 columns around the player each tick (272 × 272 blocks in all, from the bottom to the top), and at once what is near players who
   move their arm; a section comes as one array and is compared with the last one. Each part of the work has a time after which it goes on with the next tick: 0.3 ms for blocks, 0.25 ms for what is no player, 0.08 ms
   for signs. Another thread finds the folder, makes room, packs, and writes, so a slow drive never holds the game. In a flat test world this took 0.17 ms a tick, and with 600 items on the ground 0.24 ms.
-* **1.21.11 and later**: the game writes each section into a buffer, as it would for the network; the game's thread copies that once and compares a checksum, and the film's thread unpacks what is new. Its world is 24 sections deep: what is more than four sections below the player comes
+* **1.21.11 and later**: the game writes each section into a buffer, as it would for the network; the game's thread copies that once and compares a checksum, and the film's thread unpacks what is new. Before that it compares the numbers
+  in which the game itself keeps the section, and skips what did not change; one round in four through the columns packs everything all the same, because a server can send other blocks in the same pattern. Its world is 24 sections deep: what is more than four sections below the player comes
   when they go down there. In a flat test world this took 0.18 ms a tick; with a ground of random blocks and 600 items, 0.44 ms.
 * **SMPs** (`data.filmSmps`): there is no match there, so everything is recorded, in parts of half an hour. Each part has the whole world around the player in it. What is far away is forgotten while recording and
   compared when it is seen again. A portal ends the film and begins another: the Nether has its blocks at the same places.
@@ -176,6 +177,13 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
   chat only with a switch of its own, for it has private messages in it.
 * **Watching** (`film/session.rs`) is the same for every version; a `Voice` says it in the words of one: `old.rs` for 1.8.9, `new.rs` for 1.21.11 and later. The numbers of packets, registries, and tags are in a table for each version, `film/26.3.txt` and so on, which
   `tools/replay/make_tables.py` makes from Mojang's server. A film is only watched in the version that it was recorded in.
+* **The scoreboard and the player list** are read by the game's thread too: the scoreboard every 10 ticks, and 8 rows of the list each tick. Only what changed is written. In 1.8.9 the texts have their § codes; later Vigil writes
+  their pieces, colors, and styles in the NBT of the network. (The game could write them itself, but needs up to half a millisecond for each until it has done it often.) A text is only taken apart when its hash is another one. A server's own fonts are lost. While watching, whoever is in the match is in the list as themselves, and the others get an entry of their own. In 1.8.9 each place in the list is a team, for that is what the game
+  sorts by; since 1.21.11 it has a number. Older films have neither, and are watched as before.
+* **Sounds** are not recorded, but follow from what is seen (`film/session/noise.rs`), so older films have them too. Whoever is hurt turns red and cries out, and a block that goes breaks into pieces. A step is heard at the distances at which the game itself
+  makes one, with the sound of the block below (`noise` and `sounds` in the tables; `film/1.8.9.txt` is made by `tools/replay/OldSounds.java`). A block that appears near somebody who just moved their arm was placed. A hit sounds like the weapon
+  and the way it was done (falling, sprinting, or from high above with a mace), if somebody close by moved their arm or held a spear out. 1.8.9 has no sounds for hits. Bows, pearls, potions, wind charges, and TNT sound when they appear, and some when they are gone.
+  How well a hit was charged is not known: a weak one sounds like a strong one.
 * **What flies** (pearls, arrows, wind charges) is told its speed in each step and its place once a second only. The game draws a new place at once, in the middle of its own way there: told in every step, a pearl jerked.
 * **The next version** needs its table, a look at which of these packets it writes in another way (`new.rs` asks the protocol's number for that), and a test in the real game.
 

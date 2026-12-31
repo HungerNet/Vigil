@@ -259,6 +259,7 @@ impl Engine {
                 debug_on: c.base.debug(&self.config),
                 game: self.rules.game,
                 combat: self.rules.combat,
+                trial: self.rules.trial_alerts,
                 crowd: &self.crowd,
                 actions: Vec::new(),
             };
@@ -337,6 +338,17 @@ impl Engine {
                 local_name = pf.name.clone();
             }
             let checks = &self.checks;
+            // Somebody can come back with another number while the old one is still kept.
+            if !pf.uuid.is_empty() && self.tracked.get(&pf.entity_id).is_none() {
+                let gone = |id: &i32| !frame.players.iter().any(|p| p.entity_id == *id);
+                let same = |id: &i32| {
+                    self.tracked.get(id).is_some_and(|t| !t.track.is_empty() && t.track.cur().uuid == pf.uuid)
+                        && gone(id)
+                };
+                if let Some(old) = self.tracked.keys().into_iter().find(same) {
+                    leaves(self.tracked.get_mut(&old).expect("tracked"), checks, &mut self.left);
+                }
+            }
             let t = self.tracked.entry_or_insert_with(pf.entity_id, Tracked::default);
             if t.states.is_empty() {
                 fresh_states(t, checks, &pf.uuid, &mut self.left);

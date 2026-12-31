@@ -18,7 +18,7 @@ what protects each step.
    for the same source are not run again. A run started by hand always does everything.
    Without such a run (the source differs, a required check failed, or the files are older than 14 days) it runs all of Validate first.
    `.github/tested_run.py` says what counts.
-4. After publishing, run the live checklist ([LIVE_VALIDATION.md](LIVE_VALIDATION.md)).
+4. After publishing, run the live checklist ([VALIDATION.md](VALIDATION.md#after-each-release)).
 
 `run: false` builds and validates without publishing. A version that is already published is
 **never** replaced: the gate stops and the run summary says to bump the version.

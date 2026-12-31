@@ -194,6 +194,7 @@ pub fn chat(line: &[u8]) -> Vec<u8> {
     let mut out = b"{\"text\":\"".to_vec();
     for c in String::from_utf8_lossy(line).chars() {
         match c {
+            '\n' => out.extend(b"\\n"),
             '"' | '\\' => out.extend([b'\\', c as u8]),
             c if (c as u32) < 32 => out.push(b' '),
             c => out.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
@@ -201,6 +202,33 @@ pub fn chat(line: &[u8]) -> Vec<u8> {
     }
     out.extend(b"\"}");
     out
+}
+
+/// A piece of a text, and how it is written: its color, and whether it is bold, italic, underlined, struck through, and scrambled.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Piece {
+    pub words: Vec<u8>,
+    pub color: Option<u32>,
+    pub how: [bool; 5],
+}
+
+/// A text of these pieces, in the NBT of the network. (The first one is empty: what follows it would take over how it is written.)
+pub fn nbt(pieces: &[Piece]) -> Vec<u8> {
+    let plain = |p: &Piece| p.color.is_none() && p.how == [false; 5];
+    let p = Packet::default();
+    if pieces.iter().all(plain) {
+        return p.line(&pieces.iter().flat_map(|p| p.words.clone()).collect::<Vec<_>>()).out;
+    }
+    let p = p.byte(10).tag(8, b"text").string(b"").tag(9, b"extra").byte(10).int(pieces.len() as i32);
+    let all = pieces.iter().fold(p, |p, piece| {
+        let mut p = p.tag(8, b"text").string(&piece.words);
+        if let Some(color) = piece.color {
+            p = p.tag(8, b"color").string(format!("#{:06x}", color & 0xFF_FFFF).as_bytes());
+        }
+        let names = [&b"bold"[..], b"italic", b"underlined", b"strikethrough", b"obfuscated"];
+        names.iter().zip(piece.how).filter(|(_, is)| *is).fold(p, |p, (name, _)| p.tag(1, name).byte(1)).byte(0)
+    });
+    all.byte(0).out
 }
 
 /// What a packet of the game holds, read from the front. Everything is `None` past its end.
@@ -275,13 +303,30 @@ mod tests {
     }
 
     #[test]
+    fn a_text_in_pieces() {
+        let piece = |words: &str, color| Piece {
+            words: words.into(),
+            color,
+            how: [color.is_some(), false, false, false, false],
+        };
+        assert_eq!(nbt(&[piece("a", None), piece("b", None)]), *b"\x08\0\x02ab");
+        assert_eq!(nbt(&[]), *b"\x08\0\0");
+        let colored = nbt(&[piece("a", Some(0x12_AB34))]);
+        assert_eq!(
+            colored,
+            *b"\x0a\x08\0\x04text\0\0\x09\0\x05extra\x0a\0\0\0\x01\x08\0\x04text\0\x01a\x08\0\x05color\0\x07#12ab34\x01\0\x04bold\x01\0\0"
+        );
+    }
+
+    #[test]
     fn numbers_and_texts() {
         assert_eq!(Packet::new(0).block([8, 64, -3]).framed()[2..], (8i64 << 38 | 64 << 26 | 0x3FF_FFFD).to_be_bytes());
         assert_eq!(
             Packet::new(0).angle(-90.0).at([-0.5, 1.0, 0.0]).framed()[2..],
             [192, 255, 255, 255, 240, 0, 0, 0, 32, 0, 0, 0, 0]
         );
-        assert_eq!(chat("a \"b\" \u{a7}c\n".as_bytes()), "{\"text\":\"a \\\"b\\\" \u{a7}c \"}".as_bytes());
+        assert_eq!(chat("a \"b\" \u{a7}c\t".as_bytes()), "{\"text\":\"a \\\"b\\\" \u{a7}c \"}".as_bytes());
+        assert_eq!(chat(b"two\nlines"), br#"{"text":"two\nlines"}"#);
         assert_eq!(Packet::new(4).item(&Item::default(), b"", &[]).framed(), [3, 4, 255, 255]);
     }
 }

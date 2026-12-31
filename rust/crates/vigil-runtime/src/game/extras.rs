@@ -113,6 +113,9 @@ impl Ids {
     }
 }
 
+/// The numbers of the chestplates, from leather to gold.
+const CHESTPLATES: [&[u8]; 5] = [b"299", b"303", b"307", b"311", b"315"];
+
 #[derive(Debug, Default)]
 pub struct Extras {
     ids: Option<Ids>,
@@ -150,6 +153,29 @@ impl Extras {
         env.delete_local_ref(world);
         jni_failed(env);
         potions
+    }
+
+    /// Whether the user has one on.
+    pub fn wears_a_chestplate(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame) -> bool {
+        let ids = self.ids.get_or_insert_with(|| Ids::find(env));
+        let needed = [ids.world, ids.players, ids.entity_id];
+        let Some(me) = frame.players.iter().find(|p| p.is_local) else { return false };
+        if needed.iter().any(|f| f.is_null()) || ids.size.is_null() || ids.get.is_null() {
+            return false;
+        }
+        let world = env.get_object_field(mc, ids.world);
+        if world.is_null() {
+            return false;
+        }
+        let mut is = false;
+        each(env, ids, world, ids.players, |e| {
+            let mine = env.get_int_field(e, ids.entity_id) == me.entity_id;
+            is |= mine && items_of(env, ids, e).iter().any(|item| CHESTPLATES.contains(&&item[..]));
+            !mine
+        });
+        env.delete_local_ref(world);
+        jni_failed(env);
+        is
     }
 
     /// What there is to say beside this frame.

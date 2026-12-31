@@ -41,6 +41,39 @@ public class Numbers {
         say(line.toString());
     }
 
+    /** What a block sounds like: to step on it, to place it, how loud and how high; since 26.4 the name of a list in the game's data. */
+    static String noise(BlockState s) throws Exception {
+        if (s.isAir()) {
+            return "";
+        }
+        try {
+            Object type = s.getClass().getMethod("getSoundType").invoke(s);
+            StringBuilder all = new StringBuilder();
+            for (String of : new String[] {"getStepSound", "getPlaceSound"}) {
+                Object sound = type.getClass().getMethod(of).invoke(type);
+                all.append(sound.getClass().getMethod("location").invoke(sound)).append(' ');
+            }
+            Object volume = type.getClass().getMethod("getVolume").invoke(type);
+            return all.append(volume).append(' ').append(type.getClass().getMethod("getPitch").invoke(type)).toString();
+        } catch (NoSuchMethodException e) {
+            var key = (java.util.Optional<?>) s.getClass().getMethod("getSounds").invoke(s);
+            return key.isEmpty() ? "" : ((net.minecraft.resources.ResourceKey<?>) key.get()).identifier().toString();
+        }
+    }
+
+    static void noises() throws Exception {
+        int first = 0, size = Block.BLOCK_STATE_REGISTRY.size();
+        String of = null;
+        for (int i = 0; i <= size; i++) {
+            String now = i == size ? null : noise(Block.BLOCK_STATE_REGISTRY.byId(i));
+            if (i > 0 && !of.equals(now)) {
+                say("sounds " + first + " " + (i - 1) + " " + of);
+                first = i;
+            }
+            of = now;
+        }
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     static String key(Registry all, int id) {
         return all.getKey(all.byId(id)).toString();
@@ -75,6 +108,7 @@ public class Numbers {
             }
         }
         say("states " + Block.BLOCK_STATE_REGISTRY.size());
+        noises();
         registry("minecraft:item", BuiltInRegistries.ITEM);
         registry("minecraft:entity_type", BuiltInRegistries.ENTITY_TYPE);
         registry("minecraft:block_entity_type", BuiltInRegistries.BLOCK_ENTITY_TYPE);

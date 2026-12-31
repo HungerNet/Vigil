@@ -62,6 +62,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
+    b.def_window = RARE;
     b.def_min_evidence = 2;
     Check::new(b, Box::new(ShieldBreaker::default()))
 }

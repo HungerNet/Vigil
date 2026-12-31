@@ -17,6 +17,8 @@ pub struct Scene<'a> {
     /// "1.8.9".
     pub minecraft: &'a str,
     pub in_world: bool,
+    /// It is the world of a recorded match.
+    pub replay: bool,
     /// The server's address; empty in a world of one's own.
     pub address: &'a [u8],
     pub hypixel: bool,
@@ -73,7 +75,9 @@ pub fn activity(scene: &Scene<'_>, shares: Shares, since: i64) -> Activity {
     let mut state = Vec::new();
     let mut details = version.clone();
     if shares.game {
-        if scene.hypixel {
+        if scene.replay {
+            state.push("Watching a replay".into());
+        } else if scene.hypixel {
             details = game_of(scene.title).map_or_else(|| "Hypixel".into(), |game| format!("Hypixel \u{b7} {game}"));
             state.push(match scene.context {
                 GameContext::Lobby => "In a lobby".into(),
@@ -177,6 +181,7 @@ mod tests {
         Scene {
             minecraft: "1.8.9",
             in_world: true,
+            replay: false,
             address: b"mc.hypixel.net",
             hypixel: true,
             context: GameContext::InGame,
@@ -198,6 +203,8 @@ mod tests {
         is(lines(&waiting, ALL), "Hypixel \u{b7} Bed Wars", "Waiting for the match");
         let lobby = Scene { context: GameContext::Lobby, title: b"HYPIXEL", in_match: false, ..a_match() };
         is(lines(&lobby, ALL), "Hypixel", "In a lobby");
+        let film = Scene { replay: true, hypixel: false, address: b"localhost:25589", in_match: false, ..a_match() };
+        is(lines(&film, ALL), "Minecraft 1.8.9", "Watching a replay");
         let joining = Scene { context: GameContext::Unknown, title: b"", in_match: false, ..a_match() };
         is(lines(&joining, ALL), "Hypixel", "Minecraft 1.8.9");
         let island = Scene { context: GameContext::Unknown, title: b"SKYBLOCK CO-OP", in_match: false, ..a_match() };

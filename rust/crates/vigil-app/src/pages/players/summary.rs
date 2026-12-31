@@ -69,11 +69,7 @@ fn milestones(ctx: &Ctx<'_>, t: &Theme, p: &PlayerRecord) -> Vec<Milestone> {
             time_ms: d.time_ms,
             icon: Icon::Bolt,
             color: t.sev_critical,
-            text: format!(
-                "{} detected at {}%",
-                checks[d.check as usize].base.name,
-                format_number(f64::from(d.confidence), 0)
-            ),
+            text: format!("{} detected at {}%", s(d.title()), format_number(f64::from(d.confidence), 0)),
         });
     }
     if peak_at >= 0.0 && peak >= 20.0 {

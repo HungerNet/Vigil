@@ -40,7 +40,7 @@ name. Vigil has no such signature yet, so
 same technique, so an antivirus may guess that Vigil is one of them. Names with `Generic`, `Heur`, `Suspicious`, `Injector`, or `!ml` at the end are usually such guesses.
 
 Vigil does not hide from antivirus programs. Its [source code](https://github.com/HungerNet/Vigil) is public, GitHub's computers build every release from it, and the
-[trust audit](TRUST_AUDIT.md) lists everything in it that security programs look at.
+[list below](#what-vigil-does-on-your-computer) names everything in it that security programs look at.
 
 Still, a warning is there for a reason, and you decide. If you aren't sure, don't start the file, and [ask us](#it-still-does-not-work) first.
 
@@ -258,3 +258,62 @@ Once you no longer use Vigil, remove what you allowed:
 
 You can also help everybody by reporting the false alarm to the maker of your antivirus, for Windows Defender [here](https://www.microsoft.com/wdsi/filesubmission). The fewer warnings there are, the
 less anybody needs this page.
+
+## What Vigil does on your computer
+
+For those who want to know exactly. Vigil hides nothing: nothing in it is obfuscated, packed, encrypted, or disguised, and avoiding antivirus programs is not a goal.
+
+| Behavior | Why Vigil needs it | Can it be avoided? |
+|---|---|---|
+| Opens the game's process with create-thread / VM-write rights | To load `Vigil.dll` into the game | **No** — it is the product's delivery mechanism |
+| `CreateRemoteThread(LoadLibraryW)` | The documented, least exotic way to load a DLL into another process | **No** (alternatives such as manual mapping, APC queueing, or thread hijacking are *more* suspicious and were rejected) |
+| Writes a DLL to disk from an executable's resources | Single-file distribution (`Vigil.exe`) | Partly — see "Distribution" below |
+| Patches `SwapBuffers` import-table slots inside the game | Draws the interface inside the game's frame | **No** for an in-game overlay; it is an IAT patch, not inline code patching |
+| Subclasses the game window (`SetWindowLongPtr`) | Routes keyboard and mouse to the menu | **No** for an in-game menu |
+| Asks Windows how a Java program was started, if its window looks like a game's but its title does not say Minecraft (since 1.0-dev.45) | Mods and modpacks rename the window; the version is in that line | Partly — the line also holds the sign-in that the launcher passes to the game. Only `java.exe` and `javaw.exe`, once per window; only the version is kept, the buffers are erased, nothing is logged or sent |
+| Defines small Java classes in the game's JVM | Hosts the menu screen and schedules work on the game thread | **No** |
+| Starts with Windows (`HKCU\…\Run`), if the user ticks it when installing | To connect when the game starts | Yes — a box in the first window, a switch in the menu beside the clock and in Task Manager. Named, visible, no service, no scheduled task |
+| Copies its program to `%LOCALAPPDATA%\Programs\Vigil`, if the user installs it | One place, an entry in the Start menu and in Windows' list of apps | Yes — "Only this time" installs nothing |
+| Replaces its program with a downloaded one | Updates | Yes — asked before the first look and again before each update. Only a version that is newer, signed with Vigil's key, and passes its own self-check is taken ([DESIGN.md](DESIGN.md), "Updates"). A build without a key has no such function |
+| HTTPS requests (identity tools; the look for a new version) | Denickers | Yes — off by default (since 1.0-dev.37 the skin denicker too): the skin denicker asks Mojang, the number denicker Bordic; only for nicked players |
+| HTTPS request for `compatibility.json` (since 1.0-dev.46), kept in the data folder | What Status says about how far Vigil was tried in this game can change without a release | Yes — on by default, because it sends nothing but the request: once a day, one fixed address of this project on GitHub, not before the introduction, which has the switch. What comes is only shown; nothing in Vigil depends on it |
+| Writes to Discord's local pipe (`\\.\pipe\discord-ipc-0` to `-9`) | Shows on the player's Discord profile that they play with Vigil | Yes — off by default. Discord's documented way for games; no library of Discord's, no sign-in, no request over the internet. What is shared is in [PRIVACY.md](PRIVACY.md) |
+
+### How it is kept plain
+
+| Area | How |
+|---|---|
+| Distribution | One file with the DLL as a **plain, uncompressed** resource: a scanner sees every byte of it |
+| Where the DLL is written | `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`: fixed, versioned, and readable. Never `%TEMP%`, never a random name, never deleted right after use. Written once per version and used again when its hash matches |
+| Loading | `LoadLibraryW` with the full path. The memory for the path is `PAGE_READWRITE` and freed afterwards; no executable memory, no shellcode |
+| Rights | The few on the game's process that this needs, never `PROCESS_ALL_ACCESS`. The manifest says `asInvoker`: Vigil never asks for administrator rights |
+| Version information | Company, product, description, and file name on `Vigil.exe` and `Vigil.dll`, from `version.yaml` |
+| Network | WinHTTP, HTTPS only, four documented addresses (Mojang, Bordic, this project's releases, and its `compatibility.json` on GitHub), a generic user agent, no cookies |
+| Logs | `%LOCALAPPDATA%\Vigil\logs`, readable text |
+| Release | `SHA256SUMS`, made on GitHub's computers with the files |
+
+### What never goes in
+
+Packers, encrypted text, tricks against debuggers or sandboxes, files that delete themselves, random file names, programs in `%TEMP%`, and process hollowing. (Removing Vigil moves the running `Vigil.exe` to the Temp
+folder, because Windows does not delete a running program. It is never started there.)
+
+### What cannot be avoided
+
+* Any program that loads code into another one can be flagged for that, whatever it is for.
+* A program inside another one is a pattern that malware uses too. The alternative is a zip with two files, and Vigil is meant to be one download.
+* Without a signature, each release starts without a reputation.
+
+## Code signing policy
+
+**Today, Vigil's releases carry no Windows signature**, so Windows says "Unknown publisher" at the first start. This is what a signature will stand for once there is one:
+
+* **What is signed.** Only `Vigil.exe` and the `Vigil.dll` inside it, built by this repository's
+  [release workflow](../.github/workflows/release.yml) from the commit that the release names. Nothing built on someone's own computer, nothing by others.
+* **Who decides.** Changes by people without write access are reviewed by someone who has it before they are merged. Every single release is approved by an owner
+  of [HungerNet](https://github.com/HungerNet). Everyone with write access signs in with two factors.
+* **Privacy.** See the [privacy policy](PRIVACY.md).
+
+A wrong or misused signature, or a program that calls itself Vigil and is not: please [open an issue](https://github.com/HungerNet/Vigil/issues).
+
+Vigil's own update signature is something else and has nothing to do with Windows: an installed Vigil takes an update only if it is signed with a key that this project alone holds
+([release process](RELEASE_PROCESS.md)).

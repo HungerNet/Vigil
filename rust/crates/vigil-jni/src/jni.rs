@@ -139,10 +139,30 @@ pub trait Jni {
         false
     }
 
+    /// Tells one `long[]` from another ([`print_of_longs`]), without a copy of it. None where it is empty, and from a tape: nothing on one needs it.
+    fn longs_print(&self, _arr: Obj) -> Option<u64> {
+        None
+    }
+
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj;
     fn register_natives(&self, cls: Obj, methods: &[Native]) -> i32;
     fn push_local_frame(&self, capacity: i32) -> i32;
     fn pop_local_frame(&self, result: Obj) -> Obj;
+}
+
+/// Tells these numbers from others. (Four at once: the processor waits for each multiplication.)
+pub fn print_of_longs(all: &[u64]) -> u64 {
+    let mix = |all: u64, piece: u64| (all ^ piece).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(29);
+    let mut four = [all.len() as u64, 1, 2, 3];
+    let pieces = all.chunks_exact(4);
+    let rest = pieces.remainder();
+    for p in pieces {
+        for (one, piece) in four.iter_mut().zip(p) {
+            *one = mix(*one, *piece);
+        }
+    }
+    let [first, others @ ..] = four;
+    others.iter().chain(rest).fold(first, |all, piece| mix(all, *piece))
 }
 
 /// `jniFailed(env)`: clears and reports a pending exception.

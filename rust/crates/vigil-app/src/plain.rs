@@ -10,7 +10,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("killaura", "back") => "Looks at a player for the hit only",
         ("killaura", "tracking") => "Aim sticks to a moving player",
         ("reach", "distance") => "Hits from too far away",
-        ("reach", "consistency" | "long") => "Hits a little too far, again and again",
+        ("reach", "consistency" | "long" | "sight") => "Hits a little too far, again and again",
         ("autoclicker", "consistency") => "Clicks as evenly as a machine",
         ("autoclicker", "streak") => "Same pause between clicks, over and over",
         ("autoclicker", "rate") => "Clicks faster than a hand can keep up",
@@ -56,6 +56,7 @@ pub fn what(check: &str, indicator: &str) -> Option<&'static str> {
         ("automace", "jump") => "Aim jumps to a player as the mace hits",
         ("automace", "even") => "Uses the mace as evenly as a machine",
         ("automace", "stun") => "Hits with the mace right after the axe",
+        ("automace", "chain") => "Uses axe and mace as evenly as a machine",
         ("fly", "hover") => "Stays in the air without falling",
         ("fly", "water") => "Walks on water",
         ("fly", "climb") => "Climbs a wall without a ladder",
@@ -94,7 +95,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(all.len(), 67);
+        assert_eq!(all.len(), 69);
         assert_eq!(what("reach", "none"), None);
     }
 }

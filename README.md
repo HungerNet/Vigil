@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.15-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.16-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows, or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -106,6 +106,8 @@ Vigil tells you in the chat when there is a new version, and Settings → About 
 
 ## What's inside
 
+How each check works, with its limits: [docs/CHECKS.md](docs/CHECKS.md).
+
 - **Sixteen checks on one framework:** KillAura, Reach, HitFlick, AutoClicker, Velocity, AutoBlock, FakeLag, Speed,
   BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker, and Throwpot, each with independent
   indicators, a confidence model with decay and an evidence gate. Movement limits follow each
@@ -173,7 +175,7 @@ one file, `%LOCALAPPDATA%\Vigil\runtime\Vigil-<version>.dll`, and its own progra
 administrator rights, and each release publishes `SHA256SUMS` so you can verify your download
 (`Get-FileHash Vigil-Inject-<version>-windows.exe`). `Vigil-Inject-<version>-windows.exe --self-check report.json` checks that
 the file and the runtime inside it belong together, without starting anything.
-See [docs/TRUST_AUDIT.md](docs/TRUST_AUDIT.md) and the [code signing policy](docs/CODE_SIGNING.md).
+Exactly [what Vigil does on your computer](docs/ANTIVIRUS.md#what-vigil-does-on-your-computer), and the [code signing policy](docs/ANTIVIRUS.md#code-signing-policy).
 
 ## Build
 
@@ -196,7 +198,7 @@ python tools\ci\runtime_parity.py probe --dll build\Release\Vigil.dll --host bui
 Vigil is a Rust program: `Vigil.exe`, the launcher, and `Vigil.dll`, which runs in the game. The DLL is a small
 platform layer (its entry, the `SwapBuffers` and window hooks, the version handshake) and the game runtime over it, with
 the detection engine, the utilities and identity tools, and the interface. Each part replaced a C++ one that was removed
-([how](docs/HISTORY.md)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
+([how](docs/ARCHITECTURE.md#9-history)); what the C++ code did on the same inputs is frozen under `tests/fixtures`
 and `tests/probe-game/expected`, and CTest compares with it on every build
 ([docs/VALIDATION.md](docs/VALIDATION.md)). The tests that draw are skipped without OpenGL framebuffer
 objects, the probe game without a JDK.
@@ -225,18 +227,14 @@ tests/           golden trace, fixtures, and the C++ code's frozen results
                  (tests/jni), the launcher's test programs (tests/launcher)
 tools/           the comparison instruments and repository checks (tools/ci), Java and brand
                  asset builders
-docs/            architecture, design, validation, release process
+docs/            checks, architecture, design, validation, release process
 ```
 
 ## Documentation
 
-**For players:** [What works where](docs/COMPATIBILITY.md) · [Privacy](docs/PRIVACY.md) · [Trust audit](docs/TRUST_AUDIT.md) · [Code signing](docs/CODE_SIGNING.md)
+**For players:** [How each check works](docs/CHECKS.md) · [What works where](docs/COMPATIBILITY.md) · [Antivirus, and what Vigil does on your computer](docs/ANTIVIRUS.md) · [Privacy](docs/PRIVACY.md)
 
-**How it works:** [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Detection framework](docs/DETECTION_FRAMEWORK.md) · [UI/UX](docs/UI_UX.md) · [Brand](docs/BRAND.md)
-
-**How it is checked:** [Validation](docs/VALIDATION.md) · [Live validation](docs/LIVE_VALIDATION.md) · [Tried against](docs/TRIED_AGAINST.md) · [Release process](docs/RELEASE_PROCESS.md) · [Tech debt](docs/TECH_DEBT.md)
-
-**Where it goes:** [Roadmap](ROADMAP.md) · [History](docs/HISTORY.md)
+**For developers:** [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Interface and brand](docs/UI_UX.md) · [Validation](docs/VALIDATION.md) · [What the checks were tried against](docs/TRIED_AGAINST.md) · [Release process](docs/RELEASE_PROCESS.md) · [Roadmap](ROADMAP.md)
 
 ## License
 

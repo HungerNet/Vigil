@@ -62,6 +62,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 240.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(AutoPearlCatch::default()))
 }
@@ -79,8 +80,9 @@ impl CheckImpl for AutoPearlCatch {
         false
     }
     fn remembers(&self, s: &mut dyn Any) -> bool {
-        state::<CatchState>(s).step = None;
-        true
+        let st = state::<CatchState>(s);
+        st.step = None;
+        !st.catches.is_empty() || st.views.told().1 > 0
     }
     fn requirements(&self) -> Vec<&'static str> {
         vec!["Held items"]

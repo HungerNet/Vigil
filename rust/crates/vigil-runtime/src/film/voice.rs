@@ -1,5 +1,6 @@
 //! What a film says to the game, and what the game answers, in the words of one version ([`Voice`]). `session` knows none of them.
 
+use super::numbers::Noise;
 use super::wire::{Packet, next};
 use super::{new::New, old::Old};
 use std::io::{self, Read as _, Write};
@@ -7,7 +8,7 @@ use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
-use vigil_formats::film::{Act, Head, Item, Look, Place, Section, Sign, Thing, Who};
+use vigil_formats::film::{Act, Board, Head, Item, Look, Place, Section, Sign, Thing, Who};
 
 /// The viewer's number in the game.
 pub const VIEWER: i32 = 1;
@@ -75,6 +76,40 @@ pub struct Comes<'a> {
     pub look: Look,
 }
 
+/// Somebody in the list of players.
+#[derive(Clone, Copy, Debug)]
+pub struct Listed<'a> {
+    pub uuid: [u8; 16],
+    pub name: &'a [u8],
+    pub shown: &'a [u8],
+    pub ping: i32,
+    /// Which one from above.
+    pub rank: usize,
+    /// Is not seen by everybody.
+    pub hidden: bool,
+}
+
+/// Who makes a sound, by the numbers that the game has for that.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Blocks = 4,
+    Players = 7,
+}
+
+/// A sound: its name in this version, how loud it is, and how high.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sound(pub &'static str, pub f32, pub f32);
+
+/// How somebody hits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blow {
+    Falling,
+    Running,
+    Standing,
+    /// From higher than a jump; whether whoever is hit stands on the ground.
+    FromAbove(bool),
+}
+
 pub trait Voice: Send + Sync {
     fn version(&self) -> &str;
     fn protocol(&self) -> u64;
@@ -95,6 +130,8 @@ pub trait Voice: Send + Sync {
     fn ends(&self, line: &[u8]) -> Packet;
 
     fn block(&self, at: [i32; 3], state: u16) -> Packet;
+    /// The sound and the pieces of a block that breaks. `state`: what it was.
+    fn breaks(&self, at: [i32; 3], state: u16) -> Packet;
     /// A column in full light; `sections`: those with something in them, and which one from below in the film.
     fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet>;
     fn forget(&self, x: i32, z: i32) -> Packet;
@@ -118,7 +155,8 @@ pub trait Voice: Send + Sync {
     fn looks(&self, id: i32, flags: u8) -> Packet;
     /// `slot`: as in `Look::items`. Nothing where the version has no such slot.
     fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet>;
-    fn acts(&self, id: i32, act: Act) -> Packet;
+    /// With its sound, which the game does not make by itself for others: it comes from there.
+    fn acts(&self, id: i32, act: Act, at: Place) -> Vec<Packet>;
     /// Somebody or something is gone; `uuid`: a player.
     fn goes(&self, id: i32, uuid: Option<[u8; 16]>) -> Vec<Packet>;
     fn see_through(&self, id: i32) -> Vec<Packet>;
@@ -133,6 +171,36 @@ pub trait Voice: Send + Sync {
         None
     }
 
+    /// Another board than before; one without lines and a title is none.
+    fn board(&self, before: &Board, now: &Board) -> Vec<Packet>;
+    /// Before anybody is told to be in the list of players: the viewer is not.
+    fn list_begins(&self, _viewer: [u8; 16]) -> Vec<Packet> {
+        Vec::new()
+    }
+    fn around_the_list(&self, header: &[u8], footer: &[u8]) -> Packet;
+    /// `new`: the game knows nobody with this number yet.
+    fn lists(&self, somebody: &Listed<'_>, new: bool) -> Vec<Packet>;
+    /// Somebody of the match is not in the list. Nothing where the version has everybody in it that it shows.
+    fn unlists(&self, _uuid: [u8; 16]) -> Option<Packet> {
+        None
+    }
+    /// Somebody who is only in the list is gone from it.
+    fn leaves_the_list(&self, uuid: [u8; 16]) -> Packet;
+
+    fn sounds(&self, sound: Sound, source: Source, at: [f64; 3]) -> Packet;
+    fn noise(&self, state: u16) -> Option<Noise>;
+    /// When it is thrown or shot, and when it breaks or bursts.
+    fn flies_off(&self, thing: &Thing) -> Option<Sound>;
+    fn bursts(&self, thing: &Thing) -> Option<Sound>;
+    /// Whether somebody hits with this item while they use it, without moving their arm.
+    fn charges(&self, _with: &Item) -> bool {
+        false
+    }
+    /// A hit with this item. Nothing where the version has no sound for it.
+    fn hits(&self, _with: &Item, _how: Blow) -> Option<Sound> {
+        None
+    }
+
     fn says(&self, line: &[u8]) -> Packet;
     /// Over the items.
     fn tells(&self, line: &[u8]) -> Packet;
@@ -144,7 +212,7 @@ pub trait Voice: Send + Sync {
 
 /// `None`: films of that version are not played.
 pub fn of(head: &Head) -> Option<Box<dyn Voice>> {
-    if head.game == b"1.8.9" { Some(Box::new(Old)) } else { Some(Box::new(New::of(head)?)) }
+    if head.game == b"1.8.9" { Some(Box::new(Old::new())) } else { Some(Box::new(New::of(head)?)) }
 }
 
 /// The connection to a game.
@@ -190,10 +258,17 @@ impl Link<'_> {
     }
 }
 
-/// Reads packets until the connection ends.
-pub fn listen(mut from: TcpStream, told: &Sender<Vec<u8>>) {
+/// Reads packets until the connection ends, or this side is done with it. (Windows does not always wake whoever reads from a connection that
+/// its own side has closed. `from` has a time limit for that.)
+pub fn listen(mut from: TcpStream, told: &Sender<Vec<u8>>, done: &AtomicBool) {
+    use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
     let (mut buffer, mut piece) = (Vec::new(), [0; 4096]);
-    while let Ok(n @ 1..) = from.read(&mut piece) {
+    while !done.load(Ordering::Relaxed) {
+        let n = match from.read(&mut piece) {
+            Ok(n @ 1..) => n,
+            Err(e) if matches!(e.kind(), Interrupted | TimedOut | WouldBlock) => continue,
+            _ => return,
+        };
         buffer.extend(&piece[..n]);
         loop {
             match next(&mut buffer) {

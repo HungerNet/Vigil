@@ -1,0 +1,122 @@
+# Minecraft 1.8.9: what its blocks sound like, by their numbers. Made by tools/replay/OldSounds.java.
+noise step.stone dig.stone 1.0 1.0
+noise step.grass dig.grass 1.0 1.0
+noise step.gravel dig.gravel 1.0 1.0
+noise step.wood dig.wood 1.0 1.0
+noise step.sand dig.sand 1.0 1.0
+noise step.stone step.stone 1.0 1.0
+noise step.stone dig.stone 1.0 1.5
+noise step.cloth dig.cloth 1.0 1.0
+noise step.ladder dig.wood 1.0 1.0
+noise step.snow dig.snow 1.0 1.0
+noise step.anvil random.anvil_land 0.3 1.0
+noise mob.slime.small mob.slime.big 1.0 1.0
+sounds 1 1 0
+sounds 2 2 1
+sounds 3 3 2
+sounds 4 4 0
+sounds 5 5 3
+sounds 6 6 1
+sounds 7 7 0
+sounds 12 12 4
+sounds 13 13 2
+sounds 14 16 0
+sounds 17 17 3
+sounds 18 19 1
+sounds 20 20 5
+sounds 21 25 0
+sounds 26 26 3
+sounds 27 28 6
+sounds 29 30 0
+sounds 31 32 1
+sounds 33 34 0
+sounds 35 35 7
+sounds 36 36 0
+sounds 37 40 1
+sounds 41 42 6
+sounds 43 45 0
+sounds 46 46 1
+sounds 47 47 3
+sounds 48 49 0
+sounds 50 50 3
+sounds 52 52 6
+sounds 53 54 3
+sounds 55 56 0
+sounds 57 57 6
+sounds 58 58 3
+sounds 59 59 1
+sounds 60 60 2
+sounds 61 62 0
+sounds 63 64 3
+sounds 65 65 8
+sounds 66 66 6
+sounds 67 67 0
+sounds 68 69 3
+sounds 70 70 0
+sounds 71 71 6
+sounds 72 72 3
+sounds 73 74 0
+sounds 75 76 3
+sounds 77 77 0
+sounds 78 78 9
+sounds 79 79 5
+sounds 80 80 9
+sounds 81 81 7
+sounds 82 82 2
+sounds 83 83 1
+sounds 84 84 0
+sounds 85 86 3
+sounds 87 87 0
+sounds 88 88 4
+sounds 89 90 5
+sounds 91 91 3
+sounds 92 92 7
+sounds 93 94 3
+sounds 95 95 5
+sounds 96 96 3
+sounds 97 98 0
+sounds 99 100 3
+sounds 101 101 6
+sounds 102 102 5
+sounds 103 105 3
+sounds 106 106 1
+sounds 107 107 3
+sounds 108 109 0
+sounds 110 111 1
+sounds 112 119 0
+sounds 120 120 5
+sounds 121 122 0
+sounds 123 124 5
+sounds 125 127 3
+sounds 128 132 0
+sounds 133 133 6
+sounds 134 136 3
+sounds 137 140 0
+sounds 141 142 1
+sounds 143 143 3
+sounds 144 144 0
+sounds 145 145 10
+sounds 146 151 3
+sounds 152 152 6
+sounds 153 153 0
+sounds 154 154 6
+sounds 155 156 0
+sounds 157 157 6
+sounds 158 159 0
+sounds 160 160 5
+sounds 161 161 1
+sounds 162 164 3
+sounds 165 165 11
+sounds 166 166 0
+sounds 167 167 6
+sounds 168 168 0
+sounds 169 169 5
+sounds 170 170 1
+sounds 171 171 7
+sounds 172 173 0
+sounds 174 174 5
+sounds 175 175 1
+sounds 176 178 3
+sounds 179 182 0
+sounds 183 197 3
+sounds 198 255 0

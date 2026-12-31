@@ -248,7 +248,7 @@ impl Matches {
         let flagged = sum.flagged.iter().take(MOST_FLAGGED).map(|f| PastPlayer {
             key: f.key.clone(),
             name: f.name.clone(),
-            check: f.check.into(),
+            check: f.check.as_str().into(),
             confidence: f.confidence,
             reasons: f.reasons.iter().take(MOST_REASONS).map(|r| short(&String::from_utf8_lossy(r))).collect(),
             reported: f.reported,

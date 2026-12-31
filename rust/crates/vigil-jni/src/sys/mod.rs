@@ -20,7 +20,7 @@ pub mod test_exports;
 
 pub use held::forget as forget_exception;
 
-use crate::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf};
+use crate::jni::{Arg, Fid, Jni, Mid, Native, Obj, Utf, print_of_longs};
 use slots::idx;
 use std::ffi::{CStr, c_char, c_void};
 
@@ -344,9 +344,11 @@ impl Jni for RawJni {
         if self.get_array_length(arr) < count {
             return false;
         }
-        let f = jfn!(self.env, idx::GetCharArrayRegion, fn(usize, i32, i32, *mut u16) -> ());
+        // (While a tape is recorded, `env` is not Java's own, and Java would take it for that.)
+        let env = proxy::behind(self.env);
+        let f = jfn!(env, idx::GetCharArrayRegion, fn(usize, i32, i32, *mut u16) -> ());
         // SAFETY: see the impl note; the array has as many characters, and there is room for them.
-        unsafe { f(self.env, arr.0, 0, count, into.as_mut_ptr()) };
+        unsafe { f(env, arr.0, 0, count, into.as_mut_ptr()) };
         !self.exception_check()
     }
     fn get_bytes(&self, arr: Obj, into: &mut [u8]) -> bool {
@@ -354,10 +356,33 @@ impl Jni for RawJni {
         if self.get_array_length(arr) < count {
             return false;
         }
-        let f = jfn!(self.env, idx::GetByteArrayRegion, fn(usize, i32, i32, *mut u8) -> ());
+        // (While a tape is recorded, `env` is not Java's own, and Java would take it for that.)
+        let env = proxy::behind(self.env);
+        let f = jfn!(env, idx::GetByteArrayRegion, fn(usize, i32, i32, *mut u8) -> ());
         // SAFETY: see the impl note; the array has as many bytes, and there is room for them.
-        unsafe { f(self.env, arr.0, 0, count, into.as_mut_ptr()) };
+        unsafe { f(env, arr.0, 0, count, into.as_mut_ptr()) };
         !self.exception_check()
+    }
+    fn longs_print(&self, arr: Obj) -> Option<u64> {
+        // (While a tape is recorded, `env` is not Java's own, and Java would take it for that.)
+        let env = proxy::behind(self.env);
+        let length = jfn!(env, idx::GetArrayLength, fn(usize) -> i32);
+        // SAFETY: see the impl note.
+        let count = usize::try_from(unsafe { length(env, arr.0) }).ok().filter(|n| *n > 0)?;
+        let get = jfn!(env, idx::GetPrimitiveArrayCritical, fn(usize, *mut u8) -> *const u64);
+        let give_back = jfn!(env, idx::ReleasePrimitiveArrayCritical, fn(usize, *const u64, i32) -> ());
+        // SAFETY: see the impl note; between the two calls nothing is asked of Java and nothing waits, and the array has `count` longs. It is
+        // given back as it was (2: JNI_ABORT, nothing is written into it).
+        unsafe {
+            let longs = get(env, arr.0, std::ptr::null_mut());
+            if longs.is_null() {
+                self.exception_check().then(|| self.exception_clear());
+                return None;
+            }
+            let print = print_of_longs(std::slice::from_raw_parts(longs, count));
+            give_back(env, arr.0, longs, 2);
+            Some(print)
+        }
     }
     fn define_class(&self, name: &CStr, loader: Obj, bytes: &[u8]) -> Obj {
         let f = jfn!(self.env, idx::DefineClass, fn(*const c_char, usize, *const u8, i32) -> usize);

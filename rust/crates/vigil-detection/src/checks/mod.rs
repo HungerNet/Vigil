@@ -84,7 +84,7 @@ pub(crate) mod prelude {
     pub use std::any::Any;
     pub use std::collections::VecDeque;
 
-    pub use crate::check::{Check, CheckBase, CheckCategory, CheckImpl, Ctx, Registrar, state};
+    pub use crate::check::{Check, CheckBase, CheckCategory, CheckImpl, Ctx, RARE, Registrar, state};
     pub use crate::combat::CombatEvent;
     pub use crate::config::{ConfigRead, ParamId, range};
     pub use crate::cpp;

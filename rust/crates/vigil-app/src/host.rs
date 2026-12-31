@@ -253,7 +253,14 @@ pub struct RuntimeStatus {
     pub place: Place,
 }
 
+/// What [`RuntimeStatus::server`] says while a recorded match is watched.
+pub const REPLAY: &str = "Replay";
+
 impl RuntimeStatus {
+    /// The server's address; empty without one, and in a replay.
+    pub fn address(&self) -> &str {
+        if self.server == REPLAY { "" } else { self.server.split(" \u{b7} ").next().unwrap_or_default() }
+    }
     /// The game Vigil is in, for the user.
     pub fn game(&self) -> String {
         self.place.game()

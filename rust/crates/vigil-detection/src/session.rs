@@ -223,6 +223,8 @@ pub struct Alert {
     pub player_key: Text,
     pub name: Text,
     pub check: i32,
+    /// The check's name, and what it found if that has a name of its own: "AutoMace (StunSlam)".
+    pub title: Text,
     pub confidence: f32,
     pub summary: Text,
     pub reasons: Vec<Text>,

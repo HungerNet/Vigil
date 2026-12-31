@@ -46,6 +46,7 @@ pub fn make() -> Check {
     );
     b.def_alert = 70.0;
     b.def_half_life = 300.0;
+    b.def_window = RARE;
     b.def_min_evidence = 3;
     Check::new(b, Box::new(Throwpot::default()))
 }

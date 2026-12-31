@@ -99,6 +99,7 @@ net/minecraft/client/Options net/minecraft/client/Options net/minecraft/client/O
   bobView ()Lnet/minecraft/client/OptionInstance; bobView bobView bobView bobView bobView
 net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui net/minecraft/client/gui/Gui
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; getChat - - - -
+  getTabList ()Lnet/minecraft/client/gui/components/PlayerTabOverlay; getTabList - - - -
   hud Lnet/minecraft/client/gui/Hud; - hud hud hud hud
   screen ()Lnet/minecraft/client/gui/screens/Screen; - screen screen screen screen
   setScreen (Lnet/minecraft/client/gui/screens/Screen;)V - setScreen setScreen setScreen setScreen
@@ -110,12 +111,18 @@ net/minecraft/client/gui/GuiGraphics net/minecraft/client/gui/GuiGraphicsExtract
   requestCursor (Lcom/mojang/blaze3d/platform/cursor/CursorType;)V requestCursor requestCursor requestCursor requestCursor requestCursor
 net/minecraft/client/gui/Hud - net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud net/minecraft/client/gui/Hud
   getChat ()Lnet/minecraft/client/gui/components/ChatComponent; - getChat getChat getChat getChat
+  getTabList ()Lnet/minecraft/client/gui/components/PlayerTabOverlay; - getTabList getTabList getTabList getTabList
 net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent net/minecraft/client/gui/components/ChatComponent
   addMessage (Lnet/minecraft/network/chat/Component;)V addClientSystemMessage addClientSystemMessage addClientSystemMessage addClientSystemMessage addClientSystemMessage
   addRecentChat (Ljava/lang/String;)V addRecentChat addRecentChat addRecentChat addRecentChat addRecentChat
   allMessages Ljava/util/List; allMessages allMessages allMessages allMessages allMessages
 net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox net/minecraft/client/gui/components/EditBox
   getValue ()Ljava/lang/String; getValue getValue getValue getValue getValue
+net/minecraft/client/gui/components/PlayerTabOverlay net/minecraft/client/gui/components/PlayerTabOverlay net/minecraft/client/gui/components/PlayerTabOverlay net/minecraft/client/gui/components/PlayerTabOverlay net/minecraft/client/gui/components/PlayerTabOverlay net/minecraft/client/gui/components/PlayerTabOverlay
+  footer Lnet/minecraft/network/chat/Component; footer footer footer footer footer
+  getNameForDisplay (Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component; getNameForDisplay getNameForDisplay getNameForDisplay getNameForDisplay getNameForDisplay
+  getPlayerInfos ()Ljava/util/List; getPlayerInfos getPlayerInfos getPlayerInfos getPlayerInfos getPlayerInfos
+  header Lnet/minecraft/network/chat/Component; header header header header header
 net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener net/minecraft/client/gui/components/events/GuiEventListener
   charTyped (Lnet/minecraft/client/input/CharacterEvent;)Z charTyped charTyped charTyped charTyped charTyped
   keyPressed (Lnet/minecraft/client/input/KeyEvent;)Z keyPressed keyPressed keyPressed keyPressed keyPressed
@@ -176,7 +183,9 @@ net/minecraft/client/multiplayer/ClientChunkCache net/minecraft/client/multiplay
 net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl - - - net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl
   commandSuggestions ()Lnet/minecraft/commands/SuggestionBox; - - - commandSuggestions commandSuggestions
 net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel net/minecraft/client/multiplayer/ClientLevel
+  DEFAULT_QUIT_MESSAGE Lnet/minecraft/network/chat/Component; DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE DEFAULT_QUIT_MESSAGE
   destroyingBlocks Lit/unimi/dsi/fastutil/ints/Int2ObjectMap; - destroyingBlocks destroyingBlocks destroyingBlocks destroyingBlocks
+  disconnect (Lnet/minecraft/network/chat/Component;)V disconnect disconnect disconnect disconnect disconnect
   entitiesForRendering ()Ljava/lang/Iterable; entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering entitiesForRendering
   getChunkSource ()Lnet/minecraft/client/multiplayer/ClientChunkCache; getChunkSource getChunkSource getChunkSource getChunkSource getChunkSource
   players ()Ljava/util/List; players players players players players
@@ -189,6 +198,7 @@ net/minecraft/client/multiplayer/ClientPacketListener net/minecraft/client/multi
 net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo net/minecraft/client/multiplayer/PlayerInfo
   getGameMode ()Lnet/minecraft/world/level/GameType; getGameMode getGameMode getGameMode getGameMode getGameMode
   getLatency ()I getLatency getLatency getLatency getLatency getLatency
+  getProfile ()Lcom/mojang/authlib/GameProfile; getProfile getProfile getProfile getProfile getProfile
   getSkin ()Lnet/minecraft/world/entity/player/PlayerSkin; getSkin getSkin getSkin getSkin getSkin
   getTabListDisplayName ()Lnet/minecraft/network/chat/Component; getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName getTabListDisplayName
 net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData net/minecraft/client/multiplayer/ServerData
@@ -280,18 +290,35 @@ net/minecraft/network/chat/ClickEvent$RunCommand net/minecraft/network/chat/Clic
 net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand net/minecraft/network/chat/ClickEvent$SuggestCommand
   <init> (Ljava/lang/String;)V <init> <init> <init> <init> <init>
 net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component net/minecraft/network/chat/Component
+  getContents ()Lnet/minecraft/network/chat/ComponentContents; getContents getContents getContents getContents getContents
+  getSiblings ()Ljava/util/List; getSiblings getSiblings getSiblings getSiblings getSiblings
   getString ()Ljava/lang/String; getString getString getString getString getString
+  getStyle ()Lnet/minecraft/network/chat/Style; getStyle getStyle getStyle getStyle getStyle
   literal (Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; literal literal literal literal literal
+net/minecraft/network/chat/ComponentContents net/minecraft/network/chat/ComponentContents net/minecraft/network/chat/ComponentContents net/minecraft/network/chat/ComponentContents net/minecraft/network/chat/ComponentContents net/minecraft/network/chat/ComponentContents
 net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent net/minecraft/network/chat/HoverEvent
 net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText net/minecraft/network/chat/HoverEvent$ShowText
   <init> (Lnet/minecraft/network/chat/Component;)V <init> <init> <init> <init> <init>
 net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent net/minecraft/network/chat/MutableComponent
   append (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; append append append append append
+  create (Lnet/minecraft/network/chat/ComponentContents;)Lnet/minecraft/network/chat/MutableComponent; create create create create create
   setStyle (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent; setStyle setStyle setStyle setStyle setStyle
 net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style net/minecraft/network/chat/Style
   EMPTY Lnet/minecraft/network/chat/Style; EMPTY EMPTY EMPTY EMPTY EMPTY
+  applyTo (Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Style; applyTo applyTo applyTo applyTo applyTo
+  getColor ()Lnet/minecraft/network/chat/TextColor; getColor getColor getColor getColor getColor
+  isBold ()Z isBold isBold isBold isBold isBold
+  isItalic ()Z isItalic isItalic isItalic isItalic isItalic
+  isObfuscated ()Z isObfuscated isObfuscated isObfuscated isObfuscated isObfuscated
+  isStrikethrough ()Z isStrikethrough isStrikethrough isStrikethrough isStrikethrough isStrikethrough
+  isUnderlined ()Z isUnderlined isUnderlined isUnderlined isUnderlined isUnderlined
   withClickEvent (Lnet/minecraft/network/chat/ClickEvent;)Lnet/minecraft/network/chat/Style; withClickEvent withClickEvent withClickEvent withClickEvent withClickEvent
   withHoverEvent (Lnet/minecraft/network/chat/HoverEvent;)Lnet/minecraft/network/chat/Style; withHoverEvent withHoverEvent withHoverEvent withHoverEvent withHoverEvent
+net/minecraft/network/chat/TextColor net/minecraft/network/chat/TextColor net/minecraft/network/chat/TextColor net/minecraft/network/chat/TextColor net/minecraft/network/chat/TextColor net/minecraft/network/chat/TextColor
+  getValue ()I getValue getValue getValue getValue getValue
+net/minecraft/network/chat/numbers/NumberFormat net/minecraft/network/chat/numbers/NumberFormat net/minecraft/network/chat/numbers/NumberFormat net/minecraft/network/chat/numbers/NumberFormat net/minecraft/network/chat/numbers/NumberFormat net/minecraft/network/chat/numbers/NumberFormat
+net/minecraft/network/chat/numbers/StyledFormat net/minecraft/network/chat/numbers/StyledFormat net/minecraft/network/chat/numbers/StyledFormat net/minecraft/network/chat/numbers/StyledFormat net/minecraft/network/chat/numbers/StyledFormat net/minecraft/network/chat/numbers/StyledFormat
+  SIDEBAR_DEFAULT Lnet/minecraft/network/chat/numbers/StyledFormat; SIDEBAR_DEFAULT SIDEBAR_DEFAULT SIDEBAR_DEFAULT SIDEBAR_DEFAULT SIDEBAR_DEFAULT
 net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec net/minecraft/network/protocol/game/VecDeltaCodec
   getBase ()Lnet/minecraft/world/phys/Vec3; getBase getBase getBase getBase getBase
 net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor net/minecraft/network/syncher/EntityDataAccessor
@@ -309,6 +336,8 @@ net/minecraft/server/level/BlockDestructionProgress net/minecraft/server/level/B
 net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents net/minecraft/sounds/SoundEvents
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference; NOTE_BLOCK_PLING NOTE_BLOCK_PLING NOTE_BLOCK_PLING - -
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder; - - - NOTE_BLOCK_PLING NOTE_BLOCK_PLING
+net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage net/minecraft/util/BitStorage
+  getRaw ()[J getRaw getRaw getRaw getRaw getRaw
 net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop net/minecraft/util/thread/BlockableEventLoop
   execute (Ljava/lang/Runnable;)V execute execute execute execute execute
 net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource net/minecraft/world/damagesource/DamageSource
@@ -460,7 +489,12 @@ net/minecraft/world/level/chunk/ChunkAccess net/minecraft/world/level/chunk/Chun
 net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk net/minecraft/world/level/chunk/LevelChunk
   getBlockEntities ()Ljava/util/Map; getBlockEntities getBlockEntities getBlockEntities getBlockEntities getBlockEntities
 net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection net/minecraft/world/level/chunk/LevelChunkSection
+  states Lnet/minecraft/world/level/chunk/PalettedContainer; states states states states states
   write (Lnet/minecraft/network/FriendlyByteBuf;)V write write write write write
+net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer net/minecraft/world/level/chunk/PalettedContainer
+  data Lnet/minecraft/world/level/chunk/PalettedContainer$Data; data data data data data
+net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data net/minecraft/world/level/chunk/PalettedContainer$Data
+  storage Lnet/minecraft/util/BitStorage; storage storage storage storage storage
 net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus net/minecraft/world/level/chunk/status/ChunkStatus
   FULL Lnet/minecraft/world/level/chunk/status/ChunkStatus; FULL FULL FULL FULL FULL
 net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB net/minecraft/world/phys/AABB
@@ -478,11 +512,15 @@ net/minecraft/world/scores/DisplaySlot net/minecraft/world/scores/DisplaySlot ne
   SIDEBAR Lnet/minecraft/world/scores/DisplaySlot; SIDEBAR SIDEBAR SIDEBAR SIDEBAR SIDEBAR
 net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective net/minecraft/world/scores/Objective
   getDisplayName ()Lnet/minecraft/network/chat/Component; getDisplayName getDisplayName getDisplayName getDisplayName getDisplayName
+  numberFormatOrDefault (Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/numbers/NumberFormat; numberFormatOrDefault numberFormatOrDefault numberFormatOrDefault numberFormatOrDefault numberFormatOrDefault
 net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry net/minecraft/world/scores/PlayerScoreEntry
   display ()Lnet/minecraft/network/chat/Component; display display display display display
+  formatValue (Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/MutableComponent; formatValue formatValue formatValue formatValue formatValue
   owner ()Ljava/lang/String; owner owner owner owner owner
+  ownerName ()Lnet/minecraft/network/chat/Component; ownerName ownerName ownerName ownerName ownerName
   value ()I value value value value value
 net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam net/minecraft/world/scores/PlayerTeam
+  formatNameForTeam (Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent; formatNameForTeam formatNameForTeam formatNameForTeam formatNameForTeam formatNameForTeam
   getColor ()Ljava/util/Optional; - getColor getColor getColor getColor
   getColor ()Lnet/minecraft/ChatFormatting; getColor - - - -
   getPlayerPrefix ()Lnet/minecraft/network/chat/Component; getPlayerPrefix getPlayerPrefix getPlayerPrefix getPlayerPrefix getPlayerPrefix
@@ -491,5 +529,6 @@ net/minecraft/world/scores/Scoreboard net/minecraft/world/scores/Scoreboard net/
   getDisplayObjective (Lnet/minecraft/world/scores/DisplaySlot;)Lnet/minecraft/world/scores/Objective; getDisplayObjective getDisplayObjective getDisplayObjective getDisplayObjective getDisplayObjective
   getPlayersTeam (Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam; getPlayersTeam getPlayersTeam getPlayersTeam getPlayersTeam getPlayersTeam
   listPlayerScores (Lnet/minecraft/world/scores/Objective;)Ljava/util/Collection; listPlayerScores listPlayerScores listPlayerScores listPlayerScores listPlayerScores
+net/minecraft/world/scores/Team net/minecraft/world/scores/Team net/minecraft/world/scores/Team net/minecraft/world/scores/Team net/minecraft/world/scores/Team net/minecraft/world/scores/Team
 net/minecraft/world/scores/TeamColor - net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor net/minecraft/world/scores/TeamColor
   getSerializedName ()Ljava/lang/String; - getSerializedName getSerializedName getSerializedName getSerializedName

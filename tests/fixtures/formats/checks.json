@@ -70,6 +70,12 @@
           "relaxed": 0.45,
           "balanced": 0.35,
           "strict": 0.3
+        },
+        {
+          "key": "checks.reach.sightShare",
+          "relaxed": 0.45,
+          "balanced": 0.35,
+          "strict": 0.3
         }
       ]
     },

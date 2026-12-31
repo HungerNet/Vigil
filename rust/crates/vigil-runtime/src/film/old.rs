@@ -1,11 +1,24 @@
 //! 1.8.9 (protocol 47).
 
-use super::voice::{Comes, Control, Flight, Heard, Link, VIEWER, Voice, WINDOW};
+use super::numbers::{Noise, Noises};
+use super::voice::{Comes, Control, Flight, Heard, Link, Listed, Sound, Source, VIEWER, Voice, WINDOW};
 use super::wire::{Packet, Read};
 use std::io;
-use vigil_formats::film::{self, Act, Item, Place, Section, Sign, Thing};
+use vigil_formats::film::{self, Act, Board, Item, Place, Section, Sign, Thing};
 
-pub struct Old;
+pub struct Old {
+    noises: Noises,
+}
+
+impl Old {
+    pub fn new() -> Old {
+        Old { noises: Noises::old() }
+    }
+}
+
+/// What the board is called, and how many teams there are for the list of players: the game shows no more in it.
+const BOARD: &[u8] = b"film";
+const LISTED: usize = 80;
 
 const DROPPED: u8 = 1;
 
@@ -33,6 +46,58 @@ fn object(kind: u8) -> Option<u8> {
 
 fn is_a_mob(kind: u8) -> bool {
     (50..=120).contains(&kind)
+}
+
+/// The game sorts its list by the teams' names: each place in it is a team. (The team of everybody comes after them.)
+fn place_in_the_list(rank: usize) -> Vec<u8> {
+    format!("a{:02}", rank.min(LISTED - 1)).into_bytes()
+}
+
+/// A line of the board in the three parts that the game takes, 16, 40 and 16 characters long at most: before a name, the name, and after it. No code
+/// and no character is torn apart. `taken`: the names of the lines so far; two with the same name would be one.
+fn parts(line: &[u8], taken: &[Vec<u8>]) -> [Vec<u8>; 3] {
+    let text: Vec<char> = String::from_utf8_lossy(line).chars().collect();
+    let mut rest = &text[..];
+    let mut take = |most: usize| -> String {
+        let mut size = 0;
+        let mut n = rest
+            .iter()
+            .take_while(|c| {
+                size += c.len_utf16();
+                size <= most
+            })
+            .count();
+        if n < rest.len() && n > 0 && rest[n - 1] == '\u{a7}' {
+            n -= 1;
+        }
+        let (now, after) = rest.split_at(n);
+        rest = after;
+        now.iter().collect()
+    };
+    // (What fits into the name is all in it.)
+    let [before, mut name, after] =
+        if text.len() <= 32 { [String::new(), take(32), String::new()] } else { [take(16), take(32), take(16)] };
+    // (Codes that change nothing: the last one that is in force, once more.)
+    let codes: Vec<char> = text.windows(2).filter(|w| w[0] == '\u{a7}').map(|w| w[1]).collect();
+    let last = codes.last().copied().filter(|_| after.is_empty()).unwrap_or('r');
+    while taken.iter().any(|t| t == name.as_bytes()) && name.chars().count() < 40 {
+        name = if after.is_empty() { format!("{name}\u{a7}{last}") } else { format!("\u{a7}{last}{name}") };
+    }
+    [before, name, after].map(String::into_bytes)
+}
+
+fn parts_of(board: &Board) -> Vec<[Vec<u8>; 3]> {
+    let (mut all, mut taken) = (Vec::new(), Vec::new());
+    for (line, _) in board.lines.iter().take(15) {
+        let line = parts(line, &taken);
+        taken.push(line[1].clone());
+        all.push(line);
+    }
+    all
+}
+
+fn line_team(i: usize) -> Vec<u8> {
+    format!("line{i}").into_bytes()
 }
 
 fn team(what: u8) -> Packet {
@@ -111,6 +176,10 @@ impl Voice for Old {
 
     fn block(&self, at: [i32; 3], state: u16) -> Packet {
         Packet::new(0x23).block(at).var(i32::from(state))
+    }
+    fn breaks(&self, at: [i32; 3], state: u16) -> Packet {
+        let (id, kind) = (i32::from(state >> 4), i32::from(state & 15));
+        Packet::new(0x28).int(2001).block(at).int(id | kind << 12).yes(false)
     }
 
     fn column(&self, x: i32, z: i32, sections: &[(u8, &Section)]) -> Vec<Packet> {
@@ -203,10 +272,13 @@ impl Voice for Old {
     fn holds(&self, id: i32, slot: usize, item: &Item) -> Option<Packet> {
         (slot < 5).then(|| Packet::new(0x04).var(id).short(slot as i16).item(item, b"", &[]))
     }
-    fn acts(&self, id: i32, act: Act) -> Packet {
+    fn acts(&self, id: i32, act: Act, at: Place) -> Vec<Packet> {
         match act {
-            Act::Swings => Packet::new(0x0B).var(id).byte(0),
-            Act::Hurt => Packet::new(0x1A).int(id).byte(2),
+            Act::Swings => vec![Packet::new(0x0B).var(id).byte(0)],
+            Act::Hurt => {
+                let sound = self.sounds(Sound("game.player.hurt", 1.0, 1.0), Source::Players, at.pos());
+                vec![Packet::new(0x1A).int(id).byte(2), sound]
+            }
         }
     }
 
@@ -258,6 +330,94 @@ impl Voice for Old {
         Some(Packet::new(0x2F).byte(255).short(-1).short(-1))
     }
 
+    fn board(&self, before: &Board, now: &Board) -> Vec<Packet> {
+        let (nothing, had) = (Board::default(), parts_of(before));
+        let mut all = Vec::new();
+        for [_, name, _] in &had {
+            all.push(Packet::new(0x3C).text(name).byte(1).text(BOARD));
+        }
+        if *now == nothing {
+            all.extend((0..had.len()).map(|i| Packet::new(0x3E).text(&line_team(i)).byte(1)));
+            all.push(Packet::new(0x3B).text(BOARD).byte(1));
+            return all;
+        }
+        let title: String = String::from_utf8_lossy(&now.title).chars().take(32).collect();
+        let what = if *before == nothing { 0 } else { 2 };
+        all.push(Packet::new(0x3B).text(BOARD).byte(what).text(title.as_bytes()).text(b"integer"));
+        if *before == nothing {
+            all.push(Packet::new(0x3D).byte(1).text(BOARD));
+        }
+        let lines = parts_of(now);
+        for (i, ([before, name, after], (_, right))) in lines.iter().zip(&now.lines).enumerate() {
+            let known = i < had.len();
+            let team = Packet::new(0x3E).text(&line_team(i)).byte(if known { 2 } else { 0 });
+            let team = team.text(b"").text(before).text(after).byte(0).text(b"always").byte(15);
+            if known {
+                all.extend([team, Packet::new(0x3E).text(&line_team(i)).byte(3).var(1).text(name)]);
+            } else {
+                all.push(team.var(1).text(name));
+            }
+            // (The game sorts by the number.)
+            let score = std::str::from_utf8(right).ok().and_then(|n| n.parse::<i32>().ok());
+            all.push(Packet::new(0x3C).text(name).byte(0).text(BOARD).var(score.unwrap_or((lines.len() - i) as i32)));
+        }
+        all.extend((lines.len()..had.len()).map(|i| Packet::new(0x3E).text(&line_team(i)).byte(1)));
+        all
+    }
+
+    fn list_begins(&self, viewer: [u8; 16]) -> Vec<Packet> {
+        let new = |i| Packet::new(0x3E).text(&place_in_the_list(i)).byte(0).text(b"").text(b"").text(b"");
+        let places = (0..LISTED).map(|i| new(i).byte(2).text(b"always").byte(15).var(0));
+        places.chain([self.leaves_the_list(viewer)]).collect()
+    }
+    fn around_the_list(&self, header: &[u8], footer: &[u8]) -> Packet {
+        Packet::new(0x47).says(header).says(footer)
+    }
+    fn lists(&self, l: &Listed<'_>, new: bool) -> Vec<Packet> {
+        let p = |what| Packet::new(0x38).var(what).var(1).bytes(&l.uuid);
+        let mut all = if new {
+            vec![p(0).text(l.name).var(0).var(0).var(l.ping).yes(true).says(l.shown)]
+        } else {
+            vec![p(2).var(l.ping), p(3).yes(true).says(l.shown)]
+        };
+        // (Who is invisible is seen only by those in their team: they stay in the viewer's.)
+        all.push(
+            if l.hidden { team(3) } else { Packet::new(0x3E).text(&place_in_the_list(l.rank)).byte(3) }
+                .var(1)
+                .text(l.name),
+        );
+        all
+    }
+    fn leaves_the_list(&self, uuid: [u8; 16]) -> Packet {
+        Packet::new(0x38).var(4).var(1).bytes(&uuid)
+    }
+
+    fn sounds(&self, Sound(name, volume, pitch): Sound, _: Source, at: [f64; 3]) -> Packet {
+        let p = at.iter().fold(Packet::new(0x29).text(name.as_bytes()), |p, v| p.int((v * 8.0) as i32));
+        p.float(volume).byte((pitch * 63.0) as u8)
+    }
+    fn noise(&self, state: u16) -> Option<Noise> {
+        self.noises.of(state >> 4)
+    }
+    fn flies_off(&self, thing: &Thing) -> Option<Sound> {
+        Some(match thing.kind {
+            10 => Sound("random.bow", 1.0, 1.2),
+            // Snowballs, pearls, potions and bottles of experience.
+            11 | 14 | 16 | 17 => Sound("random.bow", 0.5, 0.4),
+            12 | 13 => Sound("mob.ghast.fireball", 1.0, 1.0),
+            20 => Sound("game.tnt.primed", 1.0, 1.0),
+            22 => Sound("fireworks.launch", 3.0, 1.0),
+            _ => return None,
+        })
+    }
+    fn bursts(&self, thing: &Thing) -> Option<Sound> {
+        Some(match thing.kind {
+            16 => Sound("game.potion.smash", 1.0, 0.95),
+            12 | 20 => Sound("random.explode", 4.0, 0.7),
+            _ => return None,
+        })
+    }
+
     fn says(&self, line: &[u8]) -> Packet {
         Packet::new(0x02).says(line).byte(0)
     }
@@ -293,5 +453,20 @@ mod tests {
     fn an_id_as_text() {
         let id = *b"VigilF\x40\0\x80\0\0\0\0\0\x01\x02";
         assert_eq!(super::text_of(id), "56696769-6c46-4000-8000-000000000102");
+    }
+
+    /// The game puts the three together again: nothing is lost, and no two lines are one.
+    #[test]
+    fn a_line_of_the_board_in_three_parts() {
+        let line = "\u{a7}aGreen: \u{a7}7a line that is much too long for a \u{a7}cname alone";
+        let [before, name, after] = super::parts(line.as_bytes(), &[]);
+        assert_eq!([&before[..], &name, &after].concat(), line.as_bytes());
+        let chars = |t: &[u8]| std::str::from_utf8(t).unwrap().chars().count();
+        assert!(chars(&before) <= 16 && chars(&name) <= 40 && chars(&after) <= 16);
+        assert!(!before.ends_with("\u{a7}".as_bytes()) && !name.ends_with("\u{a7}".as_bytes()));
+        let same = (b"".to_vec(), Vec::new());
+        let board = super::Board { title: b"T".to_vec(), lines: vec![same.clone(), same.clone(), same] };
+        let names: std::collections::BTreeSet<_> = super::parts_of(&board).into_iter().map(|p| p[1].clone()).collect();
+        assert_eq!(names.len(), 3);
     }
 }

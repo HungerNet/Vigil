@@ -21,7 +21,7 @@ things are as they are in [DESIGN.md](DESIGN.md).
 ```
 
 Both products are Rust, and cargo links both. The C++ engine, services, interface, launcher, runtime, and platform
-were replaced one after the other and removed ([HISTORY.md](HISTORY.md)); what they did is kept as frozen
+were replaced one after the other and removed ([below](#9-history)); what they did is kept as frozen
 references that every build is compared with ([VALIDATION.md](VALIDATION.md)). The comments in the Rust code name the
 C++ file each part was ported from; those files are in the git history (the last commit with the C++ runtime is
 `227451b`, with the C++ platform `2d150be`).
@@ -231,7 +231,7 @@ killed keeps what was written before. `"diagnostics.shutdownHook": false` in `co
 | `vigil-runtime/src/game/sampler.rs` | JNI reads into `PlayerFrame`, and the report of what was found |
 | `vigil-runtime/src/game/world_render/` (`mod`, `lookup`, `hook`, `draw`) | The world highlight: outlines through the game, the tinted volume and marker in legacy OpenGL |
 | `vigil-runtime/src/game/{alerts,chat_language}.rs` | The chat lines, the briefing's line, the highlight's style, `/vigil` lookups: pure functions of the query answers. The tiers, their shapes, and who is in the briefing are `vigil-app/src/language.rs`, for the menu too |
-| `vigil-runtime/src/game/greeting.rs` | "glhf": which beginnings of a match count |
+| `vigil-runtime/src/game/greeting.rs` | "glhf": which beginnings of a match count (on a server for PvP also an arena: armor on, and nobody else but the opponent) |
 | `vigil-runtime/src/game/after_match.rs` | "gg", the reminder, and who was reported: from the menu, by a click in the chat (which only writes the command; Vigil sends it) or typed |
 | `vigil-runtime/src/game/bytecode.rs`, `java/` | The Java classes Vigil defines in the game, embedded from `java/classes` (built from `java/src` by `tools/build_java.py`) |
 | `vigil-runtime/src/{host,services,ui_driver,ui_host}.rs` | The engine host, the services driver, the interface's driver, and host bridge |
@@ -306,3 +306,72 @@ behavior change, reviewed as such.
 12. The launcher and the runtime meet only through named kernel objects (`Local\Vigil.<kind>.<pid>`:
     Ready, Failed, FailReason, RuntimeInfo, Runtime) and the runtime file; the names and
     block layouts never change meaning, so a launcher and a runtime of different releases understand each other.
+
+## 8. Technical debt
+
+What could be better in the code and its tests, and why it is as it is. What will be done about it is in the [roadmap](../ROADMAP.md). No defects are known.
+
+### Shapes kept from the C++ code
+
+Vigil was a C++ program first ([below](#9-history)). Nothing holds these any more but the work: each can be simplified on its own, as long as the
+results of the checks on the recordings stay the same.
+
+| Item | Why it is there |
+|---|---|
+| The tape's records of the calls into the engine, the services, and the interface keep the form of the C interface that is gone (`parts/`): packed records, an interface version of 8, a layout's number | It worked. New tapes can be recorded at any time (`BEHAVIOUR` in `replay.rs`) |
+| `identity::Service`'s façade, its views, and digests, and the services script as the utilities' calling convention | The same; the services' references are written in it |
+| The engine reproduces MSVC's `std::unordered_map` order (`hashorder`) and `std::sort` (`msvcsort`), and UCRT's `printf` | The order decides record order, ids, alert order, and ties, and the recorded references hold it |
+| Expression-for-expression shapes in the ported crates (C++-style `max`/`min`/`clamp`, explicit promotions, index loops; a few clippy lints allowed for them) | They were what made the comparison with C++ possible |
+| A registry stand-in in the engine's tests (`vigil-testgen/src/registry.rs`) | Three mirrored tests go through a settings registry; the real one is in `vigil-runtime`, which the engine's crate cannot depend on |
+| A hand-written JSON layer instead of `serde` | Byte-identical output needs the C++ number rule and byte strings; zero dependencies |
+
+### Failure handling
+
+| Item | Why | When to revisit |
+|---|---|---|
+| The engine, the services, the interface, and the runtime's own adapter each restart **once** per game start, then stop | One restart bounds a deterministic failure that would otherwise loop on every frame. A stopped part never stops the others | If a restart is ever seen live |
+| A services restart loses the identity state (resolved owners, counters) and the utilities' state (a scheduled `/who`, a party batch); a failed engine's queued log and journal lines are lost | They belong to the part that failed | The same |
+| `UiDriver` logs and counts calls from another thread instead of refusing them | Refusing could leave the menu stuck on a host with an unexpected threading model. In the newer versions it is normal with the mod Ixeris, which gives the window a thread of its own (`turns.rs`) | — |
+
+### Validation
+
+| Item | Why | When to revisit |
+|---|---|---|
+| The services' sessions and the text functions were recorded from C++ and have no `--record` | Nothing has changed there since | With the first change that is meant |
+| The probe game is informational in CI | It follows real-time timers and needs a window | Required after a stable streak |
+| The two cost budgets are **machine-bound** (`perf.json`), and only a machine with a graphics card compares its frames with the ones drawn in memory | Hosted runners have no usable OpenGL | The development machine's gate |
+| A cost budget of 1.10 × catches a regression beyond it, but one near it only usually (3 of 4 runs with a planted one) | Timing noise of a few per cent | — |
+| Strict replay does not compare the wall-clock stamps and addresses inside the Status page's log lines | Neither is on the tape, and the lines themselves are compared where they are written | — |
+| Nothing presses *Open folder* in a real `Vigil.dll`, and the calls to Windows' own clipboard are proven by review | It would open Explorer, and replace the clipboard, on the machine that runs the tests. What the interface does with a clipboard is tested with one of its own (`use_own_clipboard`) | — |
+| Injection into the real game, real monitors, the taskbar, and antivirus products are proven only live ([VALIDATION.md](VALIDATION.md#in-the-real-game)) | A real Lunar Client cannot run in the instruments | — |
+| The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
+| A trace (`*.vcheck`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
+
+### Smaller items
+
+| Item | Why it remains | Suggested next step |
+|---|---|---|
+| Diagnostics keeps the row label *Engine view* ("direct · N reads") | The label is in every frozen page capture | The next deliberate refresh of the page references |
+| `--self-check` passes a runtime with this build's version and build but other bytes | CI compares the hash with the DLL it built, and the extraction verifies the hash at run time | — |
+| Rust's `std` adds imports to `Vigil.dll` (`bcryptprimitives.dll`, `api-ms-win-core-synch-l1-2-0.dll`, a few of `ntdll`) | What any Rust code in a DLL brings; recorded by `runtime_perf` | — |
+| Immediate-mode layout uses hand-tuned constants per page; focus order follows drawing order | Matches reading order on every page today | Row/column helpers if pages keep growing |
+| Fonts embedded as four static faces (~1.6 MB) | GDI renders static faces reliably. Tried on 2026-12-24: files without what Vigil never reads save 0.6 MB, but GDI then draws text a little differently (295 of 300 captures), and the frozen tapes hold the files' sizes | — |
+| No code signing | No certificate | Sign releases when one is available; SHA256SUMS meanwhile |
+
+## 9. History
+
+The plans and reports of finished work are not kept beside the code: they said what was true then. All of them are in Git under the tag
+[`plans-and-reports`](https://github.com/HungerNet/Vigil/tree/plans-and-reports/docs/history), in `docs/history` and `docs/plans`. What still holds of them is here and in
+[DESIGN.md](DESIGN.md). What each version brought is on its [release page](https://github.com/HungerNet/Vigil/releases).
+
+| Versions | What |
+|---|---|
+| 2.0, then counted anew from 1.0-dev.7 | A new beginning under the name Vigil: new detection, an interface of its own, one file to download |
+| 1.0-dev.10 to .36 | From C++ to Rust, one part after the other, each compared with the C++ one before it took over: formats, engine (.18), services (.23), interface (.25), launcher (.31), game runtime (.34), platform (.36) |
+| 1.0-dev.37 to .41 | Drawing without old OpenGL; the first start and a simpler interface; installing and updating; Vanilla and Forge 1.8.9 |
+| 1.0-dev.42, .43 | Minecraft 1.21.11, then 26.1.2 to 26.4.1 with Vulkan |
+| 1.0-dev.44 to .52 | Vigil Mod; Linux and macOS; asking before it connects |
+| 1.0-dev.53 to .69 | Rules of combat, checks for modern combat, server profiles, recordings to send; Vigil Inject for Linux and macOS (.58); updates by itself (.61, the mod .65); the code tidied (.66) |
+| 1.0-alpha.1 and later | 2026-12-26 |
+
+The last commit with the C++ runtime is `227451b`, with the C++ platform `2d150be`. The repository's recordings from the time of C++ say in their README which build made them.

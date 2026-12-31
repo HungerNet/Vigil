@@ -60,7 +60,7 @@ removed in 1.0-dev.35: what it did is frozen in tests/probe-game/expected and te
 
   runtime_parity.py replay --harness <vigil-runtime-harness.exe> --work <dir> [--reference DIR]
 
-  live    on tapes of the real game (docs/LIVE_VALIDATION.md): --tapes holds one folder per
+  live    on tapes of the real game (docs/VALIDATION.md): --tapes holds one folder per
           Lunar Client build. Each tape is checked and strictly replayed (a tape of the Rust runtime twice,
           with the same outcome), and the members both builds and both runtimes found are compared. Then it
           lists what no tape of a build reached. It prints no name, chat or address; the details go to

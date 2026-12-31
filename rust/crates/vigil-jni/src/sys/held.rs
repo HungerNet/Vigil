@@ -185,4 +185,58 @@ mod tests {
             assert_eq!(taken(), ["global gone"]);
         }
     }
+
+    thread_local! {
+        static LONGS: Cell<[u64; 7]> = const { Cell::new([1, 2, 3, 4, 5, 6, 7]) };
+        static ASKED_WITH: Cell<usize> = const { Cell::new(0) };
+        static GIVEN_BACK: Cell<i32> = const { Cell::new(-1) };
+    }
+    extern "system" fn length(_env: usize, arr: usize) -> i32 {
+        if arr == 1 { 0 } else { 7 }
+    }
+    extern "system" fn in_place(env: usize, _arr: usize, _copied: *mut u8) -> *const u64 {
+        ASKED_WITH.set(env);
+        LONGS.with(|l| l.as_ptr().cast_const().cast())
+    }
+    extern "system" fn give_back(env: usize, _arr: usize, at: *const u64, how: i32) {
+        assert!(env == ASKED_WITH.get() && at == LONGS.with(|l| l.as_ptr().cast_const().cast()));
+        GIVEN_BACK.set(how);
+    }
+    extern "system" fn some_bytes(env: usize, _arr: usize, _from: i32, _count: i32, _into: *mut u8) {
+        ASKED_WITH.set(env);
+    }
+
+    /// Java knows the thread by the environment itself: what the recording proxy does not record must not get the proxy.
+    #[test]
+    fn java_gets_its_own_environment_for_what_is_in_an_array() {
+        let mut table = vec![0usize; SLOT_COUNT];
+        table[idx::ExceptionCheck] = check as *const () as usize;
+        table[idx::GetArrayLength] = length as *const () as usize;
+        table[idx::GetPrimitiveArrayCritical] = in_place as *const () as usize;
+        table[idx::ReleasePrimitiveArrayCritical] = give_back as *const () as usize;
+        table[idx::GetByteArrayRegion] = some_bytes as *const () as usize;
+        table[idx::GetCharArrayRegion] = some_bytes as *const () as usize;
+        let env: *const usize = table.as_ptr();
+        let real = &raw const env as usize;
+        for env in [real, proxy::wrap(real)] {
+            // SAFETY: a table with every function that is called here.
+            let jni = unsafe { RawJni::new(env) };
+            let with = || ASKED_WITH.replace(0);
+            LONGS.set([1, 2, 3, 4, 5, 6, 7]);
+            let print = jni.longs_print(Obj(2));
+            assert_eq!((with(), GIVEN_BACK.replace(-1)), (real, 2), "nothing is written back");
+            assert!(print.is_some() && jni.longs_print(Obj(2)) == print);
+            for changed in 0..7 {
+                let mut longs = [1, 2, 3, 4, 5, 6, 7];
+                longs[changed] ^= 1 << 40;
+                LONGS.set(longs);
+                assert_ne!(jni.longs_print(Obj(2)), print, "{changed}");
+            }
+            with();
+            assert_eq!((jni.longs_print(Obj(1)), with()), (None, 0), "an empty one");
+            assert!(jni.get_bytes(Obj(2), &mut [0; 7]) && with() == real);
+            assert!(jni.get_chars(Obj(2), &mut [0; 7]) && with() == real);
+            assert!(!jni.get_bytes(Obj(2), &mut [0; 8]) && with() == 0, "it is shorter than that");
+        }
+    }
 }
