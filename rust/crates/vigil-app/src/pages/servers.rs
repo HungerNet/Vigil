@@ -237,7 +237,7 @@ fn addresses(ctx: &mut Ctx<'_>, server: &str, x: f32, y: f32, w: f32) -> f32 {
                 gone = Some((kind, i));
             }
             let edit = bin.offset(-32.0, 0.0);
-            let tip = "Make a profile of it: a name, more addresses, how people fight there";
+            let tip = "Name it, add more addresses, or say how people fight there";
             if icon_button(ui, id("address-profile"), edit, Icon::Edit, tip, false) {
                 profile = Some((kind, i));
             }

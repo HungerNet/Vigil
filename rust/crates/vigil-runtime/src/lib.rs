@@ -31,6 +31,8 @@ pub mod parts;
 pub mod paths;
 pub mod registry;
 pub mod replay;
+pub mod replay_convert;
+pub mod replay_files;
 pub mod secrets;
 pub mod services;
 pub mod services_parity;

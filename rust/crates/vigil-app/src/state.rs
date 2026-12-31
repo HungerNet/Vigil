@@ -155,6 +155,8 @@ pub struct AppState {
     pub replays_tab: i32,
     pub replays_file: String,
     pub replays_match: String,
+    /// The replay that is being renamed, and what was typed.
+    pub replays_rename: Option<(String, String)>,
 
     // Checks.
     pub selected_check: i32,
@@ -197,8 +199,8 @@ pub struct AppState {
     pub record_note_at: f64,
     /// Whether the next copy of a recording keeps the players' names. Asked anew after each start of the game.
     pub copy_names: bool,
-    /// Whether the last one has them.
-    pub copied_names: bool,
+    /// Whether all recordings go into the file, or the last one.
+    pub help_all: bool,
     /// Help: what goes into the file, what is done with it when it is there, and its size then.
     pub help_parts: i32,
     pub help_then: Option<Then>,
@@ -289,6 +291,7 @@ impl Default for AppState {
             replays_tab: 0,
             replays_file: String::new(),
             replays_match: String::new(),
+            replays_rename: None,
             selected_check: 0,
             check_search: String::new(),
             settings_section: 0,
@@ -313,7 +316,7 @@ impl Default for AppState {
             record_note: "",
             record_note_at: -100.0,
             copy_names: false,
-            copied_names: false,
+            help_all: false,
             help_parts: crate::host::part::REPORT | crate::host::part::LOGS,
             help_then: None,
             help_tape: None,

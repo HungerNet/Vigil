@@ -58,9 +58,9 @@ fn port_in(root: &Path) -> usize {
                 }
             }
         }
-        let copies = before.join(crate::copy_to_send::FOLDER);
+        let copies = before.join("to send");
         if copies.is_dir() && std::fs::create_dir_all(&now).is_ok() {
-            put(&copies, &now.join(crate::copy_to_send::FOLDER));
+            put(&copies, &now.join("to send"));
         }
         // (Goes only when it is empty: what else is in it is the user's.)
         let _ = std::fs::remove_dir(&before);

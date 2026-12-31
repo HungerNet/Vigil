@@ -541,8 +541,10 @@ impl Host for Preview {
     }
     fn films(&mut self) -> FilmsInfo {
         // (Three matches of an evening, where the version can record them.)
+        let names = ["Hypixel Bed Wars 01-01 20.24", "Clutch against three", "Hypixel Skywars 01-03 19.05"];
         let of = |n: u64, mode: &str, minutes: f64| FilmInfo {
-            file: format!("Vigil replay 2026-01-0{n} 20.00.00.vreplay"),
+            file: format!("{}.vreplay", names[n as usize - 1]),
+            kept: n == 2,
             server: "Hypixel".into(),
             mode: mode.into(),
             when: vigil_app::common::epoch_now_ms() - (n * n * 1_500_000) as f64,
@@ -560,16 +562,20 @@ impl Host for Preview {
         self.actions.push(format!("delete {file}").into_bytes());
         true
     }
+    fn rename_film(&mut self, file: &str, name: &str) -> bool {
+        self.actions.push(format!("rename {file} to {name}").into_bytes());
+        true
+    }
+    fn keep_film(&mut self, file: &str, stays: bool) -> bool {
+        self.actions.push(format!("keep {file} {stays}").into_bytes());
+        true
+    }
     fn set_trace_recording(&mut self, on: bool) -> bool {
         self.actions.push(if on { b"trace on".to_vec() } else { b"trace off".to_vec() });
         false
     }
     fn package(&mut self, parts: i32, _: &[u8]) -> bool {
         self.actions.push(format!("package {parts}").into_bytes());
-        false
-    }
-    fn copy_trace(&mut self, names: bool) -> bool {
-        self.actions.push(if names { b"copy a trace with names".to_vec() } else { b"copy a trace".to_vec() });
         false
     }
 }

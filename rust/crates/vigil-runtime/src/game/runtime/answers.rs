@@ -174,15 +174,11 @@ impl Host for Core {
     }
 
     fn trace_info(&self) -> TraceInfo {
-        let active = self.trace.active();
         TraceInfo {
             supported: true,
-            active,
-            path: if active { self.trace.path().to_owned() } else { self.last_trace_path.clone() },
-            frames: self.trace.frames(),
-            bytes: self.trace.bytes(),
-            stop_reason: self.trace.stop_reason().to_owned(),
+            active: self.films.recorder.active(),
             copy: self.copy.state(),
+            ..TraceInfo::default()
         }
     }
 
@@ -195,6 +191,12 @@ impl Host for Core {
     fn delete_film(&mut self, file: &str) -> bool {
         self.delete_a_film(file)
     }
+    fn rename_film(&mut self, file: &str, name: &str) -> bool {
+        self.rename_a_film(file, name)
+    }
+    fn keep_film(&mut self, file: &str, stays: bool) -> bool {
+        self.keep_a_film(file, stays)
+    }
 
     fn checks_here(&self) -> bool {
         self.server_host.is_empty() || self.in_a_film() || self.may_check()
@@ -203,11 +205,6 @@ impl Host for Core {
         use crate::copy_to_send::{Parts, all_recordings, files};
         use vigil_app::host::part;
         let has = |what: i32| parts & what != 0;
-        // (One that is being written has no end yet.)
-        if has(part::RECORDINGS) && self.trace.active() {
-            return false;
-        }
-        let folders = storage::places(&self.data_dir, &self.chosen(storage::CHECKS), storage::CHECKS.1);
         let of = |what: i32, list: Vec<PathBuf>| if has(what) { list } else { Vec::new() };
         let sessions = of(part::DETECTIONS, files(&self.data_dir.join("sessions"), &[".jsonl"]));
         let kept = |kind: (&str, &str)| storage::places(&self.data_dir, &self.chosen(kind), kind.1);
@@ -215,10 +212,14 @@ impl Host for Core {
         // (The list has only those that are whole.)
         let films = kept(storage::REPLAYS);
         let film = |f: &vigil_app::host::FilmInfo| films.iter().map(|at| at.join(&f.file)).find(|f| f.is_file());
-        let mut whole = vec![
-            (storage::REPLAYS.1, of(part::REPLAYS, self.films.list.iter().filter_map(film).collect())),
-            (storage::DEVELOPER, of(part::DEVELOPER, within(self.data_dir.join(storage::DEVELOPER), ".vdev"))),
-        ];
+        // The newest first, and then those that are no replay.
+        let mut recordings: Vec<PathBuf> = self.films.list.iter().filter_map(film).collect();
+        recordings.extend(all_recordings(&kept(storage::CHECKS)).into_iter().rev());
+        if has(part::LAST) {
+            recordings.truncate(1);
+        }
+        let mut whole =
+            vec![(storage::DEVELOPER, of(part::DEVELOPER, within(self.data_dir.join(storage::DEVELOPER), ".vdev")))];
         if has(part::RECORDS) {
             for (name, folder) in
                 [("history", "history"), ("past matches", "matches"), ("profiles", "profiles"), ("imports", "imports")]
@@ -236,33 +237,17 @@ impl Host for Core {
             report: if has(part::REPORT) { report.to_vec() } else { Vec::new() },
             logs: of(part::LOGS, files(&self.data_dir.join("logs"), &[".log", ".log.old"])),
             detections: sessions,
-            recordings: of(part::RECORDINGS, all_recordings(&folders)),
+            recordings: of(part::RECORDINGS, recordings),
             whole,
+            known: self.known_servers(),
             settings: has(part::SETTINGS).then(|| self.data_dir.join("config.json")),
             names: has(part::NAMES),
             home: home.to_string_lossy().into_owned().into_bytes(),
         })
     }
-    fn copy_trace(&mut self, names: bool) -> bool {
-        let last = Some(PathBuf::from(&self.last_trace_path)).filter(|p| p.is_file());
-        let Some(last) = last.or_else(|| {
-            let folders = storage::places(&self.data_dir, &self.chosen(storage::CHECKS), storage::CHECKS.1);
-            folders.iter().find_map(|f| crate::copy_to_send::recordings(f).pop())
-        }) else {
-            return false;
-        };
-        !self.trace.active() && self.copy.start(&last, names)
-    }
-
     fn set_trace_recording(&mut self, on: bool) -> bool {
-        if !on {
-            self.stop_recording("stopped by you");
-            return true;
-        }
-        if self.trace.active() {
-            return true;
-        }
-        let name = match_recorder::name_by_hand(&stamp());
-        self.record_to(&name)
+        // (With the next tick, where the game can be asked.)
+        (self.films.by_hand, self.films.stop) = (on, !on);
+        true
     }
 }

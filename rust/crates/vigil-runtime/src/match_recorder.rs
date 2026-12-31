@@ -1,9 +1,5 @@
-//! Records matches by itself, for those who switched it on: what honest play looks like in a version of Minecraft decides when its checks leave
-//! their beta. The files stay on this computer; the oldest make room for new ones.
-
-use std::path::{Path, PathBuf};
-
-pub const SETTING: &str = "data.recordMatches";
+//! Records matches by itself, for those who switched it on: when a recording begins, and when it ends. The files stay on this computer
+//! (`replay_files`).
 
 /// A match is over when it has not been going on for so long (ms): changing the world within one takes a moment.
 const OVER_AFTER: f64 = 10_000.0;
@@ -14,15 +10,6 @@ pub const FILM_ROOM: &str = "data.filmRoom";
 pub const FILM_SMPS: &str = "data.filmSmps";
 pub const FILM_CHAT: &str = "data.filmChat";
 pub const USUAL_FILM_ROOM: f64 = 512.0;
-
-/// How long and how large one recording may become, whoever began it (minutes, MB), and how much all recorded matches together (MB).
-/// Without any limit a forgotten one would fill the disk.
-pub const MINUTES: &str = "data.recordMinutes";
-pub const SIZE: &str = "data.recordSize";
-pub const ROOM: &str = "data.recordRoom";
-pub const USUAL_MINUTES: f64 = 120.0;
-pub const USUAL_SIZE: f64 = 512.0;
-pub const USUAL_ROOM: f64 = 1024.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
@@ -75,70 +62,10 @@ pub fn dated(stamp: &str) -> String {
     format!("{}-{}-{} {}.{}.{}", part(0, 4), part(4, 6), part(6, 8), part(9, 11), part(11, 13), part(13, 15))
 }
 
-/// The name of a recording that this one made: nothing else is ever deleted.
-pub fn name(stamp: &str) -> String {
-    format!("{CHECK}{}{BY_ITSELF}", dated(stamp))
-}
-
-/// The same for a match that can be watched again (`film`).
-pub fn film_name(stamp: &str) -> String {
-    format!("{REPLAY}{}.vreplay", dated(stamp))
-}
-
-const REPLAY: &str = "Vigil replay ";
-const CHECK: &str = "Vigil check recording ";
-/// So ends one that was not started by hand.
-const BY_ITSELF: &str = " match.vcheck";
-
-/// The name of a check recording that somebody starts.
-pub fn name_by_hand(stamp: &str) -> String {
-    format!("{CHECK}{}.vcheck", dated(stamp))
-}
-
 /// Whether `text` is written as `form`, which has a 0 for each digit.
 pub fn digits(text: &str, form: &str) -> bool {
     text.len() == form.len()
         && text.bytes().zip(form.bytes()).all(|(b, f)| if f == b'0' { b.is_ascii_digit() } else { b == f })
-}
-
-/// When such a recording was begun, as [`dated`] writes it, by its name.
-pub fn begun(file: &Path) -> Option<String> {
-    let name = file.file_name()?.to_str()?;
-    let replay = name.strip_prefix(REPLAY).and_then(|n| n.strip_suffix(".vreplay"));
-    let when = replay.or_else(|| name.strip_prefix(CHECK)?.strip_suffix(BY_ITSELF))?;
-    digits(when, "0000-00-00 00.00.00").then(|| when.to_owned())
-}
-
-pub fn is_one(file: &Path) -> bool {
-    begun(file).is_some()
-}
-
-/// Which of these are to go, so that the rest and another one have `room` bytes: the oldest first, by the time in their names.
-fn too_many(mut files: Vec<(PathBuf, u64)>, room: u64) -> Vec<PathBuf> {
-    files.retain(|(file, _)| is_one(file));
-    files.sort();
-    let mut all: u64 = files.iter().map(|(_, bytes)| bytes).sum();
-    let mut go = Vec::new();
-    for (file, bytes) in files {
-        if all + room / 4 <= room {
-            break;
-        }
-        all -= bytes;
-        go.push(file);
-    }
-    go
-}
-
-/// Deletes the oldest recordings of matches in `folder` when they take more than `room` bytes, or nearly.
-pub fn make_room(folder: &Path, room: u64) {
-    let Ok(all) = std::fs::read_dir(folder) else { return };
-    let files = all.flatten().filter_map(|f| {
-        let about = f.metadata().ok().filter(std::fs::Metadata::is_file)?;
-        Some((f.path(), about.len()))
-    });
-    for file in too_many(files.collect(), room) {
-        let _ = std::fs::remove_file(file);
-    }
 }
 
 #[cfg(test)]
@@ -181,38 +108,5 @@ mod tests {
         r = MatchRecorder::default();
         assert_eq!(r.follow(true, Some(1), false, 0.0), Some(Order::Start));
         assert_eq!(r.follow(false, Some(1), true, 1e3), Some(Order::Stop), "switched off");
-    }
-
-    #[test]
-    fn only_its_own_recordings_make_room() {
-        let mb = |name: &str, mb: u64| (PathBuf::from(name), mb << 20);
-        let own = |day: u32| format!("t/{}", name(&format!("202612{day:02}-120000")));
-        let some = |days: std::ops::RangeInclusive<u32>, size| {
-            let mut all: Vec<_> = days.rev().map(|d| mb(&own(d), size)).collect();
-            all.push(mb(&format!("t/{}", name_by_hand("20261222-085523")), 400));
-            all.push(mb("t/Vigil check recording mine match.vcheck", 400));
-            all.push(mb("t/Vigil check recording 2026-12-22 08.55.xx match.vcheck", 400));
-            all
-        };
-        let too_many = |files| too_many(files, 512 << 20);
-        assert_eq!(too_many(some(1..=6, 64)), Vec::<PathBuf>::new());
-        assert_eq!(too_many(some(1..=8, 64)), [own(1), own(2)].map(PathBuf::from));
-        assert_eq!(too_many(some(1..=1, 600)), [PathBuf::from(own(1))]);
-    }
-
-    #[test]
-    fn names_say_when() {
-        assert_eq!(film_name("20261229-184005"), "Vigil replay 2026-12-29 18.40.05.vreplay");
-        assert_eq!(name("20261229-184005"), "Vigil check recording 2026-12-29 18.40.05 match.vcheck");
-        for file in [film_name("20261229-184005"), name("20261229-184005")] {
-            assert_eq!(begun(Path::new(&file)).as_deref(), Some("2026-12-29 18.40.05"));
-        }
-        for file in [
-            name_by_hand("20261229-184005").as_str(),
-            "Vigil replay 2026-12-29 18.40.vreplay",
-            "Vigil replay mine.vreplay",
-        ] {
-            assert!(!is_one(Path::new(file)), "{file}");
-        }
     }
 }

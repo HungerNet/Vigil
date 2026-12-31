@@ -150,7 +150,7 @@ WORKFLOWS = {
         ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
         + click(60, 815, 871)            # Reset all advanced settings
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
-        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 16 ")],
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 15 ")],
     ),
     "settings-own-servers": (
         ["--page", "settings", "--section", "servers"],
@@ -251,8 +251,17 @@ WORKFLOWS = {
     ),
     "help": (                            # everything is chosen, and an email is wanted
         ["--page", "help"],
-        click(10, 845, 648) + click(30, 526, 648),   # Choose everything, Write email
-        [("actions.txt", "package 447")],
+        click(10, 845, 599) + click(30, 526, 687),   # Choose everything, Write email
+        [("actions.txt", "package 415")],
+    ),
+    "replay-names": (                    # one is kept, renamed with Enter, and not with Esc
+        ["--page", "replays", "--option", "replays-tab=2"],
+        click(10, 1030, 378)             # Keep
+        + click(20, 1170, 230)           # the pencil
+        + ["30 key 8 ctrl", "32 char Best game|", "36 key 13"]
+        + click(50, 1170, 230) + ["60 char xyz", "64 key 27"],
+        [("actions.txt", "keep Hypixel Bed Wars 01-01 20.24.vreplay true"),
+         ("actions.txt", "rename Hypixel Bed Wars 01-01 20.24.vreplay to Best game")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.
@@ -295,7 +304,7 @@ WORKFLOWS = {
     ),
     "discord-offer-choose": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
-        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 14 ")],
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 13 ")],
     ),
     "discord-offer-no": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),

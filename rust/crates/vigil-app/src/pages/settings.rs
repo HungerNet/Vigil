@@ -33,7 +33,7 @@ struct Section {
     blurb: &'static str,
 }
 
-const SECTIONS: [Section; 18] = [
+const SECTIONS: [Section; 17] = [
     Section {
         over: Some("DETECTION"),
         name: "General",
@@ -106,10 +106,10 @@ const SECTIONS: [Section; 18] = [
     },
     Section {
         over: Some("DATA"),
-        name: "Replays",
+        name: "Recordings",
         icon: Icon::Play,
         groups: &["Replays"],
-        blurb: "What is kept to watch again.",
+        blurb: "Matches to watch again.",
     },
     Section {
         over: None,
@@ -124,13 +124,6 @@ const SECTIONS: [Section; 18] = [
         icon: Icon::Folder,
         groups: &["Storage"],
         blurb: "Where large files go. Paste a folder, for example on another drive.",
-    },
-    Section {
-        over: None,
-        name: "Check recordings",
-        icon: Icon::Clock,
-        groups: &["Check recordings"],
-        blurb: "What the checks see, to find out why they missed somebody or were wrong. Start one on the Help page.",
     },
     Section {
         over: Some("MORE"),

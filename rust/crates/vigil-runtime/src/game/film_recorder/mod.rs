@@ -8,7 +8,7 @@
 mod old;
 
 use super::modern;
-use crate::{log, names};
+use crate::{log, names, replay_files};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Debug;
 use std::fs::File;
@@ -194,6 +194,8 @@ enum Say {
     Board(Board),
     Row(u32, Row),
     Tab(Vec<u8>, Vec<u8>, Vec<u32>),
+    /// A line of what the checks saw.
+    Line(Vec<u8>),
 }
 
 /// The films that are being written now.
@@ -204,7 +206,8 @@ pub type Open = Arc<Mutex<Vec<PathBuf>>>;
 pub struct Order {
     /// Finds the folder and makes room in it; the film's thread asks.
     pub folder: Box<dyn FnOnce() -> PathBuf + Send>,
-    pub name: Box<dyn Fn() -> String + Send>,
+    /// What it is called, without the ending; it gets a number if another one has that name.
+    pub name: String,
     pub head: Head,
     /// As long as this one may be (ticks).
     pub longest: u32,
@@ -215,12 +218,7 @@ fn film(order: Order, said: &Receiver<Say>, open: &Open) -> io::Result<String> {
     let locked = || open.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = (order.folder)();
     std::fs::create_dir_all(&folder)?;
-    // (The name says the second: another film may have begun in it.)
-    let (mut file, mut tries) = (folder.join((order.name)()), 0);
-    while file.exists() && tries < 3 {
-        std::thread::sleep(Duration::from_secs(1));
-        (file, tries) = (folder.join((order.name)()), tries + 1);
-    }
+    let file = replay_files::free(&folder, &order.name);
     locked().push(file.clone());
     let done = File::create_new(&file).and_then(|f| {
         let w = Writer::new(BufWriter::new(f), &order.head)?;
@@ -277,6 +275,7 @@ fn write(mut w: Writer<BufWriter<File>>, said: &Receiver<Say>, longest: u32) -> 
             Say::Board(board) => w.board(&board),
             Say::Row(n, row) => w.row(n, &row),
             Say::Tab(header, footer, rows) => w.tab(&header, &footer, &rows),
+            Say::Line(line) => w.line(&line)?,
         }
     }
     let file = w.end()?.into_inner().map_err(io::IntoInnerError::into_error)?;
@@ -590,6 +589,13 @@ impl FilmRecorder {
     pub fn finish(&mut self) {
         self.end(None);
         self.ending.drain(..).for_each(wait_for);
+    }
+
+    /// What the checks saw: the first line says what the others are.
+    pub fn line(&self, line: Vec<u8>) {
+        if let Some(r) = &self.now {
+            r.say(Say::Line(line));
+        }
     }
 
     /// Evidence against this player.

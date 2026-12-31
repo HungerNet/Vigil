@@ -1,8 +1,10 @@
-//! "Make a copy to send" (Help): a recording without chat or the server's address, and without names unless the
-//! user wants them in it, packed small enough to be attached to a message (`vigil_formats::share`). Vigil sends nothing itself: whoever recorded it does, if they want to.
+//! The file that Help makes: what is chosen there, with recordings that hold no chat and no server's address, and names only if the user wants
+//! them in it (`vigil_formats::share`). Vigil sends nothing itself.
 //!
-//! It is made beside the game, on a thread of its own, and never is in the memory as a whole.
+//! It is made beside the game, on a thread of its own.
 
+use crate::replay_files::{self, called, title};
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter};
 use std::path::{Path, PathBuf};
@@ -10,40 +12,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use vigil_app::host::CopyState;
+use vigil_formats::film::{self, Head};
+use vigil_formats::servers::{Profiles, well_known};
 use vigil_formats::share::Cleaner;
 use vigil_formats::trace::parse_header;
 use vigil_formats::zip::Zip;
 
-/// Within the folder with the recordings.
-pub const FOLDER: &str = "to send";
 /// No line of a recording is as long as this (bytes): another file is not read to its end.
 const LONGEST_LINE: u64 = 16 << 20;
-
-const READ_ME: &str = "A recording of a session with Vigil (https://github.com/HungerNet/Vigil).\r
-\r
-It is for finding out how cheats look, and where Vigil is wrong. It holds what Vigil saw: where the players nearby were and looked, how they\r
-moved, their hits and what they held.\r
-\r
-Vigil has left out of this copy:\r
-- names and accounts: everybody is \"Player1\", \"Player2\", and so on;\r
-- the chat;\r
-- the server's address, unless it was Hypixel, and the time of day.\r
-\r
-Whoever sends it can say who cheated and with what (\"Player3 used KillAura\"), and who certainly did not. Who is who is in a file that stayed\r
-on their computer, beside this copy.\r
-";
-const READ_ME_WITH_NAMES: &str = "A recording of a session with Vigil (https://github.com/HungerNet/Vigil).\r
-\r
-It is for finding out how cheats look, and where Vigil is wrong. It holds what Vigil saw: where the players nearby were and looked, how they\r
-moved, their hits and what they held.\r
-\r
-IT HOLDS THE NAMES OF ALL PLAYERS, because whoever made it wanted that. Do not put it on a public page.\r
-\r
-Vigil has left out of this copy:\r
-- the numbers of their accounts;\r
-- the chat;\r
-- the server's address, unless it was Hypixel, and the time of day.\r
-";
 
 /// A zip file ends at 4 GB: what would go beyond is left out, and the list says so.
 const MOST: u64 = 3900 << 20;
@@ -59,6 +35,8 @@ pub struct Parts {
     pub recordings: Vec<PathBuf>,
     /// These go in as they are, with everything that they hold: the folder's name in the file, and what is in it.
     pub whole: Vec<(&'static str, Vec<PathBuf>)>,
+    /// The servers that have a name.
+    pub known: Profiles,
     /// The settings, which go in without the user's key.
     pub settings: Option<PathBuf>,
     /// Whether the players keep their names in the recordings.
@@ -89,12 +67,6 @@ impl CopyToSend {
             };
         }
         state
-    }
-
-    /// Begins a copy of `recording`, with the players' names or without; not while another one is made.
-    pub fn start(&mut self, recording: &Path, names: bool) -> bool {
-        let recording = recording.to_owned();
-        self.work(move |stop, progress| make(&recording, names, stop, progress))
     }
 
     /// Begins a file with everything that `parts` names, for whoever is to find a fault.
@@ -140,7 +112,7 @@ pub fn recordings(folder: &Path) -> Vec<PathBuf> {
 
 /// Those in several folders. One that is in two of them, because it could not be moved to its end, counts once.
 pub fn all_recordings(folders: &[PathBuf]) -> Vec<PathBuf> {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     let all = folders.iter().flat_map(|f| recordings(f));
     all.filter(|path| seen.insert(path.file_name().map(ToOwned::to_owned))).collect()
 }
@@ -177,23 +149,35 @@ fn whole<T>(to: &Path, write: impl FnOnce(&mut Zip<BufWriter<File>>) -> io::Resu
     })
 }
 
-/// Makes the copy and, when it has no names, the list of who is who; says where the copy is.
-fn make(recording: &Path, names: bool, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Result<PathBuf> {
-    let folder = recording.parent().unwrap_or(Path::new("")).join(FOLDER);
-    std::fs::create_dir_all(&folder)?;
-    let name = recording.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let copy = folder.join(format!("{name}{}.zip", if names { " - with names" } else { "" }));
-    let mut cleaner = if names { Cleaner::that_keeps_names() } else { Cleaner::default() };
-    let all = size(&[recording.to_owned()]).max(1);
-    whole(&copy, |zip| {
-        let mut read_me = Some(if names { READ_ME_WITH_NAMES } else { READ_ME }.as_bytes().to_vec());
-        zip.file("READ ME.txt", || Ok(read_me.take()))?;
-        clean(zip, recording, "recording.vcheck", &mut cleaner, stop, &|read| progress((read * 100 / all) as i32))
-    })?;
-    if !names {
-        std::fs::write(folder.join(format!("{name} - who is who.txt")), who_is_who(&cleaner))?;
+/// The name of a replay in the file: the user's own is for them alone, and without the players' names nothing says more than the day.
+fn film_name(head: &Head, names: bool, known: &Profiles) -> String {
+    let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
+    let began = head.started_epoch_ms as f64;
+    if names {
+        return called(&title(&text(&head.server), &text(&head.mode), known), began);
     }
-    Ok(copy)
+    let is_known = head.server.is_empty() || head.server == b"Hypixel" || well_known(&head.server).is_some();
+    let server = if is_known { text(&head.server) } else { "0.0.0.0".into() };
+    let name = called(&title(&server, &text(&head.mode), &Profiles::new(&[], b"", b"")), began);
+    name.rsplit_once(' ').map_or(name.clone(), |(day, _)| day.to_string())
+}
+
+/// One replay, without what is nobody's business.
+fn clean_film(
+    zip: &mut Zip<BufWriter<File>>,
+    path: &Path,
+    parts: &Parts,
+    cleaner: &mut Cleaner,
+    used: &mut BTreeSet<String>,
+) -> io::Result<()> {
+    let bytes = std::fs::read(path)?;
+    let head = film::head(&bytes).ok_or_else(|| unreadable("no replay".into()))?;
+    let copy = film::shared(&bytes, cleaner).map_err(unreadable)?;
+    let name = film_name(&head, parts.names, &parts.known);
+    let of = |n: u32| if n == 1 { name.clone() } else { format!("{name} ({n})") };
+    let name = (1..).map(of).find(|name| used.insert(name.clone())).unwrap_or_default();
+    let mut copy = Some(copy);
+    zip.file(&format!("recordings/{name}.vreplay"), || Ok(copy.take()))
 }
 
 /// One recording, without what is nobody's business.
@@ -279,6 +263,7 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
     let mut before = 0;
     let mut missing = String::new();
     let mut cleaner = if parts.names { Cleaner::that_keeps_names() } else { Cleaner::default() };
+    let mut used = BTreeSet::new();
     let name_of = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     whole(&parts.to, |zip| {
         if !parts.report.is_empty() {
@@ -309,13 +294,20 @@ fn package(parts: &Parts, stop: &AtomicBool, progress: &dyn Fn(i32)) -> io::Resu
             zip.file("settings.json", || Ok(settings.take()))?;
         }
         for path in &parts.recordings {
-            let name = format!("check recordings/{}", name_of(path));
+            let is_film = path.extension().is_some_and(|e| e == replay_files::ENDING);
+            let name = format!("recordings/{}", name_of(path));
             if before + size(std::slice::from_ref(path)) > MOST {
                 missing += &format!("{name}: there was no room\r\n");
                 continue;
             }
             let read_so_far = |read: u64| progress(((before + read) * 100 / all).min(100) as i32);
-            match clean(zip, path, &name, &mut cleaner, stop, &read_so_far) {
+            go_on(stop)?;
+            let done = if is_film {
+                clean_film(zip, path, parts, &mut cleaner, &mut used)
+            } else {
+                clean(zip, path, &name, &mut cleaner, stop, &read_so_far)
+            };
+            match done {
                 Err(why) if why.kind() == io::ErrorKind::InvalidData => {
                     missing += &format!("{name}: cannot be read to its end ({why})\r\n");
                 }
@@ -383,33 +375,6 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_and_a_list_of_who_is_who() {
-        let folder = std::env::temp_dir().join(format!("vigil-copy-{}", std::process::id()));
-        let path = recording(&folder, "one.vcheck", b"\n{\"t\":50,\"pl\":[{\"half a li");
-        assert_eq!(recordings(&folder), std::slice::from_ref(&path));
-        let mut copy = CopyToSend::default();
-        assert_eq!(copy.state(), CopyState::Idle);
-        assert!(copy.start(&path, false));
-        let CopyState::Done(zip) = done(&mut copy) else { panic!("{:?}", copy.state()) };
-        let to_send = folder.join(FOLDER);
-        assert_eq!(Path::new(&zip), to_send.join("one.zip"));
-        let who = std::fs::read_to_string(to_send.join("one - who is who.txt")).unwrap();
-        assert!(who.ends_with("\r\n\r\nPlayer1 = Annabel\r\n"), "{who}");
-        assert!(std::fs::metadata(&zip).unwrap().len() > 500);
-        // With names there is nothing to look up; and it is a file of its own.
-        assert!(copy.start(&path, true));
-        let CopyState::Done(named) = done(&mut copy) else { panic!("{:?}", copy.state()) };
-        assert_eq!(Path::new(&named), to_send.join("one - with names.zip"));
-        // What is no recording leaves nothing behind.
-        let other = folder.join("other.vcheck");
-        std::fs::write(&other, b"{\"kind\":\"something\"}\n").unwrap();
-        assert!(copy.start(&other, false));
-        assert!(matches!(done(&mut copy), CopyState::Failed(why) if why == "not a Vigil trace"));
-        assert_eq!(std::fs::read_dir(&to_send).unwrap().count(), 3);
-        std::fs::remove_dir_all(&folder).unwrap();
-    }
-
-    #[test]
     fn everything_in_one_file() {
         let folder = std::env::temp_dir().join(format!("vigil-package-{}", std::process::id()));
         let elsewhere = folder.join("elsewhere");
@@ -419,19 +384,28 @@ mod tests {
         recording(&elsewhere, "c.vcheck", b"\nno frame\n");
         std::fs::write(elsewhere.join("d.vcheck"), b"{\"kind\":\"something\"}\n").unwrap();
         std::fs::write(folder.join("vigil.log"), b"loaded from c:\\users\\Annabel\\x.dll\n").unwrap();
-        let film = [0, 255, b'\n'].repeat(1 << 20);
-        std::fs::write(folder.join("Vigil replay 2026-12-29 18.40.05.vreplay"), &film).unwrap();
+        let (server, mode) = (b"mc.annabel.net".to_vec(), b"DUELS".to_vec());
+        let head = Head { game: b"1.21.11".to_vec(), server, mode, ..Head::default() };
+        let mut film = film::Writer::new(Vec::new(), &head).unwrap();
+        film.tick(20).unwrap();
+        let film = film.end().unwrap();
+        let films = ["Annabel and I.vreplay", "x.vreplay"].map(|name| folder.join(name));
+        films.iter().for_each(|f| std::fs::write(f, &film).unwrap());
+        std::fs::write(folder.join("broken.vreplay"), b"else").unwrap();
         let settings = br#"{"settings":{"identity.bordicKey":"the-key"}}"#;
         std::fs::write(folder.join("config.json"), settings).unwrap();
-        let recordings = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
+        let mut recordings = all_recordings(&[folder.clone(), elsewhere, folder.join("missing")]);
         assert_eq!(recordings.len(), 4);
+        recordings.extend(films);
+        recordings.push(folder.join("broken.vreplay"));
         let parts = Parts {
             to: folder.join("for support").join("all.zip"),
             report: b"a report".to_vec(),
             logs: files(&folder, &[".log", ".log.old"]),
             detections: vec![folder.join("gone.jsonl")],
             recordings,
-            whole: vec![("replays", vec![folder.join("Vigil replay 2026-12-29 18.40.05.vreplay")])],
+            whole: vec![("imports", vec![folder.join("config.json")])],
+            known: Profiles::default(),
             settings: Some(folder.join("config.json")),
             names: false,
             home: b"C:\\Users\\Annabel".to_vec(),
@@ -444,15 +418,19 @@ mod tests {
         for name in [
             "report.txt",
             "logs/vigil.log",
-            "check recordings/a.vcheck",
-            "check recordings/b.vcheck",
-            "check recordings/c.vcheck",
+            "recordings/a.vcheck",
+            "recordings/b.vcheck",
+            "recordings/c.vcheck",
             "NOT WHOLE.txt",
         ] {
             assert!(holds(name), "{name}");
         }
-        assert!(!holds("check recordings/d.vcheck") && !holds("Annabel"));
-        assert!(holds("replays/Vigil replay 2026-12-29 18.40.05.vreplay"));
+        assert!(!holds("recordings/d.vcheck") && !holds("Annabel"));
+        let film = film_name(&head, false, &parts.known);
+        assert!(film.starts_with("Server Duels ") && holds(&format!("recordings/{film}.vreplay")), "{film}");
+        assert!(holds(&format!("recordings/{film} (2).vreplay")) && !holds("recordings/broken.vreplay"));
+        assert!(film_name(&head, true, &parts.known).starts_with("mc.annabel.net Duels "));
+        assert!(holds("imports/config.json"));
         assert!(holds("settings.json"));
         assert!(!String::from_utf8(crate::secrets::config(settings)).unwrap().contains("the-key"));
         // The same player in each recording has one number.

@@ -47,12 +47,13 @@ pub enum Action {
     NewSession = 12,
     SetTrace = 13,
     Log = 14,
-    CopyTrace = 15,
     WatchFilm = 16,
     DeleteFilm = 17,
     Package = 18,
+    RenameFilm = 19,
     IdentityRequest = 20,
     ActivityAdd = 21,
+    KeepFilm = 22,
 }
 
 /// The host. `query` returns a `wire` record (empty when it has nothing to say); `action` returns the
@@ -306,6 +307,8 @@ pub struct FilmInfo {
     pub when: f64,
     pub length_ms: f64,
     pub bytes: u64,
+    /// It stays when the oldest ones make room.
+    pub kept: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -794,21 +797,17 @@ pub fn new_session(h: &mut dyn Host) {
     h.action(Action::NewSession, &[], 0.0);
 }
 
-/// Begins the copy of the last recording that can be given away, with the players' names in it or without. False: there is none, or one is being
-/// made.
-pub fn copy_trace(h: &mut dyn Host, names: bool) -> bool {
-    h.action(Action::CopyTrace, &[], if names { 1.0 } else { 0.0 }) != 0
-}
-
 /// What a file for whoever is to find a fault holds, bit by bit.
 pub mod part {
     pub const REPORT: i32 = 1;
     pub const LOGS: i32 = 2;
     pub const DETECTIONS: i32 = 4;
+    /// The replays, without the chat, and the check recordings of older versions.
     pub const RECORDINGS: i32 = 8;
     /// The recordings keep the players' names.
     pub const NAMES: i32 = 16;
-    pub const REPLAYS: i32 = 32;
+    /// Of the recordings only the last one.
+    pub const LAST: i32 = 32;
     /// Every call between Vigil and the game.
     pub const DEVELOPER: i32 = 64;
     /// Players, notes, past matches, profiles, and evidence cards.
@@ -840,6 +839,7 @@ pub fn films(h: &mut dyn Host) -> FilmsInfo {
                 when: r.f64()?,
                 length_ms: r.f64()?,
                 bytes: r.u64()?,
+                kept: r.bool()?,
             })
         });
         Ok(FilmsInfo { supported, recording, opening, leaves, problem, list: list.collect::<Result<_, Bad>>()? })
@@ -853,6 +853,16 @@ pub fn watch_film(h: &mut dyn Host, file: &str) -> bool {
 
 pub fn delete_film(h: &mut dyn Host, file: &str) -> bool {
     h.action(Action::DeleteFilm, file.as_bytes(), 0.0) != 0
+}
+
+/// Gives a replay this name, or without one its first name again.
+pub fn rename_film(h: &mut dyn Host, file: &str, name: &str) -> bool {
+    let arg = Writer::new().bytes(file.as_bytes()).bytes(name.as_bytes()).finish();
+    h.action(Action::RenameFilm, &arg, 0.0) != 0
+}
+
+pub fn keep_film(h: &mut dyn Host, file: &str, stays: bool) -> bool {
+    h.action(Action::KeepFilm, file.as_bytes(), if stays { 1.0 } else { 0.0 }) != 0
 }
 
 pub fn set_trace_recording(h: &mut dyn Host, on: bool) -> bool {

@@ -643,7 +643,7 @@ pub fn register_film_settings(s: &mut Settings) {
         crate::match_recorder::FILMS,
         "Save matches as replays",
         false,
-        "Watch them again in Minecraft, from the Replays page. Stays on this computer.",
+        "Watch them again in Minecraft. They also hold what the checks saw. Stays on this computer.",
     );
     grp(s, i, "Replays", false);
     let i = s.add_bool(
@@ -665,39 +665,18 @@ pub fn register_film_settings(s: &mut Settings) {
         "Room for replays",
         crate::match_recorder::USUAL_FILM_ROOM,
         range(64.0, 8192.0, 64.0, 0, " MB"),
-        "The oldest ones are deleted when this is full.",
+        "The oldest ones are deleted when this is full. Renamed and kept ones stay.",
     );
     grp(s, i, "Replays", false);
 }
 
 /// Where the larger files go.
 pub fn register_storage_settings(s: &mut Settings) {
-    use vigil_formats::storage::{CARDS, CHECKS, EXPORTS, REPLAYS};
-    let all =
-        [(REPLAYS, "Replays"), (CHECKS, "Check recordings"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")];
-    for ((key, _), label) in all {
+    use vigil_formats::storage::{CARDS, EXPORTS, REPLAYS};
+    for ((key, _), label) in [(REPLAYS, "Replays"), (CARDS, "Evidence cards"), (EXPORTS, "Exported profiles")] {
         let i = s.add_text(key, label, b"", "");
         grp(s, i, "Storage", false);
     }
-}
-
-/// Only in a version in which all checks are in beta.
-pub fn register_recorder_setting(s: &mut Settings) {
-    let i = s.add_bool(
-        crate::match_recorder::SETTING,
-        "Record every match",
-        false,
-        "What the checks see in each match, to help improve them. Stays on this computer; holds player names and chat.",
-    );
-    grp(s, i, "Check recordings", false);
-    let i = s.add_float(
-        crate::match_recorder::ROOM,
-        "Room for matches",
-        crate::match_recorder::USUAL_ROOM,
-        range(256.0, 20480.0, 256.0, 0, " MB"),
-        "The oldest recorded matches are deleted when this is full. Recordings you started yourself stay.",
-    );
-    grp(s, i, "Check recordings", false);
 }
 
 /// What Discord may show of the game (`game/presence.rs`). Nothing, until the player wants it.
@@ -747,22 +726,6 @@ pub fn register_runtime_settings(s: &mut Settings) {
         "A card for each detection. Press the menu key while it is visible to open that player.",
     );
     grp(s, i, "On screen", false);
-    let i = s.add_float(
-        crate::match_recorder::MINUTES,
-        "Longest recording",
-        crate::match_recorder::USUAL_MINUTES,
-        range(10.0, 720.0, 10.0, 0, " min"),
-        "A recording stops after this time.",
-    );
-    grp(s, i, "Check recordings", false);
-    let i = s.add_float(
-        crate::match_recorder::SIZE,
-        "Largest recording",
-        crate::match_recorder::USUAL_SIZE,
-        range(64.0, 8192.0, 64.0, 0, " MB"),
-        "A recording stops at this size. A minute takes 1 to 2 MB.",
-    );
-    grp(s, i, "Check recordings", false);
     let h = "Suspect Highlight";
     let i = s.add_bool("highlight.enabled", "Suspect Highlight", true, "Outlines suspicious players. Only you see it.");
     grp(s, i, h, false);
@@ -901,7 +864,7 @@ mod tests {
         register_engine_settings(&mut s, &engine_declaration(Game::V1_8_9));
         let before = s.all().len();
         register_runtime_settings(&mut s);
-        assert_eq!(s.all().len(), before + 21);
+        assert_eq!(s.all().len(), before + 19);
         register_interface_settings(&mut s);
         let path =
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/fixtures/ui-reference/settings-declarations.txt");

@@ -155,7 +155,6 @@ fn needs(key: &str) -> &'static [&'static str] {
         }
         "alerts.clickReport" => &["alerts.chat"],
         "data.replayBefore" | "data.replayAfter" => &["data.replays"],
-        "data.recordRoom" => &["data.recordMatches"],
         "data.filmRoom" | "data.filmSmps" | "data.filmChat" => &["data.films"],
         "discord.game" | "discord.numbers" => &["discord.presence"],
         "mod.updatesItself" => &["mod.looksForUpdates"],

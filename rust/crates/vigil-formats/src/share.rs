@@ -29,18 +29,43 @@ impl Cleaner {
         Cleaner { names: true, ..Cleaner::default() }
     }
 
-    /// The first line of the copy. Only the day is left of the time.
-    pub fn header(&self, h: &TraceHeader) -> Vec<u8> {
+    /// Only the day is left of the time.
+    pub fn day(epoch_ms: f64) -> f64 {
         const DAY: f64 = 86_400_000.0;
+        (epoch_ms / DAY).floor() * DAY
+    }
+
+    /// What the copy says of the server.
+    pub fn server(&self, server: &[u8]) -> Text {
+        match server {
+            b"" => Text::new(),
+            b"Hypixel" => server.to_vec(),
+            _ if is_hypixel(server) => b"Hypixel".to_vec(),
+            _ => b"another server".to_vec(),
+        }
+    }
+
+    /// The first line of the copy.
+    pub fn header(&self, h: &TraceHeader) -> Vec<u8> {
         trace::header_line(&TraceHeader {
-            started_epoch_ms: (h.started_epoch_ms / DAY).floor() * DAY,
-            note: match h.note.as_slice() {
-                b"" => Vec::new(),
-                server if is_hypixel(server) => b"Hypixel".to_vec(),
-                _ => b"another server".to_vec(),
-            },
+            started_epoch_ms: Self::day(h.started_epoch_ms),
+            note: self.server(&h.note),
             ..h.clone()
         })
+    }
+
+    /// A line of a recording, whichever it is.
+    pub fn line(&mut self, line: &[u8]) -> Result<Vec<u8>, String> {
+        if line.starts_with(b"{\"kind\"") { Ok(self.header(&trace::parse_header(line)?)) } else { self.frame(line) }
+    }
+
+    /// The name and the account's number of somebody, as they stand in the copy.
+    pub fn player(&mut self, name: &[u8], uuid: &[u8]) -> (Text, Text) {
+        let next = self.players.len() + 1;
+        let key = if uuid.is_empty() { name } else { uuid };
+        let (n, _) = *self.players.entry(key.to_vec()).or_insert_with(|| (next, name.to_vec()));
+        let name = if self.names && is_players(name) { name.to_vec() } else { name_of(name, n) };
+        (name, uuid_of(uuid, n))
     }
 
     /// One more line, as it stands in the copy. Only what is known to say nothing about anybody goes into it.
@@ -51,13 +76,7 @@ impl Cleaner {
         more.things.iter_mut().for_each(|t| registered(&mut t.kind));
         frame.chat.clear();
         for p in &mut frame.players {
-            let next = self.players.len() + 1;
-            let key = if p.uuid.is_empty() { p.name.clone() } else { p.uuid.clone() };
-            let (n, _) = *self.players.entry(key).or_insert_with(|| (next, p.name.clone()));
-            if !self.names || !is_players(&p.name) {
-                p.name = name_of(&p.name, n);
-            }
-            p.uuid = uuid_of(&p.uuid, n);
+            (p.name, p.uuid) = self.player(&p.name, &p.uuid);
         }
         Ok(trace::frame_line_more(&frame, &bodies, &more))
     }

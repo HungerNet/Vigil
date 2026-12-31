@@ -44,17 +44,15 @@ use crate::combat_rules::{self, CombatRules, Wanted};
 use crate::copy_to_send::CopyToSend;
 use crate::declarations::{
     register_combat_setting, register_engine_settings, register_film_settings, register_interface_settings,
-    register_mod_settings, register_recorder_setting, register_runtime_settings, register_storage_settings,
-    register_trial_setting,
+    register_mod_settings, register_runtime_settings, register_storage_settings, register_trial_setting,
 };
 use crate::env::{Env, Platform};
 use crate::game::failure;
 use crate::host::{EngineHost, HostFiles, HostOptions};
-use crate::match_recorder::MatchRecorder;
 use crate::parts::services::IdentityHooks;
 use crate::registry::Settings;
 use crate::services::{ServicesCaller, ServicesDriver};
-use crate::support::{SettingsSync, TraceWriter, changed_settings};
+use crate::support::{SettingsSync, changed_settings};
 use crate::turns::Turns;
 use crate::ui_driver::UiDriver;
 use crate::ui_host::version;
@@ -110,13 +108,7 @@ pub struct Core {
     engine_generation: u64,
     settings: Settings,
     settings_sync: SettingsSync,
-    trace: TraceWriter,
-    last_trace_path: String,
-    recorder: MatchRecorder,
     films: Films,
-    /// The recording that goes to the user's folder when it is whole, and the ones on their way.
-    trace_to_move: Option<PathBuf>,
-    trace_moves: Vec<std::sync::mpsc::Receiver<PathBuf>>,
     /// The engine's settings as the recording has them; `None` before its first frame.
     trace_settings: Option<EngineConfig>,
     extras: Extras,
@@ -267,12 +259,7 @@ impl Core {
             engine_generation: 0,
             settings: Settings::new(version().as_bytes()),
             settings_sync: SettingsSync::default(),
-            trace: TraceWriter::default(),
-            last_trace_path: String::new(),
-            recorder: MatchRecorder::default(),
             films: Films::default(),
-            trace_to_move: None,
-            trace_moves: Vec::new(),
             trace_settings: None,
             extras: Extras::new(find_class),
             extras_1_8_9: super::extras::Extras::default(),
@@ -481,7 +468,6 @@ impl Runtime {
         register_trial_setting(&mut c.settings);
         if crate::names::is_modern() {
             register_combat_setting(&mut c.settings);
-            register_recorder_setting(&mut c.settings);
         }
         register_film_settings(&mut c.settings);
         register_storage_settings(&mut c.settings);
@@ -518,6 +504,7 @@ impl Runtime {
         {
             let data = c.data_dir.clone();
             let chosen = [c.chosen(vigil_formats::storage::REPLAYS), c.chosen(vigil_formats::storage::CHECKS)];
+            let known = c.known_servers();
             let port = move || {
                 let n = crate::old_names::port(&data, &chosen);
                 if n > 0 {
@@ -526,6 +513,13 @@ impl Runtime {
                         format!("{n} replays and recordings have the names and folders of this version now"),
                     );
                 }
+                let history = vigil_app::matches::read(&data.join("history").join("matches.json"));
+                let done = crate::replay_convert::convert(&data, &chosen[0], &chosen[1], &known, &history);
+                if done.named > 0 {
+                    let (n, both) = (done.named, done.joined);
+                    logf(b"vigil", format!("{n} replays have new names, {both} of them with their check recordings"));
+                }
+                done.failed.iter().for_each(|why| logf(b"vigil", format!("a replay stays as it is: {why}")));
             };
             let _ = std::thread::Builder::new().name("vigil-old-names".into()).spawn(port);
         }
@@ -631,7 +625,6 @@ impl Runtime {
             logf(b"runtime", format!("server profile: {}", c.servers.name()));
         }
         c.join_a_film(env, mc);
-        c.move_traces();
         let allowed = !c.in_a_film() && c.may_check();
         if allowed {
             c.context.poll(env, mc, now);
@@ -679,22 +672,7 @@ impl Runtime {
             c.context.no_teammate(&mut frame);
             frame.world_changed = c.pending_world_change;
             c.pending_world_change = false;
-            if c.trace.active() {
-                let mut more = if crate::names::is_modern() {
-                    c.extras.read(env, mc, &frame)
-                } else {
-                    c.extras_1_8_9.read(env, mc, &frame)
-                };
-                let (schema, config) = (c.host.schema(), c.host.config());
-                more.settings = changed_settings(schema, c.trace_settings.as_ref(), config);
-                if !more.settings.is_empty() || c.trace_settings.is_none() {
-                    c.trace_settings = Some(config.clone());
-                }
-                c.trace.write(&frame, &bodies, &more);
-                if !c.trace.active() {
-                    logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
-                }
-            }
+            c.check_line(env, mc, &mut frame, &bodies);
             c.host.set_bodies(bodies);
             c.host.frame(&frame);
             crate::new_version::in_a_world(&c.data_dir, now);
@@ -705,7 +683,6 @@ impl Runtime {
             c.announce_match(env, mc);
             c.greet(env, mc, &frame, now);
             c.after_the_match(env, mc, now);
-            c.record_matches(now);
             c.record_film(env, mc, &frame, now);
             c.presence.in_world(now);
             // (Only the mod looks for one. A tape would not know why this is said.)
@@ -814,12 +791,7 @@ impl Runtime {
         }
         let c = &mut self.core;
         c.settings.save_changes();
-        if c.trace.active() {
-            c.trace.stop("the game closed");
-            logf(b"runtime", format!("trace recording stopped: {}", c.trace.stop_reason()));
-        }
         c.finish_films();
-        c.finish_traces();
         c.sync_settings();
         c.host.shutdown();
         c.copy.stop();

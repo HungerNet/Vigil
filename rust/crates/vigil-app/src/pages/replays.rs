@@ -10,7 +10,7 @@ use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::sound::Sound;
 use vigil_ui::widgets::{
     ButtonKind, Ui, begin_scroll, button, button_width, card, empty_state, end_scroll, format_clock, hash_bytes,
-    hash_id, hash_id_seed, segmented,
+    hash_id, hash_id_seed, icon_button, segmented, text_field, vk,
 };
 
 use crate::common::{ago_label, epoch_ago_label, page_header, page_purpose, player_avatar};
@@ -182,9 +182,10 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let rc = Rect::new(area.r() - bw, area.y - 2.0, bw, 32.0);
     if button(ctx.ui, hash_id("replays-settings"), rc, label, ButtonKind::Ghost, Some(Icon::Settings)) {
         ctx.navigate(Page::Settings);
-        ctx.state.settings_section = section_by_name("Replays");
+        ctx.state.settings_section = section_by_name("Recordings");
         return;
     }
+    record_button(ctx, rc.x - 8.0, rc.y);
     let rail = Rect::new(area.x, top, clampf(area.w * 0.32, 230.0, 300.0), area.b() - top);
     let main = Rect::new(rail.r() + 14.0, top, area.r() - rail.r() - 14.0, area.b() - top);
     card(ctx.ui, rail, false, -1.0);
@@ -292,6 +293,25 @@ fn off(ctx: &mut Ctx<'_>, main: Rect, title: &str, body: &str, label: &str, key:
     }
 }
 
+/// Records what is played now, whether or not matches are saved, until it is pressed again.
+fn record_button(ctx: &mut Ctx<'_>, right: f32, y: f32) {
+    let films = crate::host::films(ctx.host);
+    if !films.supported {
+        return;
+    }
+    let (label, icon) = if films.recording { ("Stop recording", Icon::Close) } else { ("Record now", Icon::Dot) };
+    let bw = button_width(ctx.ui, label, true);
+    let rc = Rect::new(right - bw, y, bw, 32.0);
+    if button(ctx.ui, hash_id("replays-record"), rc, label, ButtonKind::Ghost, Some(icon)) {
+        crate::host::set_trace_recording(ctx.host, !films.recording);
+    }
+}
+
+/// What a replay is called: its file's name.
+fn name_of(f: &FilmInfo) -> &str {
+    f.file.strip_suffix(".vreplay").unwrap_or(&f.file)
+}
+
 /// The server's name, where it is known, and this.
 fn of_server(f: &FilmInfo, what: &str) -> String {
     if f.server.is_empty() { what.to_string() } else { format!("{} \u{b7} {what}", f.server) }
@@ -324,8 +344,16 @@ fn matches_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, view: Rect, main: Rect
         if row_ground(ctx, ids[i], &row, at == i) {
             chosen = Some(i);
         }
-        let about = of_server(f, &format_clock(f.length_ms / 1000.0));
-        lines(ctx, row.x + 18.0, &row, &mode_name(&f.mode), &about, &epoch_ago_label(f.when));
+        let long = format_clock(f.length_ms / 1000.0);
+        let about = of_server(f, &format!("{long} \u{b7} {}", epoch_ago_label(f.when)));
+        let t = ctx.ui.th();
+        let (x, mut right) = (row.x + 18.0, row.r() - 16.0);
+        if f.kept {
+            right -= 24.0;
+            draw_icon(&mut ctx.ui.r, Icon::Save, right + 8.0, row.cy() - 8.0, 16.0, t.text_muted, 1.6);
+        }
+        txta(ctx.ui, ty::BODY_STRONG, x, row.y + 9.0, name_of(f), t.text, Align::Left, right - x);
+        txta(ctx.ui, ty::CAPTION, x, row.y + 29.0, &about, t.text_muted, Align::Left, right - x);
     }
     end_scroll(ctx.ui, sid, view, 2.0 + ROW * films.list.len() as f32 + 6.0);
     let at = chosen.unwrap_or(at);
@@ -382,12 +410,44 @@ pub fn film_of(films: &FilmsInfo, when: f64, length_ms: f64) -> Option<&FilmInfo
     films.list.iter().filter(of).max_by(|a, b| both(a).total_cmp(&both(b)))
 }
 
+/// The replay's name with a pencil beside it, or the field to type another one: Enter saves it, Esc does not. Empty: as it was called first.
+fn name_line(ctx: &mut Ctx<'_>, f: &FilmInfo, x: f32, y: f32, w: f32) {
+    let t = ctx.ui.th();
+    let id = hash_id("replays-name");
+    let Some((file, mut typed)) = ctx.state.replays_rename.take().filter(|(file, _)| *file == f.file) else {
+        let nw = txta(ctx.ui, ty::HEADING, x, y, name_of(f), t.text, Align::Left, w - 40.0);
+        let pencil = Rect::new(x + nw + 8.0, y + 1.0, 28.0, 28.0);
+        if icon_button(ctx.ui, hash_id("replays-rename"), pencil, Icon::Edit, "Rename", false) {
+            ctx.state.replays_rename = Some((f.file.clone(), name_of(f).to_string()));
+            ctx.ui.focus = id;
+            // (With the keyboard, too, what is typed goes there.)
+            ctx.ui.kb_focus = id;
+        }
+        return;
+    };
+    let given_up = ctx.ui.input.keys.iter().any(|k| k.down && k.vk == vk::ESCAPE);
+    let at = Rect::new(x, y - 1.0, minf(w, 460.0), 32.0);
+    text_field(ctx.ui, id, at, &mut typed, "Empty: its first name", Icon::Edit, false, 80);
+    if ctx.ui.focus == id {
+        ctx.state.replays_rename = Some((file, typed));
+    } else if !given_up && typed != name_of(f) && crate::host::rename_film(ctx.host, &f.file, &typed) {
+        // (It has another file now.)
+        let list = crate::host::films(ctx.host).list;
+        if let Some(now) = list.iter().find(|n| n.when == f.when) {
+            ctx.state.replays_match.clone_from(&now.file);
+        }
+        play(ctx.settings, Sound::Confirm);
+    }
+}
+
 fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect) {
     let t = ctx.ui.th();
     card(ctx.ui, main, false, -1.0);
     let (x, w) = (main.x + 22.0, main.w - 44.0);
-    txta(ctx.ui, ty::HEADING, x, main.y + 14.0, &mode_name(&f.mode), t.text, Align::Left, w);
-    let sub = of_server(f, &date_text(f.when));
+    name_line(ctx, f, x, main.y + 14.0, w);
+    let mode = mode_name(&f.mode);
+    let sub =
+        of_server(f, &if mode.is_empty() { date_text(f.when) } else { format!("{mode} \u{b7} {}", date_text(f.when)) });
     txta(ctx.ui, ty::SMALL, x, main.y + 48.0, &sub, t.text_muted, Align::Left, w);
     let cells = [
         ("Length", format_clock(f.length_ms / 1000.0), t.text),
@@ -399,8 +459,21 @@ fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect
     let key = hash_id(&f.file);
     let bw = watch_width(ctx.ui);
     watch_button(ctx, films, f, Rect::new(x, y, bw, 34.0));
+    let (keep, tip) = if f.kept {
+        ("Kept", "This replay stays when the oldest ones are deleted. Click to let it go.")
+    } else {
+        ("Keep", "Never delete this replay to make room.")
+    };
+    let kw = button_width(ctx.ui, keep, true);
+    let rc = Rect::new(x + bw + 10.0, y, kw, 34.0);
+    let kind = if f.kept { ButtonKind::Secondary } else { ButtonKind::Ghost };
+    if button(ctx.ui, hash_id_seed("replays-keep", key), rc, keep, kind, Some(Icon::Save)) {
+        crate::host::keep_film(ctx.host, &f.file, !f.kept);
+        play(ctx.settings, Sound::Confirm);
+    }
+    ctx.ui.tooltip(hash_id("replays-keep-tip"), &rc, tip.into());
     let labels = ["Delete", "Click again to delete"];
-    let rc = Rect::new(x + bw + 10.0, y, 0.0, 34.0);
+    let rc = Rect::new(rc.r() + 8.0, y, 0.0, 34.0);
     let kinds = [ButtonKind::Ghost, ButtonKind::Danger];
     if twice(ctx, hash_id_seed("replays-delete", key), rc, labels, kinds, Icon::Trash) {
         crate::host::delete_film(ctx.host, &f.file);

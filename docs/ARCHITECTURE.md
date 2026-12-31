@@ -118,7 +118,7 @@ On Linux and macOS the same crate is `vigil-inject`: the window's course (`windo
      context.poll ─────────────── scoreboard → GameContext
      chat.poll ────────────────── chat lines → utilities, identity, next frame
      sampler.sample ───────────── WorldFrame { tick, time, context, chat, players[PlayerFrame] }
-        │                          (+ optional TraceWriter: the same frame to check recordings/*.vcheck)
+        │                          (+ while a match is recorded: the same frame into its replay)
         ▼
      host.frame(WorldFrame) ───── vigil-runtime/src/host.rs
         inputs ──────── the configuration, if it changed → the Rust engine (its digest checked)
@@ -201,8 +201,8 @@ pump. Both run on the client thread, so no setting can change in the middle of a
 | `cards/*.png` | The same | evidence cards (`evidence_card.rs`) | Only what the user saves |
 | `exports/`, `imports/` | The Rust interface's records service | profile files in/out | Imports are re-serialized, never copied verbatim |
 | `sessions/*.jsonl` | The Rust engine's session journal | evidence/detection lines | Optional (Settings → Data) |
-| `replays/*.vreplay` | The film recorder (`game/film_recorder`) | whole matches to watch again (`film/`) | Off by default; the oldest go when the room is full |
-| `check recordings/*.vcheck` | `TraceWriter` | `vigil-trace` format 1 | Off by default; capped at 120 min / 512 MB, which Settings → Check recordings changes. `check recordings/to send`: copies without names, or with them if the user wants (`copy_to_send.rs`) |
+| `replays/*.vreplay` | The film recorder (`game/film_recorder`) | whole matches to watch again (`film/`), and beside the picture a `vigil-trace` with what the checks saw | Off by default; the oldest go when the room is full, but not those that were renamed or kept (`replay_files.rs`, `history/kept-replays.json`) |
+| `check recordings/*.vcheck` | Versions until 1.0-alpha.16 | `vigil-trace` format 1 | The one of a recorded match goes into its replay (`replay_convert.rs`); others stay. Help can still send them |
 | `developer recordings/*.vdev` | The tape recorder (`vigil-jni`) | `vigil-tape` format 1 | Off by default (`diagnostics.recordTape`, read at start); capped at 10 min / 256 MB. Holds names, chat, and server addresses; never the Bordic key, what is typed into a text field, or the game's command line beyond the program, Java's memory, and the version (`secrets.rs`) |
 | `diagnostics/*.txt` | Status → Diagnostics | plain text | No player names |
 | `shadow/difference-*.txt` | No longer written (P4/P5 difference reports of the two-engine releases; old files are left alone) | plain text | Contain player names |
@@ -345,7 +345,7 @@ results of the checks on the recordings stay the same.
 | Nothing presses *Open folder* in a real `Vigil.dll`, and the calls to Windows' own clipboard are proven by review | It would open Explorer, and replace the clipboard, on the machine that runs the tests. What the interface does with a clipboard is tested with one of its own (`use_own_clipboard`) | — |
 | Injection into the real game, real monitors, the taskbar, and antivirus products are proven only live ([VALIDATION.md](VALIDATION.md#in-the-real-game)) | A real Lunar Client cannot run in the instruments | — |
 | The "Windows denied access to the game process" branch of the launcher is proven by review only | It needs another integrity level or account | — |
-| A trace (`*.vcheck`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
+| A trace (in a `*.vreplay`) cannot carry non-finite numbers and does not record marks that changed meanwhile | The marks name accounts. The runtime tape has them | — |
 
 ### Smaller items
 
