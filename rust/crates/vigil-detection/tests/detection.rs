@@ -1798,6 +1798,18 @@ fn nuker() {
     };
     assert_eq!(breaks_in(30, 180.0, &alone), [0, 0]);
     assert_eq!(breaks(180.0, &|_, _, m, _| m.at[2] = 20), [0, 0], "out of everybody's reach");
+    // A connection that hangs: the block begins, is finished by the server alone, and they have turned to the next one, all at once. Others see
+    // where they looked before it and after it.
+    for leaps in 0..3 {
+        let hangs = |_: i32, t: i32, m: &mut Mining, f: &mut PlayerFrame| {
+            m.stage = [2, 4, 5, 6, 8, 9][t.min(5) as usize];
+            f.yaw = if (leaps..20).contains(&t) { -130.0 } else { 130.0 };
+        };
+        assert_eq!(breaks(180.0, &hangs), [0, 0], "the turn comes {leaps} ticks later");
+    }
+    // Software whose owner looks around meanwhile, and one that turns far long after it began and again before the next one.
+    assert_eq!(breaks_in(12, 180.0, &|_, t, _, f| f.yaw = 180.0 + 5.0 * t.min(40 - t) as f32), [4, 0]);
+    assert_eq!(breaks_in(12, 180.0, &|_, t, _, f| f.yaw = if (5..30).contains(&t) { 250.0 } else { 180.0 }), [4, 0]);
     // Software that begins anew does not look at it either.
     assert_eq!(breaks_in(30, 180.0, &|_, t, m, _| m.stage = again(t)), [8, 0]);
 }

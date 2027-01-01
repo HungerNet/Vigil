@@ -447,7 +447,7 @@ Finds software that keeps its owner from walking over an edge without sneaking.
 
 Finds software that breaks blocks, usually beds, without looking at them. The server shows everybody how far a block is broken.
 
-* **Not looked at:** the block was seen breaking further at least **3 times**, and the view was never closer than **30°** to it.
+* **Not looked at:** the block was seen breaking further at least **3 times**, and the view was never closer than **30°** to it. Not counted if the view leapt by **20°** or more in one tick within the first 3 ticks: on a connection that hangs, the block and the turn to the next one arrive at once, and nobody saw the look in between.
 * **Through other blocks:** the block was seen breaking at least 3 times while whole blocks covered every side of it.
 
 Left out: blocks more than 8 blocks away, and players in creative mode. **Versions:** the same in all.

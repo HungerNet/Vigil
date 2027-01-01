@@ -2,7 +2,7 @@
 
 use super::prelude::*;
 use crate::body::Mining;
-use crate::types::angle_outside_box;
+use crate::types::{angle_outside_box, look_vector};
 
 /// The turn of another player comes a little before or after the blow.
 const LATELY: i32 = 6;
@@ -11,6 +11,11 @@ const BESIDE: f64 = 0.1;
 /// Nobody breaks a block this far from their eyes (blocks). The server goes on alone with one whose end it was told of too early, as a bad
 /// connection does it, wherever that player is by then.
 const OUT_OF_REACH: f64 = 8.0;
+/// Whose view leaps so far in one tick (degrees), so soon after a block began to break (ticks), may have looked at it in between. Where a connection
+/// hangs, the beginning, the end, and the turn to the next block arrive at once: the server finishes the block alone, and others only ever see the
+/// view before it and the one after.
+const LEAP: f64 = 20.0;
+const SOON: i32 = 3;
 
 #[derive(Default)]
 struct NukerState {
@@ -22,6 +27,9 @@ struct NukerState {
     /// The smallest angle at which they looked past it.
     past: f64,
     said: bool,
+    /// For how many ticks it has been breaking, and whether the view leapt as it began.
+    ticks: i32,
+    leapt: bool,
 }
 
 #[derive(Debug, Default)]
@@ -65,6 +73,15 @@ fn past(t: &PlayerTrack, block: &BoxAabb) -> f64 {
         angle_outside_box(&eye, f64::from(f.yaw), f64::from(f.pitch), block)
     };
     (0..=LATELY).filter(|k| t.has(*k)).map(angle).fold(180.0, f64::min)
+}
+
+/// How far the view turned in the last tick (degrees).
+fn turn(t: &PlayerTrack) -> f64 {
+    if !t.has(1) {
+        return 0.0;
+    }
+    let look = |k: i32| look_vector(f64::from(t.back(k).yaw), f64::from(t.back(k).pitch));
+    look(0).dot(&look(1)).clamp(-1.0, 1.0).acos().to_degrees()
 }
 
 impl CheckImpl for Nuker {
@@ -116,15 +133,19 @@ impl CheckImpl for Nuker {
             *st = NukerState::default();
             return;
         };
+        if st.block.is_some_and(|before| before.at == now.at) {
+            st.ticks += 1;
+            st.leapt |= st.ticks <= SOON && turn(t) >= LEAP;
+        }
         match st.block {
             // The game keeps showing a block that nobody goes on with.
             Some(before) if before.at == now.at && before.stage == now.stage => return,
             Some(before) if before.at == now.at && before.stage < now.stage => {}
             // Begun again, or the server goes on with it alone: whoever looked at it before did break it by hand.
             Some(before) if before.at == now.at => {
-                *st = NukerState { past: 180.0, looked: st.looked, ..NukerState::default() };
+                *st = NukerState { past: 180.0, looked: st.looked, leapt: turn(t) >= LEAP, ..NukerState::default() };
             }
-            _ => *st = NukerState { past: 180.0, ..NukerState::default() },
+            _ => *st = NukerState { past: 180.0, leapt: turn(t) >= LEAP, ..NukerState::default() },
         }
         st.block = Some(now);
         let ex = ctx.exemptions(t);
@@ -169,7 +190,7 @@ impl CheckImpl for Nuker {
                 vec![blows],
                 none(),
             );
-        } else if st.looked == 0 {
+        } else if st.looked == 0 && !st.leapt {
             st.said = true;
             ctx.emit(
                 t,
