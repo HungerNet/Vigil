@@ -8,6 +8,11 @@ a_bad_connection_is_no_speed 8: Runner speed/sustained x30 strength 30.000 peak 
 a_bad_connection_is_no_speed 9: Runner noslow/speed x40 strength 34.259 peak 86.0 alerts 5 words c148d7e5
 a_block_that_the_server_ended_too_late 2: Blocker autoblock/swing_block x49 strength 49.000 peak 97.0 alerts 2 words 6cfd706b
 a_block_that_the_server_ended_too_late 4: Blocker autoblock/swing_block x49 strength 34.300 peak 95.6 alerts 2 words 7d199ad9
+a_bridge_is_over_nothing 1: Builder flatscaff/fast_bridge x15 strength 12.016 peak 89.9 alerts 1 words 47348cf6
+a_bridge_is_over_nothing 2: Builder flatscaff/fast_bridge x15 strength 12.016 peak 89.9 alerts 1 words 47348cf6
+a_bridge_is_over_nothing 5: Builder flatscaff/fast_bridge x15 strength 12.016 peak 89.9 alerts 1 words 47348cf6
+a_bridge_is_over_nothing 6: Builder flatscaff/fast_bridge x15 strength 12.016 peak 89.9 alerts 1 words 47348cf6
+a_bridge_is_over_nothing 9: Builder flatscaff/fast_bridge x15 strength 12.016 peak 89.9 alerts 1 words 47348cf6
 a_computer_that_is_too_slow_for_every_tick 2: Runner velocity/vertical x10 strength 10.000 peak 97.1 alerts 1 words 0d9b0be5
 a_computer_that_is_too_slow_for_every_tick 2: Runner velocity/horizontal x10 strength 10.000 peak 97.1 alerts 1 words b36fe857
 a_computer_that_is_too_slow_for_every_tick 4: Runner velocity/vertical x7 strength 7.000 peak 95.4 alerts 1 words 6df80dd2
@@ -214,7 +219,9 @@ killaura_multi_target 1: Left velocity/horizontal x6 strength 5.971 peak 97.9 al
 killaura_outside_view 1: Aura killaura/outside_view x8 strength 8.000 peak 97.9 alerts 1 words 9e3c0d85
 noslow 1: NoSlower noslow/sprint x18 strength 13.750 peak 96.1 alerts 2 words 3dea5c01
 noslow 1: NoSlower noslow/speed x33 strength 33.000 peak 96.1 alerts 2 words 427ddb5e
-nuker 12: Digger nuker/elsewhere x8 strength 8.000 peak 89.6 alerts 1 words 583876cd
+nuker 15: Digger nuker/elsewhere x4 strength 4.000 peak 68.0 alerts 0 words 3da70763
+nuker 16: Digger nuker/elsewhere x4 strength 4.000 peak 68.0 alerts 0 words f7d419d1
+nuker 17: Digger nuker/elsewhere x8 strength 8.000 peak 89.6 alerts 1 words 583876cd
 nuker 6: Digger nuker/elsewhere x4 strength 4.000 peak 68.0 alerts 0 words f7d419d1
 nuker 7: Digger nuker/elsewhere x4 strength 3.234 peak 60.2 alerts 0 words a525bc99
 nuker 8: Digger nuker/through x4 strength 4.000 peak 68.0 alerts 0 words eaa03a6d
@@ -294,5 +301,7 @@ velocity_expects_no_running_push_where_attacks_have_a_pause 1: NoKb velocity/ver
 velocity_expects_no_running_push_where_attacks_have_a_pause 1: NoKb velocity/horizontal x6 strength 6.000 peak 97.9 alerts 1 words a5157285
 velocity_expects_no_running_push_where_attacks_have_a_pause 2: NoKb velocity/vertical x6 strength 6.000 peak 97.9 alerts 1 words 2c3e8315
 velocity_expects_no_running_push_where_attacks_have_a_pause 2: NoKb velocity/horizontal x6 strength 6.000 peak 97.9 alerts 1 words 6d6adb65
+velocity_knows_a_jump_reset 2: Jumper velocity/vertical x7 strength 7.000 peak 94.0 alerts 2 words e98f94dc
+velocity_knows_a_jump_reset 2: Jumper velocity/horizontal x7 strength 7.000 peak 94.0 alerts 2 words 1575d000
 velocity_waits_for_the_victims_latency 3: HighPing velocity/vertical x10 strength 10.000 peak 97.8 alerts 1 words 65bca4f7
 velocity_waits_for_the_victims_latency 3: HighPing velocity/horizontal x10 strength 9.997 peak 97.8 alerts 1 words 4bf8e17f
