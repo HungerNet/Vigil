@@ -1,6 +1,8 @@
 //! `checks/scaffold.cpp` — Keep-Y, flat scaffold and LegitScaff (automated edge sneaking).
 
 use super::prelude::*;
+use crate::body::Below;
+use crate::rules::Game;
 use crate::types::speed_multiplier;
 
 pub fn placement_swing(t: &PlayerTrack, min_pitch: f64) -> bool {
@@ -158,6 +160,17 @@ impl CheckImpl for KeepY {
 
 // ── Flat scaffold ────────────────────────────────────────────────────────────────────────────
 
+/// So many ticks their pace is looked at, and in so many of them they must have been on a bridge that they were just building. Who lays a floor or
+/// fills a layer runs and places as fast, on ground that was there before.
+const PACE: i32 = 16;
+const ON_THE_BRIDGE: usize = 8;
+
+/// Newer than 1.8.9, where the reader tells it: whether they are on a bridge that is being built.
+fn bridges(game: Game, t: &PlayerTrack) -> bool {
+    game == Game::V1_8_9
+        || (0..PACE).filter(|&k| t.has(k) && t.body(k).below == Below::NewBridge).count() >= ON_THE_BRIDGE
+}
+
 struct FlatState {
     placements: VecDeque<Tick>,
     last_evidence: Tick,
@@ -233,24 +246,27 @@ impl CheckImpl for FlatScaffold {
             st.placements.pop_front();
         }
         let ex = ctx.exemptions(t);
-        if ex.movement() || ex.ice || f.sneaking || !f.on_ground || t.ground_ticks() < 16 {
+        if ex.movement() || ex.ice || f.sneaking || !f.on_ground || t.ground_ticks() < PACE {
             return;
         }
         if (st.placements.len() as i32) < cfg.i(self.placements) || ctx.tick() - st.last_evidence < 20 {
             return;
         }
+        if !bridges(ctx.game(), t) {
+            return;
+        }
         let mut pitch_sum = 0.0;
-        for k in 0..16 {
+        for k in 0..PACE {
             if t.back(k).sneaking {
                 return;
             }
             pitch_sum += f64::from(t.back(k).pitch);
         }
-        let pitch = pitch_sum / 16.0;
+        let pitch = pitch_sum / f64::from(PACE);
         if pitch < cfg.value(self.pitch) {
             return;
         }
-        let sp = t.horizontal_speed(16);
+        let sp = t.horizontal_speed(PACE);
         if sp <= cfg.value(self.speed) * speed_multiplier(f) {
             return;
         }

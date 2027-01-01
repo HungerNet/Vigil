@@ -1817,6 +1817,47 @@ fn an_own_stun_slam_whose_news_come_late() {
     assert_eq!(slams(6, 50), 0, "somebody else's");
 }
 
+/// Somebody runs on the ground at 0.28 blocks a tick, looking down, and a hand with a block swings every 7 ticks. What is below them is as
+/// `below(tick)` says. How often that was a fast bridge, and how often there was an alert.
+fn places_on_the_run(game: Game, below: fn(i32) -> Below) -> (i32, i32) {
+    let mut w = World::with(Engine::of(game));
+    w.engine.set_rules(Rules { game, trial_alerts: true, combat: Combat::Modern });
+    observer(&mut w);
+    let who = w.add(Sim::new(2, "Builder"));
+    w[who].f.held_item = 35;
+    for t in 0..400 {
+        let one = &mut w[who];
+        if t >= 100 && t % 7 == 0 {
+            one.swing();
+        }
+        one.tick_animations();
+        one.set_pos(v3(0.5, 64.0, 0.28 * f64::from(t)));
+        one.f.on_ground = true;
+        one.f.pitch = 70.0;
+        if game != Game::V1_8_9 {
+            w.engine.set_bodies(vec![(2, Body { below: below(t), ..body::of_1_8_9(&w[who].f) })]);
+        }
+        w.frame();
+    }
+    (w.indicator_count(who, "flatscaff", "fast_bridge"), w.detections(who, "flatscaff"))
+}
+
+/// Filling a layer of a beacon's base, or laying a floor, looks like a fast bridge in everything but what is under it.
+#[test]
+fn a_bridge_is_over_nothing() {
+    for game in [Game::V1_21_11, Game::V26_4_1] {
+        let (found, alerts) = places_on_the_run(game, |_| Below::NewBridge);
+        assert!(found >= 8 && alerts > 0, "{game:?}: {found} {alerts}");
+        // Now and then others see them beside it, or on a block that was there.
+        let (found, alerts) = places_on_the_run(game, |t| if t % 7 < 2 { Below::Nothing } else { Below::NewBridge });
+        assert!(found >= 8 && alerts > 0, "{game:?}: {found} {alerts}");
+        assert_eq!(places_on_the_run(game, |_| Below::Something), (0, 0), "a floor");
+        let a_gap = |t: i32| if t % 40 < 7 { Below::NewBridge } else { Below::Something };
+        assert_eq!(places_on_the_run(game, a_gap), (0, 0), "two blocks over a gap in it");
+    }
+    assert!(places_on_the_run(Game::V1_8_9, |_| Below::Something).1 > 0, "1.8.9 does not tell what is under them");
+}
+
 /// Somebody breaks one block after another, each within six ticks, turned this far away from it. `block` changes what is shown of each tick.
 fn breaks(turned: f32, block: &impl Fn(i32, i32, &mut Mining, &mut PlayerFrame)) -> [i32; 2] {
     breaks_in(6, turned, block)

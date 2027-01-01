@@ -606,6 +606,10 @@ class Play:
             self.floor(block, int(depth or 1))
         elif word == "pool":
             self.floor("water", 5)
+        elif word == "gap":
+            # Nothing is left but a thin floor where both stand; whoever leaves it has to build.
+            at = GROUND.format(x=0, z=0)
+            self.commands(at + "fill ~-24 ~-4 ~-24 ~24 ~-2 ~24 air", at + "fill ~9 ~-1 ~-24 ~24 ~-1 ~24 air", at + "fill ~-24 ~-1 ~4 ~8 ~-1 ~24 air")
         elif word == "sword":
             self.commands("item replace entity Dev2 weapon.mainhand with minecraft:iron_sword")
         elif word not in ("up", "horse"):
@@ -655,9 +659,10 @@ class Play:
             # (Positions come every second tick, so of such short hops only some landings are seen. Then it is caught by its speed.)
             ("low hops", "hop", "bhop speed", 6, 8, []),
             ("noslow", "noslow", "noslow", 6, 5, [hand + "golden_apple 64"]),
-            ("bridge", "bridge", "flatscaff", 6, 6, [hand + "white_wool"]),
+            ("a layer", "layer", None, 6, 6, [hand + "white_wool 64"]),
+            ("bridge", "bridge", "flatscaff", 6, 6, ["floor stone 4", "gap", hand + "white_wool 64"]),
             # (Haste: the server passes on a swing every 3 ticks instead of 4.)
-            ("jump bridge", "jumpbridge", "keepy", 6, 10, ["effect give Dev2 minecraft:haste 15 1 true"]),
+            ("jump bridge", "jumpbridge", "keepy", 6, 10, ["floor stone 4", "effect give Dev2 minecraft:haste 15 1 true"]),
             # (Six taps in a row must be seen as at most 2 ticks long. A tap of 2 that comes a tick late counts as 3, and the row begins anew: so more tries.)
             ("edges", "edges", "legitscaff", 6, 40, ["effect clear Dev2 minecraft:haste"]),
             # (The server accepts 3 blocks more than a weapon has, for the sake of slow connections.)

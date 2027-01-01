@@ -90,6 +90,16 @@ pub enum Below {
     Nothing,
     /// Water or lava, and otherwise only air.
     Liquid,
+    /// Only blocks that were put there a moment ago, each with nothing but air or liquid under it: a bridge that is being built.
+    /// (A Vigil up to 1.0-alpha.17 reads it as [`Below::Something`].)
+    NewBridge,
+}
+
+impl Below {
+    /// Whether a block carries them.
+    pub fn carries(self) -> bool {
+        matches!(self, Below::Something | Below::NewBridge)
+    }
 }
 
 impl Body {
@@ -105,6 +115,7 @@ impl Body {
             Below::Something => 0,
             Below::Nothing => 1,
             Below::Liquid => 2,
+            Below::NewBridge => 3,
         };
         self.totems.bits()
             | below << 3
@@ -117,6 +128,7 @@ impl Body {
         let below = match more >> 3 & 3 {
             1 => Below::Nothing,
             2 => Below::Liquid,
+            3 => Below::NewBridge,
             _ => Below::Something,
         };
         let has = |bit: u8| more >> bit & 1 != 0;
@@ -303,7 +315,7 @@ mod tests {
             (9, Body { threw: true, ..usual }),
             (8, Body { hurt_by: HurtBy::NoMelee, below: Below::Liquid, ..usual }),
         ];
-        for more in (0..=255).filter(|m| m >> 3 & 3 != 3) {
+        for more in 0..=255 {
             assert_eq!(usual.with_more(more).more(), more);
         }
         assert_eq!(decode(&encode(&bodies)), Ok(bodies.clone()));

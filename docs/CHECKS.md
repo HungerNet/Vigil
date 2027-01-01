@@ -423,7 +423,7 @@ A block counts as placed when the hand swings with a block in it while the playe
 
 * **Fast flat bridge:** 3 or more blocks in a second, faster than **0.25 blocks per tick** over 16 ticks on the ground, looking down by **65°** or more on average, without sneaking. Walking backwards, as people bridge, is 0.216 at most.
 
-**Versions:** the same in all.
+**Versions:** in 1.21.11 and later the player must be on the bridge for at least half of that time: on blocks that were placed in the last second, with only air or liquid under them. Filling a layer, such as a beacon's base, or laying a floor does not count. Replays made before this was recorded show no flat bridges.
 
 ### LegitScaff
 

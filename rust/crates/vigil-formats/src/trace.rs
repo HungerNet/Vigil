@@ -689,7 +689,7 @@ mod tests {
             blew_up: None,
         };
         for hurt_by in [HurtBy::Melee(9), HurtBy::NoMelee, HurtBy::Unsaid] {
-            for more in [0, 5, 0b10_1000, 0b100_0000, 0b1000_0000] {
+            for more in [0, 5, 0b1_1000, 0b10_1000, 0b100_0000, 0b1000_0000] {
                 let (mines, blew) =
                     (Mining { at: [-3, 64, 9], stage: 4, enclosed: true }, Crystal { at: [-3, 64, 9], ticks: 2 });
                 for (mining, blew_up) in
