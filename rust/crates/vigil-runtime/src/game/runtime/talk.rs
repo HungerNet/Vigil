@@ -18,6 +18,7 @@ use vigil_detection::matchtracker::matches_game_end;
 use vigil_formats::servers::{Kind, reason_of, report_line};
 use vigil_formats::trace::WorldFrame;
 use vigil_jni::jni::{Jni, Obj};
+use vigil_ui::sound::{GameNote, GameSound};
 
 /// So many players the reminder names.
 const REMIND_AT_MOST: usize = 5;
@@ -185,8 +186,8 @@ impl Core {
                     print_chat(env, mc, &build_alert_legacy(&a, &cm));
                 }
             }
-            if self.on("alerts.sound") {
-                play_sound(env, mc, c"note.pling", 1.6);
+            if matches!(self.settings.find("alerts.tone").map_or(0, |s| s.i()), 1 | 3) {
+                play_sound(env, mc, GameNote { sound: GameSound::Pling, pitch: 1.6, volume: 0.25 });
             }
         }
     }

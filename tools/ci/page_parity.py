@@ -96,10 +96,12 @@ VIEWS = [
     ("matches-servers", ["--page", "matches"], ["8 move 703 276", "9 down 703 276", "10 up 703 276", "11 move 5 5"]),
     ("matches-half-screen", ["--page", "matches", "--size", "960x1080"], []),
     ("replays", ["--page", "replays"], []),
-    ("replays-kept", ["--page", "replays"], ["8 move 596 230", "9 down 596 230", "10 up 596 230", "11 move 5 5"]),
-    ("replays-matches", ["--page", "replays"], ["8 move 688 230", "9 down 688 230", "10 up 688 230", "11 move 5 5"]),
+    ("replays-clips", ["--page", "replays", "--option", "replays-tab=1"], []),
     ("replays-small", ["--page", "replays", "--size", "854x480"], []),
     ("checks", ["--page", "checks"], []),
+    # Values of the user's own: the common sensitivity asks before it replaces them.
+    ("checks-custom", ["--page", "checks", "--frames", "40"],
+     ["0 set checks.reach.preset 2", "8 move 642 277", "9 down 642 277", "10 up 642 277", "11 move 5 5"]),
     ("checks-scrolled", ["--page", "checks", "--mouse", "800,600", "--wheel", "-6", "--frames", "60"], []),
     # A newer version: the checks that only it has, those in beta, and the ones that rest with each kind of combat.
     ("checks-modern", ["--page", "checks", "--rules", "26.4.1 modern"], []),
@@ -123,7 +125,8 @@ VIEWS = [
     ("utilities-hypixel-below", [*"--page utilities --option utility-tab=1 --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("status", ["--page", "status"], []),
     ("help", ["--page", "help"], []),
-    ("status-diagnostics", ["--page", "status", "--mouse", "900,700", "--wheel", "-12", "--frames", "60"], []),
+    ("status-details", ["--page", "status", "--option", "status-details"], []),
+    ("status-diagnostics", [*"--page status --option status-details --mouse 900,700 --wheel -12 --frames 60".split()], []),
     ("search-empty", ["--page", "overview", "--search", "-"], []),
     ("search-player", ["--page", "overview", "--search", "kes"], []),
     ("search-setting", ["--page", "overview", "--search", "contrast"], []),
@@ -155,8 +158,8 @@ VIEWS = [
      ["0 set ui.toastPosition 4", "0 set ui.toastX 0.3", "0 set ui.toastY 0.8", "0 set ui.cardX 0.9", "0 set ui.cardY 1",
       "2 notify Profile saved|Kestrel was saved to Records."]),
     ("activation-moved", ["--activation", "--frames", "40"], ["0 set ui.cardX 0", "0 set ui.cardY 0.8"]),
-    ("move-overlay", ["--page", "settings", "--section", "on screen", "--option", "move-overlay"], []),
-    ("move-overlay-detailed", ["--page", "settings", "--section", "on screen", "--option", "move-overlay"],
+    ("move-overlay", ["--page", "settings", "--section", "alerts", "--option", "move-overlay"], []),
+    ("move-overlay-detailed", ["--page", "settings", "--section", "alerts", "--option", "move-overlay"],
      ["0 set ui.toastSize 1", "0 set ui.toastPosition 3", "0 set ui.cardY 1"]),
     ("hud-summary", ["--hud", "--frames", "60"],
      ["0 set utilities.matchSummary 1", "3 said Winner:"]),
@@ -164,13 +167,13 @@ VIEWS = [
     ("theme-transition", ["--page", "overview", "--transition-to", "2", "--transition-frames", "6"], []),
 ] + [
     (f"settings-{s.replace(' & ', '-').replace(' ', '-')}", ["--page", "settings", "--section", s], [])
-    for s in ("general", "servers", "players", "alerts", "on screen", "suspect highlight", "sounds",
-              "appearance", "accessibility", "keybinds", "replays", "data", "storage", "recordings", "discord", "updates", "advanced", "about")
+    for s in ("general", "servers", "players", "alerts", "suspect highlight", "sounds",
+              "appearance", "accessibility", "keybinds", "recordings", "data", "discord", "updates", "advanced", "about")
 ] + [
     ("settings-custom-theme", ["--page", "settings", "--section", "appearance"], ["0 set ui.theme 9"]),
     ("settings-custom-editor", ["--page", "settings", "--section", "appearance", "--mouse", "900,600", "--wheel", "-8",
                                 "--frames", "60"], ["0 set ui.theme 9"]),
-    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=64", "--frames", "100"],
+    ("settings-dropdown-open", ["--page", "settings", "--section", "appearance", "--option", "tab=63", "--frames", "100"],
      ["0 set ui.theme 9", "80 key 13"]),
     ("settings-small", ["--page", "settings", "--section", "sounds"], ["0 set ui.scale 0.5", "0 set ui.sounds 1"]),
     ("overview-large", ["--page", "overview"], ["0 set ui.scale 2"]),
@@ -185,7 +188,7 @@ VIEWS = [
     ("settings-found", ["--page", "settings", "--section", "general", "--frames", "60"],
      ["3 move 550 216", "5 down 550 216", "7 up 550 216", "12 char volume"]),
     ("settings-focus", ["--page", "settings", "--section", "appearance", "--option", "tab=6"], []),
-    ("settings-typed-number", ["--page", "settings", "--section", "on screen", "--option", "tab=35",
+    ("settings-typed-number", ["--page", "settings", "--section", "alerts", "--option", "tab=41",
                                "--option", "edit"], ["8 char 4"]),
 ]
 
@@ -225,7 +228,7 @@ KEYBOARD = [
     ("kb-escape-more", ["--page", "players", "--player", "Kestrel", "--option", "more"], keys(3, VK_DOWN, VK_ESCAPE, VK_ESCAPE)),
     ("kb-escape-search", ["--page", "overview", "--search", "kes"], keys(3, VK_ESCAPE, VK_ESCAPE)),
     # A popup (the theme editor's "Start from" dropdown) is the innermost layer: Escape closes it first.
-    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=64"],
+    ("kb-escape-dropdown", ["--page", "settings", "--section", "appearance", "--option", "tab=63"],
      ["0 set ui.theme 9", "80 key 13", "90 trace state"] + keys(91, VK_ESCAPE, VK_ESCAPE)),
     ("kb-onboarding", ["--onboarding", "0"], keys(4, VK_RIGHT, VK_RIGHT, VK_LEFT, TAB, TAB, VK_ESCAPE)),
     ("kb-picker", ["--page", "records", "--option", "add"], ["3 char Ve"] + keys(5, VK_DOWN, VK_UP, VK_ESCAPE)),

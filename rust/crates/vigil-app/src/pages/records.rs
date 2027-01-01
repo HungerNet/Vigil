@@ -217,7 +217,7 @@ fn record_list(ctx: &mut Ctx<'_>, rc: Rect) {
         ctx.records.store().list().len() as i32,
     ];
     let tips = [
-        "Players you confirmed as cheaters. Your conclusion; Vigil's confidence is separate.",
+        "Players you confirmed as cheaters.",
         "Players announced by the match briefing when they are in your game.",
         "Players Vigil lists but never judges: friends, party members.",
         "Investigations saved from a profile, or imported from a file.",
@@ -674,10 +674,7 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         let mut cy = c.y + 18.0;
         if cur.confirmed {
             let title = "YOUR CONCLUSION";
-            let room = iw - tw(ctx.ui, ty::OVERLINE, title) - 10.0;
-            let aside = "never set by Vigil, never read by a check";
-            let aside = if tw(ctx.ui, ty::CAPTION, aside) > room { "never set by Vigil" } else { aside };
-            section_header(ctx.ui, x, cy, title, aside);
+            section_header(ctx.ui, x, cy, title, "");
             cy += 28.0;
             let mut when = format!("Confirmed {}", epoch_ago_label(cur.confirmed_at_epoch_ms));
             if cur.origin == b"name" {
@@ -750,10 +747,10 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             cy += list_h;
             cy += 30.0 * (rows - 1) as f32 + 36.0;
         } else if cur.exempt {
-            section_header(ctx.ui, x, cy, "EXEMPTION", "your decision");
+            section_header(ctx.ui, x, cy, "EXEMPTION", "");
             cy += 28.0;
             let text = format!(
-                "Exempt {}. Listed, but never judged: no evidence, detections, alerts, briefing, or highlight.",
+                "Exempt {}. Listed, but never judged.",
                 epoch_ago_label(if cur.exempt_at_epoch_ms > 0.0 {
                     cur.exempt_at_epoch_ms
                 } else {
@@ -763,10 +760,10 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
             let ui = &mut *ctx.ui;
             cy += ui.fonts.draw_wrapped(&mut ui.r, &ty::BODY, x, cy, iw, &text, t.text, 3.0, 0) + 12.0;
         } else {
-            section_header(ctx.ui, x, cy, "WATCHING", "your decision");
+            section_header(ctx.ui, x, cy, "WATCHING", "");
             cy += 28.0;
             let text = format!(
-                "Watching since {}. The match briefing names this player whenever they are in your game.",
+                "Watching since {}. The match briefing names them.",
                 epoch_ago_label(if cur.added_epoch_ms > 0.0 { cur.added_epoch_ms } else { cur.updated_epoch_ms })
             );
             let ui = &mut *ctx.ui;
@@ -794,7 +791,7 @@ fn mark_detail(ctx: &mut Ctx<'_>, m: &Mark, area: Rect) {
         card(ctx.ui, c, false, -1.0);
         let (x, iw) = (c.x + 22.0, c.w - 44.0);
         let mut cy = c.y + 18.0;
-        section_header(ctx.ui, x, cy, "VIGIL'S VIEW", "separate from your marks");
+        section_header(ctx.ui, x, cy, "VIGIL'S VIEW", "");
         cy += 28.0;
         if let Some(r) = rec {
             let ui = &mut *ctx.ui;
@@ -960,7 +957,7 @@ fn snapshot_view(
         hash_id_seed("snap-sub", ih),
         &Rect::new(nx, c.y + 46.0, c.r() - beside - nx, 22.0),
         format!(
-            "A saved profile is frozen at the moment it was saved: confidence, evidence, and detections as Vigil saw them then. It never changes. Saved by Vigil {}.",
+            "As it was when it was saved, by Vigil {}.",
             if s_.vigil_version.is_empty() { "?".into() } else { s(&s_.vigil_version) }
         ),
     );
@@ -1270,7 +1267,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             main,
             Icon::Records,
             "Your records",
-            "Everything here is yours and stays on this computer: who you confirmed, watch, or exempted, and the profiles you saved. Vigil never adds to it on its own.",
+            "Players you mark and profiles you save appear here. They stay on this computer.",
         );
     } else if ctx.state.records_tab == 3 {
         let id = s(&ctx.state.selected_record).into_owned();

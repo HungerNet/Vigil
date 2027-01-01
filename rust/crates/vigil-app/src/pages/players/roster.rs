@@ -61,6 +61,16 @@ fn roster_player_row(ctx: &mut Ctx<'_>, p: &PlayerRecord, row: Rect) {
         Rect::new(row.x + 10.0, row.cy() - 17.0, 34.0, 34.0),
         if sel { t.surface.mix(&t.accent, 0.12) } else { t.surface },
     );
+    let mut sub = if ctx.e.marks().exempt(&p.key) { "Exempt by you".to_string() } else { concern_label(ctx.e, p) };
+    if sub.is_empty() && !p.detections.is_empty() {
+        sub = format!("{}{}", p.detections.len(), if p.detections.len() == 1 { " detection" } else { " detections" });
+    }
+    // (Everybody in the tab Game is in this game.)
+    let here = p.present && !p.local && ctx.e.in_this_game(p) && ctx.state.roster_scope == 0;
+    let presence = if here { String::new() } else { presence_label(ctx.e, ctx.now_ms, p) };
+    let sub = [sub, presence].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
+    // (The name alone stands in the middle.)
+    let name_y = if sub.is_empty() && tier_of(p.suspicion) == Tier::Clear { row.cy() - 10.0 } else { row.y + 8.0 };
     let nx = row.x + 54.0;
     let max_name = row.w - 54.0 - 58.0;
     let label = cat(&[&p.name, &p.display_suffix, if p.local { b" (you)" } else { b"" }]);
@@ -68,7 +78,7 @@ fn roster_player_row(ctx: &mut Ctx<'_>, p: &PlayerRecord, row: Rect) {
         ctx.ui,
         ty::BODY_STRONG,
         nx,
-        row.y + 8.0,
+        name_y,
         &s(&label),
         if p.present { t.text } else { t.text_muted },
         Align::Left,
@@ -76,35 +86,23 @@ fn roster_player_row(ctx: &mut Ctx<'_>, p: &PlayerRecord, row: Rect) {
     );
     let mut ix = nx + nw + 6.0;
     if ctx.state.unseen_players.contains(&p.key) {
-        ctx.ui.r.circle(ix + 3.0, row.y + 16.0, 3.2, t.sev_alert);
+        ctx.ui.r.circle(ix + 3.0, name_y + 8.0, 3.2, t.sev_alert);
         ix += 12.0;
     }
     if is_nicked(ctx, &p.key) {
-        draw_icon(&mut ctx.ui.r, Icon::Mask, ix, row.y + 9.0, 14.0, t.chart[4], 1.6);
-        ctx.ui.tooltip(mix_id(rid, 3), &Rect::new(ix - 2.0, row.y + 6.0, 18.0, 18.0), "Nicked".into());
+        draw_icon(&mut ctx.ui.r, Icon::Mask, ix, name_y + 1.0, 14.0, t.chart[4], 1.6);
+        ctx.ui.tooltip(mix_id(rid, 3), &Rect::new(ix - 2.0, name_y - 2.0, 18.0, 18.0), "Nicked".into());
     }
-    let mut sub = if ctx.e.marks().exempt(&p.key) { "Exempt by you".to_string() } else { concern_label(ctx.e, p) };
-    if sub.is_empty() && !p.detections.is_empty() {
-        sub = format!("{}{}", p.detections.len(), if p.detections.len() == 1 { " detection" } else { " detections" });
-    }
-    let presence = presence_label(ctx.e, ctx.now_ms, p);
     let tier = tier_of(p.suspicion);
     let ui = &mut *ctx.ui;
     let mut sx = nx;
     if tier != Tier::Clear {
         sx += txt(ui, ty::CAPTION, sx, row.y + 28.0, tier_name(tier), tier_color(&t, tier));
-        sx += txt(ui, ty::CAPTION, sx, row.y + 28.0, " \u{b7} ", t.text_faint);
+        if !sub.is_empty() {
+            sx += txt(ui, ty::CAPTION, sx, row.y + 28.0, " \u{b7} ", t.text_faint);
+        }
     }
-    txta(
-        ui,
-        ty::CAPTION,
-        sx,
-        row.y + 28.0,
-        &if sub.is_empty() { presence } else { format!("{sub} \u{b7} {presence}") },
-        t.text_faint,
-        Align::Left,
-        row.r() - 16.0 - sx,
-    );
+    txta(ui, ty::CAPTION, sx, row.y + 28.0, &sub, t.text_faint, Align::Left, row.r() - 16.0 - sx);
     if tier != Tier::Clear {
         txta(
             ui,

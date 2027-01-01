@@ -128,3 +128,26 @@ fn a_word_wider_than_the_line_is_broken_after_a_separator() {
     assert_eq!(fonts.wrap(&type_::SMALL, &plain, 120.0).concat(), plain);
     assert_eq!(fonts.wrap(&type_::SMALL, "WW", 1.0), ["W", "W"], "always one character at least");
 }
+
+#[test]
+fn a_long_list_stays_inside_the_window() {
+    // Near the top, in the middle, and at the bottom of a window 400 high.
+    for (y, count) in [(20.0, 3), (20.0, 13), (200.0, 5), (200.0, 13), (350.0, 3), (350.0, 13)] {
+        let mut ui = new_ui();
+        let options: Vec<String> = (0..count).map(|i| format!("Option {i}")).collect();
+        let id = 77;
+        ui.popup = id;
+        for i in 0..30 {
+            frame(&mut ui, 1.0 + f64::from(i) / 60.0, (5.0, 5.0), |ui| {
+                dropdown(ui, id, Rect::new(100.0, y, 200.0, 30.0), &options, &mut 0);
+            });
+        }
+        let list = ui.popup_rect;
+        assert!(
+            list.h > 0.0 && list.y >= 0.0 && list.b() <= 400.0,
+            "{count} options at {y}: {} to {}",
+            list.y,
+            list.b()
+        );
+    }
+}

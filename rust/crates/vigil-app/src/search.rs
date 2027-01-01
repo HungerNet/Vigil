@@ -543,15 +543,15 @@ pub fn results(ctx: &mut Ctx<'_>, query: &str) -> Vec<Result> {
         r(
             ACTIONS,
             Icon::Pulse,
-            "Copy a diagnostics report".into(),
+            "Send a report".into(),
             "Status \u{203a} Diagnostics".into(),
-            Act::Navigate(Page::Status),
+            Act::Navigate(Page::Help),
         ),
         "diagnostics report bug support log",
     );
     add(
         &mut out,
-        r(ACTIONS, Icon::Dot, "Record what the checks see".into(), "Help".into(), Act::Navigate(Page::Help)),
+        r(ACTIONS, Icon::Dot, "Record now".into(), "Replays".into(), Act::Navigate(Page::Replays)),
         "record session recording trace send share copy cheater help",
     );
 
@@ -606,7 +606,7 @@ pub fn run(ctx: &mut Ctx<'_>, act: Act) {
         }
         Act::FullMatches => {
             ctx.navigate(Page::Replays);
-            ctx.state.replays_tab = 2;
+            ctx.state.replays_tab = 0;
         }
         Act::MoveOverlay => overlay_editor::open(ctx),
         Act::ReplayIntro => {

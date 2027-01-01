@@ -28,7 +28,7 @@ once in a game.
 
 ## Vigil Inject on Windows
 
-1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.16-windows.exe`) from the latest
+1. Download **`Vigil-Inject-<version>-windows.exe`** (for example `Vigil-Inject-1.0-alpha.17-windows.exe`) from the latest
    release. `SHA256SUMS` next to it lets you verify the download. Does the browser, Windows, or your antivirus warn you or stop it?
    [What to click on each screen](docs/ANTIVIRUS.md).
 2. Run it. It asks whether to install Vigil: then it is in the Start menu, and it connects by itself whenever Minecraft
@@ -122,9 +122,10 @@ How each check works, with its limits: [docs/CHECKS.md](docs/CHECKS.md).
   `/report <player>` for the server's own window, with a reason, or a command of your own. PvP Club, Minemen Club, Cat PvP, and PvPHQ are known already.
 - **Other servers, if you want:** with "Run outside Hypixel" on, the checks run elsewhere too. In 1.21.11 and later they begin there with the first
   hit between two players, because nobody can fight in a lobby.
-- **Your matches, recorded if you want:** in 1.21.11 and later "Record every match" writes down what Vigil saw of each match. The files stay on your
-  computer, and the oldest go first when they take too much room. Recordings of honest play are what takes a check out of beta.
-- **Help improve the checks:** Help → "Record now", then "Make a copy to send". The copy holds no chat, and no names unless you switch
+- **Your matches, recorded if you want:** "Save matches as replays" keeps each match as one file, to watch again in Minecraft. You can rename
+  replays, and keep the ones you like; the oldest of the others go first when they take too much room. The files stay on your computer. They
+  also hold what Vigil saw: recordings of honest play are what takes a check out of beta.
+- **Help improve the checks:** Replays → "Record now", then Help → Recordings. The file holds no chat, and no names unless you switch
   them on. Vigil sends nothing itself: attach the zip file to an [issue](https://github.com/HungerNet/Vigil/issues) and say who cheated, by the
   numbers in it. A copy with names is for somebody you trust, not for a public page.
 - **Confidence you can read at a glance:** every player wears a halo — a ring that fills and grows
@@ -139,7 +140,7 @@ How each check works, with its limits: [docs/CHECKS.md](docs/CHECKS.md).
   Save a profile, export it to share, import one you received.
 - **Evidence to watch:** "Watch replay" shows the seconds around a piece of evidence in a top view, a side view, or 3D: where both players stood and looked, and each hit. And one click makes
   an evidence card, a picture with the name, Vigil's confidence, and the strongest evidence, to send to others.
-- **Whole matches:** switched on in Settings → Replays, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs, and signs. "Watch in Minecraft" plays one again in the game itself:
+- **Whole matches:** switched on in Settings → Recordings, Vigil records your matches, and what you see on SMPs if you like, with blocks, players, items, mobs, and signs. "Watch in Minecraft" plays one again in the game itself:
   fly around, pause, go back, see through a player's eyes, or jump from one piece of evidence to the next.
 - **Your past matches:** how long they were, whom Vigil flagged, and whom you reported, with the evidence as it was, and how often that happens on each server.
 - **Utilities:** Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who,

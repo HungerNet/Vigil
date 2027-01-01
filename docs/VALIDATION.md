@@ -70,7 +70,7 @@ What always holds has tests of its own, with thousands of random sessions (`vigi
 
 ## Traces
 
-A trace (`*.vcheck`; Help → Record now) holds every frame that the engine was given, as lines of JSON
+A trace (in a `*.vreplay`; Replays → Record now) holds every frame that the engine was given, as lines of JSON
 (`vigil-formats/src/trace.rs`). Numbers are kept exactly, so a replay gives the same session, bit for bit. It also holds what no check uses yet
 (`trace::More`). A copy made to be sent (`vigil_formats::share`) has no chat, "Player1" for a name unless the user wants the names in it, and
 gives the same outcome.
@@ -200,8 +200,8 @@ What only a person can check, beside the tests above and GitHub's [real games](.
 
 | Tool | Where | Use it to |
 |---|---|---|
-| **Diagnostics report** | Status → Diagnostics → Copy report / Save report | Capture versions, hooks, what was found in the game, the engine, services, and changed settings. No names, keys, or notes. Paste it into the issue |
-| **Recording** | Help → Record now, then "Make a copy to send" | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
+| **Diagnostics report** | Help → Report, then Save as a file | Capture versions, hooks, what was found in the game, the engine, services, and changed settings. No names, keys, or notes. Paste it into the issue |
+| **Recording** | Replays → Record now, then Help → Recordings | Record what Vigil saw; `replay-check --engine` replays it. The copy has no chat, and no names unless you want them |
 | **Runtime tape** | `"diagnostics.recordTape": true` in `config.json`, set with the game closed (Windows) | Record every call between Vigil and the game, for the first 10 minutes or 256 MB after each start; `vigil-runtime-harness replay` replays it. Holds names, chat, and server addresses: only for finding a fault in Vigil, never in public. Set it back afterwards |
 | **Logs** | `%LOCALAPPDATA%\Vigil\logs` | `launcher.log`, `vigil.log`, `runtime.log`, `detections.log` |
 | **Self-check** | `Vigil-Inject-<version>-windows.exe --self-check report.json` | Prove that the downloaded file is whole, without starting anything |

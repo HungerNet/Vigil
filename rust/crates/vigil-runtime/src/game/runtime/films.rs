@@ -4,27 +4,25 @@ use super::super::class_finder::find_class;
 use super::super::film_recorder::{self, FilmRecorder, Open, Went};
 use super::super::mc::display_screen;
 use super::super::minecraft_util::read_minecraft_server_host;
-use super::record::stamp;
 use super::{Core, logf};
 use crate::clock;
+use crate::declarations::{OWN_SERVERS, PVP_SERVERS, SMPS};
 use crate::film::{PORT, Server};
 use crate::host::RuntimeAlert;
 use crate::match_recorder::{self, MatchRecorder, Order};
 use crate::names;
-use std::io::Read;
+use crate::replay_files::{self, Kept};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::UNIX_EPOCH;
 use vigil_app::host::{FilmInfo, FilmsInfo};
 use vigil_formats::film::{self, Head};
-use vigil_formats::servers::Kind;
+use vigil_formats::servers::{self, Kind, Profiles};
 use vigil_formats::storage;
 use vigil_formats::trace::WorldFrame;
 use vigil_jni::jni::{Arg, Jni, Obj, jni_failed};
 
-/// How much of a file its first lines take at the most (bytes).
-const HEAD: u64 = 4096;
 /// The list is read from the disk again after this time (ms).
 const LIST_FOR: f64 = 3000.0;
 /// A match is one film up to this length; on an SMP, which has no end, each has half an hour (ticks).
@@ -34,7 +32,10 @@ const PART_OF_AN_SMP: u32 = 30 * 60 * 20;
 #[derive(Debug, Default)]
 pub(super) struct Films {
     matches: MatchRecorder,
-    recorder: FilmRecorder,
+    pub(super) recorder: FilmRecorder,
+    /// Whoever pressed "Record now" has everything recorded until they press it again; and that they did.
+    pub(super) by_hand: bool,
+    pub(super) stop: bool,
     /// The one that is being opened, on a thread of its own.
     opening: Option<Receiver<Result<Server, String>>>,
     server: Option<Server>,
@@ -64,15 +65,9 @@ fn open(file: &Path) -> Result<Server, String> {
 }
 
 /// What the list says of a film; `None` for any other file.
-fn about(file: &Path) -> Option<FilmInfo> {
-    if !match_recorder::is_one(file) {
-        return None;
-    }
-    let mut start = Vec::new();
-    let f = std::fs::File::open(file).ok()?;
-    let there = f.metadata().ok()?;
-    f.take(HEAD).read_to_end(&mut start).ok()?;
-    let head = film::head(&start)?;
+fn about(file: &Path, kept: &Kept) -> Option<FilmInfo> {
+    let head = replay_files::head(file)?;
+    let there = file.metadata().ok()?;
     let when = head.started_epoch_ms as f64;
     let written = there.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs_f64() * 1e3;
     let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
@@ -83,6 +78,7 @@ fn about(file: &Path) -> Option<FilmInfo> {
         when,
         length_ms: (written - when).max(0.0),
         bytes: there.len(),
+        kept: kept.has(head.started_epoch_ms, &replay_files::stem(file)),
     })
 }
 
@@ -91,31 +87,34 @@ fn is_open(open: &Open, file: &Path) -> bool {
 }
 
 /// The newest first; of two with one name, the one in the first folder.
-fn list(folders: &[PathBuf], open: &Open) -> Vec<FilmInfo> {
+fn list(folders: &[PathBuf], open: &Open, kept: &Kept) -> Vec<FilmInfo> {
     let mut all: Vec<FilmInfo> = Vec::new();
     for file in folders.iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten().flatten().map(|f| f.path()) {
         if !is_open(open, &file)
-            && let Some(film) = about(&file)
+            && let Some(film) = about(&file, kept)
             && !all.iter().any(|f| f.file == film.file)
         {
             all.push(film);
         }
     }
-    all.sort_by_cached_key(|f| std::cmp::Reverse(match_recorder::begun(Path::new(&f.file))));
+    all.sort_by(|a, b| b.when.total_cmp(&a.when));
     all
 }
 
 fn find(data: &Path, chosen: &str, name: &str) -> Option<PathBuf> {
-    if name.contains(['/', '\\']) || !match_recorder::is_one(Path::new(name)) {
+    if name.contains(['/', '\\', ':']) {
         return None;
     }
-    storage::places(data, chosen, storage::REPLAYS.1).into_iter().map(|f| f.join(name)).find(|f| f.is_file())
+    let there = storage::places(data, chosen, storage::REPLAYS.1).into_iter().map(|f| f.join(name));
+    there.into_iter().find(|f| replay_files::head(f).is_some())
 }
 
 impl Core {
     /// Where the user wants this kind of files; empty: in Vigil's own folder.
     pub(super) fn chosen(&self, kind: (&str, &str)) -> String {
-        self.settings.find(kind.0).map_or_else(String::new, |s| String::from_utf8_lossy(&s.text).into_owned())
+        // (Check recordings are in the replays now; the folder of the older ones is still known.)
+        let text = self.settings.find(kind.0).map(|s| s.text.clone()).or_else(|| self.settings.unknown_text(kind.0));
+        String::from_utf8_lossy(&text.unwrap_or_default()).into_owned()
     }
 
     /// One of the films, by its name. (Nothing else in the folders, and nothing outside them.) This asks the disk.
@@ -125,7 +124,16 @@ impl Core {
 
     /// Records what is played, if that is wanted: matches, and on an SMP everything.
     pub(super) fn record_film(&mut self, env: &dyn Jni, mc: Obj, frame: &WorldFrame, now: f64) {
+        if std::mem::take(&mut self.films.stop) && self.films.recorder.active() {
+            // (The match goes on, and has had its film.)
+            let matches = std::mem::take(&mut self.films.matches);
+            self.end_film(env);
+            self.films.matches = matches;
+        }
         let (mut smp, wanted, plays) = self.is_for_a_film();
+        if self.films.by_hand && !self.films.recorder.active() && !self.in_a_film() {
+            self.begin_film(env, mc, smp);
+        }
         // (An SMP is one long one.)
         let of = if smp { 0 } else { self.host.query_state().match_count };
         match self.films.matches.follow(wanted, plays.then_some(of), self.films.recorder.active(), now) {
@@ -155,7 +163,7 @@ impl Core {
             // (What follows is a film of its own: the oldest go first when there is no more room.)
             Went::Full => self.begin_film(env, mc, smp),
             // (Its thread has said why.)
-            Went::Failed => self.films.listed_at = None,
+            Went::Failed => (self.films.listed_at, self.films.by_hand) = (None, false),
         }
     }
 
@@ -168,13 +176,14 @@ impl Core {
 
     fn begin_film(&mut self, env: &dyn Jni, mc: Obj, smp: bool) {
         let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::REPLAYS));
+        let kept = self.kept_file();
         let room = self.settings.get_number(match_recorder::FILM_ROOM, match_recorder::USUAL_FILM_ROOM);
         let folder = move || {
             let (folder, found) = storage::place(&data, &chosen, storage::REPLAYS.1);
             if !found {
                 logf(b"film", format!("the chosen folder was not found; recording to {}", folder.display()));
             }
-            match_recorder::make_room(&folder, (room as u64) << 20);
+            replay_files::make_room(&folder, (room as u64) << 20, &Kept::read(&kept));
             folder
         };
         let server = match (self.hypixel, smp) {
@@ -191,12 +200,32 @@ impl Core {
             ..Head::default()
         };
         let longest = if smp { PART_OF_AN_SMP } else { LONGEST };
-        let name = Box::new(|| match_recorder::film_name(&stamp()));
+        let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
+        let title = replay_files::title(&text(&head.server), &text(&head.mode), &self.known_servers());
+        let name = replay_files::called(&title, head.started_epoch_ms as f64);
         let order = film_recorder::Order { folder: Box::new(folder), name, head, longest };
         match self.films.recorder.begin(env, mc, order) {
-            Ok(()) => logf(b"film", "recording".into()),
-            Err(why) => logf(b"film", format!("nothing is recorded: {why}")),
+            Ok(()) => {
+                logf(b"film", "recording".into());
+                self.begin_check_lines();
+            }
+            Err(why) => {
+                logf(b"film", format!("nothing is recorded: {why}"));
+                self.films.by_hand = false;
+            }
         }
+    }
+
+    /// Which replays the user keeps.
+    fn kept_file(&self) -> PathBuf {
+        self.data_dir.join("history").join("kept-replays.json")
+    }
+
+    /// Every server that has a name.
+    pub(super) fn known_servers(&self) -> Profiles {
+        let text = |id: &str| self.settings.find(id).map_or(&b""[..], |s| &s.text);
+        let [smps, pvp, own] = [SMPS, PVP_SERVERS, OWN_SERVERS];
+        Profiles::new(&servers::from_text(text(own)), text(smps), text(pvp))
     }
 
     pub(super) fn end_film(&mut self, env: &dyn Jni) {
@@ -235,9 +264,12 @@ impl Core {
             // (Those that are written now can be watched when they are whole.)
             let open = self.films.recorder.open().clone();
             let (data, chosen) = (self.data_dir.clone(), self.chosen(storage::REPLAYS));
+            let kept = self.kept_file();
             let (tell, listed) = channel();
             let thread = std::thread::Builder::new().name("vigil-film-list".into());
-            let work = move || tell.send(list(&storage::places(&data, &chosen, storage::REPLAYS.1), &open));
+            let work = move || {
+                tell.send(list(&storage::places(&data, &chosen, storage::REPLAYS.1), &open, &Kept::read(&kept)))
+            };
             // (Of one that hangs on a drive, there is no second.)
             if self.films.listing.is_none() && thread.spawn(work).is_ok() {
                 self.films.listing = Some(listed);
@@ -250,12 +282,58 @@ impl Core {
         }
         FilmsInfo {
             supported: true,
-            recording: self.films.recorder.active(),
+            recording: self.films.recorder.active() || self.films.by_hand,
             opening: self.films.opening.is_some(),
             leaves: self.presence.is_in_world(now) && !self.in_a_film(),
             problem: self.films.problem.clone(),
             list: self.films.list.clone(),
         }
+    }
+
+    /// Another name for a replay, which stays then. Without one it is called after its match again.
+    pub(super) fn rename_a_film(&mut self, name: &str, typed: &str) -> bool {
+        let Some(file) = self.film_called(name).filter(|f| !is_open(self.films.recorder.open(), f)) else {
+            return false;
+        };
+        let Some(head) = replay_files::head(&file) else { return false };
+        let own = !typed.trim().is_empty();
+        let text = |t: &[u8]| String::from_utf8_lossy(t).into_owned();
+        let stem = if own {
+            let Some(stem) = replay_files::plain_name(typed) else { return false };
+            stem
+        } else {
+            let title = replay_files::title(&text(&head.server), &text(&head.mode), &self.known_servers());
+            replay_files::called(&title, head.started_epoch_ms as f64)
+        };
+        match replay_files::rename(&file, &stem) {
+            Ok(to) => {
+                let to = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.films.list.iter_mut().filter(|f| f.file == name).for_each(|f| f.file.clone_from(&to));
+                self.set_kept(head.started_epoch_ms, own.then_some(true), &to);
+                true
+            }
+            Err(why) => {
+                logf(b"film", format!("a replay could not be renamed: {why}"));
+                false
+            }
+        }
+    }
+
+    /// Whether a replay stays when there is no more room.
+    pub(super) fn keep_a_film(&mut self, name: &str, stays: bool) -> bool {
+        let Some(head) = self.film_called(name).and_then(|f| replay_files::head(&f)) else { return false };
+        self.set_kept(head.started_epoch_ms, Some(stays), name)
+    }
+
+    fn set_kept(&mut self, began: u64, stays: Option<bool>, name: &str) -> bool {
+        let file = self.kept_file();
+        let mut kept = Kept::read(&file);
+        kept.set(began, stays);
+        let has = kept.has(began, &replay_files::stem(Path::new(name)));
+        self.films.list.iter_mut().filter(|f| f.file == name).for_each(|f| f.kept = has);
+        // (A list that is on its way does not know it yet.)
+        (self.films.listing, self.films.listed_at) = (None, None);
+        kept.write(&file).inspect_err(|why| logf(b"film", format!("what is kept was not written: {why}"))).is_ok()
     }
 
     pub(super) fn delete_a_film(&mut self, name: &str) -> bool {

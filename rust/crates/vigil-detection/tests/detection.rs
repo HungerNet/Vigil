@@ -45,6 +45,28 @@ fn low_hop_inline(c: &mut Sim) {
     low_hop_step(c);
 }
 
+/// Sneaking on a cushion lifts a player a quarter of a block for three ticks, on the spot. The same low hops across the ground are not that.
+#[test]
+fn a_low_hop_on_the_spot_is_no_bhop() {
+    let found = |ahead: f64| {
+        let mut w = World::new();
+        observer(&mut w);
+        let who = w.add(Sim::new(2, "Sitter"));
+        let mut z = 0.0;
+        for t in 0..400 {
+            let up = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.42, 0.42, 0.25][t % 10];
+            z += ahead;
+            w[who].set_pos(v3(0.0, 64.0 + up, z));
+            w[who].f.on_ground = up == 0.0;
+            w.frame();
+        }
+        w.indicator_count(who, "bhop", "short_air")
+    };
+    assert_eq!(found(0.0), 0);
+    assert_eq!(found(0.04), 0, "a nudge is not a hop");
+    assert!(found(0.25) >= 3);
+}
+
 #[test]
 fn physics_baseline() {
     let mut x = Expect::new("physics baseline");
@@ -585,6 +607,30 @@ fn reach() {
     );
     expect!(x, w.detections(a, "reach") >= 1, "reach detections={}", w.detections(a, "reach"));
     x.finish();
+}
+
+/// Out of a long fall or thrown up by Wind Burst, nobody knows how far away the two were: a smash says nothing about reach, the same hit without one does.
+#[test]
+fn a_smash_from_far_away_is_not_judged() {
+    let found = |smashed: bool| {
+        let mut w = World::with(Engine::of(Game::V26_4_1));
+        w.engine.set_rules(Rules { game: Game::V26_4_1, trial_alerts: true, combat: Combat::Modern });
+        observer(&mut w);
+        let (who, other) = (w.add(Sim::new(2, "Smasher")), w.add(Sim::new(3, "Target")));
+        w[other].set_pos(v3(0.0, 64.0, 5.0));
+        w[who].f.held_item = body::MACE;
+        for t in 0..400 {
+            let since = t % 40 - 15;
+            w[other].f.hurt_time = if (0..10).contains(&since) { 10 - since } else { 0 };
+            let hurt_by = if (0..3).contains(&since) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+            let hit = Body { hurt_by, smashed: smashed && hurt_by != HurtBy::Unsaid, ..body::of_1_8_9(&w[other].f) };
+            w.engine.set_bodies(vec![(3, hit)]);
+            w.frame();
+        }
+        w.indicator_count(who, "reach", "distance")
+    };
+    assert_eq!(found(true), 0);
+    assert!(found(false) >= 5);
 }
 
 /// A little too far, hit after hit: no single one of them says much. The attacker sees the victim four ticks late, and their view shows it. It does

@@ -170,7 +170,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     // ── Who is worth a look ──
     let list = Rect::new(area.x, top, area.w, area.b() - top);
     card(ctx.ui, list, false, -1.0);
-    section_header(ctx.ui, list.x + 20.0, list.y + 20.0, "WORTH A LOOK", "who stands out, and whom you marked");
+    section_header(ctx.ui, list.x + 20.0, list.y + 20.0, "WORTH A LOOK", "");
     let order = Rect::new(list.r() - 18.0 - 230.0, list.y + 12.0, 230.0, 30.0);
     let options = ["Most suspicious", "Latest"].map(String::from);
     segmented(ctx.ui, hash_id("ov-order"), order, &options, &mut ctx.state.overview_order);

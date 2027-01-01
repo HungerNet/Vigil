@@ -883,7 +883,7 @@ def main() -> int:
     mark.touch()
     subprocess.run([args.javac, "-d", work / "classes", *HERE.glob("driver/*.java")], check=True)
     settings = {"general.anyServer": True, "ui.menuKey": MENU_KEY, "identity.skinDenick": False, "diagnostics.recordTape": not args.long, "alerts.trial": True,
-                "data.recordMatches": True,
+                "data.films": True,
                 "highlight.enabled": True,
                 # (What these checks measured is in detections.log then.)
                 **{f"checks.{c}.debug": True for c in ("autoclicker", "bhop", "keepy", "reach", "velocity", "autototem", "automace", "nuker", "criticals", "fakelag", "crystalaura", "shieldbreaker")}}

@@ -64,8 +64,6 @@ pub trait Host {
     fn player_face(&mut self, key: &[u8]) -> Option<FaceTexture>;
     fn trace_info(&self) -> TraceInfo;
     fn set_trace_recording(&mut self, on: bool) -> bool;
-    /// Begins a copy of the last recording to give away, with the players' names or without.
-    fn copy_trace(&mut self, names: bool) -> bool;
     /// Begins a file with what `parts` says (`vigil_app::host::part`).
     fn package(&mut self, _parts: i32, _report: &[u8]) -> bool {
         false
@@ -83,6 +81,12 @@ pub trait Host {
         false
     }
     fn delete_film(&mut self, _file: &str) -> bool {
+        false
+    }
+    fn rename_film(&mut self, _file: &str, _name: &str) -> bool {
+        false
+    }
+    fn keep_film(&mut self, _file: &str, _stays: bool) -> bool {
         false
     }
 }
@@ -342,7 +346,7 @@ pub fn answer(h: &mut dyn Host, kind: u32, arg: &[u8]) -> Vec<u8> {
             w.count(f.list.len());
             for one in &f.list {
                 w.bytes(one.file.as_bytes()).bytes(one.server.as_bytes()).bytes(one.mode.as_bytes());
-                w.f64(one.when).f64(one.length_ms).u64(one.bytes);
+                w.f64(one.when).f64(one.length_ms).u64(one.bytes).bool(one.kept);
             }
         }
         _ => return Vec::new(),
@@ -395,10 +399,16 @@ pub fn perform(h: &mut dyn Host, kind: u32, arg: &[u8], number: f64) -> i32 {
             }
             1
         }
-        15 => i32::from(h.copy_trace(number != 0.0)),
         16 => i32::from(h.watch_film(&String::from_utf8_lossy(arg))),
         17 => i32::from(h.delete_film(&String::from_utf8_lossy(arg))),
         18 => i32::from(h.package(number as i32, arg)),
+        19 => match (r.bytes(), r.bytes()) {
+            (Ok(file), Ok(name)) => {
+                i32::from(h.rename_film(&String::from_utf8_lossy(file), &String::from_utf8_lossy(name)))
+            }
+            _ => 0,
+        },
+        22 => i32::from(h.keep_film(&String::from_utf8_lossy(arg), number != 0.0)),
         20 => {
             h.services().request_skin_lookup(arg);
             1

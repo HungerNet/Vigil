@@ -4,7 +4,9 @@
 //! After [`MAGIC`] come blocks of records, each with its packed and its full length (u32, little endian) before it, deflated by itself: what a
 //! crash left behind can be read up to the last whole block. A record is a byte that says what it is, and numbers of seven bits a byte.
 //! A section of the world (16 blocks in each direction) is written once, as it was when it was seen first; after that only its changes are.
+//! What the checks saw of the match ([`crate::trace`]) is in blocks of its own, which begin with [`CHECKS`]: lines of text that have their own time.
 
+use crate::share::Cleaner;
 use crate::zip::{deflated, inflated};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
@@ -40,6 +42,8 @@ const LOOKS_BOTH: u8 = 16;
 const BOARD: u8 = 17;
 const ROW: u8 = 18;
 const TAB: u8 = 19;
+/// The first byte of a block of lines, up to the block's end.
+const CHECKS: u8 = 20;
 /// What was gathered is written after so many ticks, however little it is: a game can crash.
 const LATEST: u32 = 400;
 const MOST_THINGS: usize = 100_000;
@@ -197,6 +201,27 @@ fn put_item(out: &mut Vec<u8>, item: &Item) {
     }
 }
 
+fn put_head(piece: &mut Vec<u8>, head: &Head) {
+    piece.push(HEAD);
+    for t in [&head.game, &head.server, &head.mode] {
+        text(piece, t);
+    }
+    number(piece, head.started_epoch_ms);
+    if head.low != 0 || !head.dimension.is_empty() {
+        signed(piece, i64::from(head.low));
+        text(piece, &head.dimension);
+    }
+}
+
+/// A block of the file. How long it is there.
+fn put_piece(out: &mut impl Write, full: &[u8]) -> io::Result<u64> {
+    let packed = deflated(full);
+    out.write_all(&(packed.len() as u32).to_le_bytes())?;
+    out.write_all(&(full.len() as u32).to_le_bytes())?;
+    out.write_all(&packed)?;
+    Ok(8 + packed.len() as u64)
+}
+
 /// Writes a film; what it knows of each player is what it wrote of them last.
 #[derive(Debug)]
 pub struct Writer<W: Write> {
@@ -209,20 +234,14 @@ pub struct Writer<W: Write> {
     packed_at: u32,
     actors: BTreeMap<i32, (Place, Look)>,
     things: BTreeMap<i32, Place>,
+    lines: Vec<u8>,
 }
 
 impl<W: Write> Writer<W> {
     pub fn new(mut out: W, head: &Head) -> io::Result<Writer<W>> {
         out.write_all(MAGIC)?;
-        let mut piece = vec![HEAD];
-        for t in [&head.game, &head.server, &head.mode] {
-            text(&mut piece, t);
-        }
-        number(&mut piece, head.started_epoch_ms);
-        if head.low != 0 || !head.dimension.is_empty() {
-            signed(&mut piece, i64::from(head.low));
-            text(&mut piece, &head.dimension);
-        }
+        let mut piece = Vec::new();
+        put_head(&mut piece, head);
         let written = MAGIC.len() as u64;
         let mut w = Writer {
             out,
@@ -233,6 +252,7 @@ impl<W: Write> Writer<W> {
             packed_at: 0,
             actors: BTreeMap::new(),
             things: BTreeMap::new(),
+            lines: Vec::new(),
         };
         // (By itself, so that a list of films reads little of each.)
         w.pack()?;
@@ -428,18 +448,36 @@ impl<W: Write> Writer<W> {
         rows.iter().for_each(|n| number(out, u64::from(*n)));
     }
 
+    /// A line of what the checks saw, without its end.
+    pub fn line(&mut self, line: &[u8]) -> io::Result<()> {
+        if self.lines.len() + line.len() >= MOST_FULL {
+            self.pack_lines()?;
+        }
+        // (No line is as long; one that is could not be read again.)
+        if line.len() + 2 < MOST_FULL {
+            self.lines.extend(line);
+            self.lines.push(b'\n');
+        }
+        if self.lines.len() >= PIECE { self.pack_lines() } else { Ok(()) }
+    }
+
+    fn pack_lines(&mut self) -> io::Result<()> {
+        if !self.lines.is_empty() {
+            let mut full = vec![CHECKS];
+            full.append(&mut self.lines);
+            self.written += put_piece(&mut self.out, &full)?;
+        }
+        Ok(())
+    }
+
     fn pack(&mut self) -> io::Result<()> {
         // (A section can be longer than what is gathered at once; a piece never ends within a record.)
         self.packed_at = self.ticks;
         let full = std::mem::take(&mut self.piece);
-        if full.is_empty() {
-            return Ok(());
+        if !full.is_empty() {
+            self.written += put_piece(&mut self.out, &full)?;
         }
-        let packed = deflated(&full);
-        self.out.write_all(&(packed.len() as u32).to_le_bytes())?;
-        self.out.write_all(&(full.len() as u32).to_le_bytes())?;
-        self.out.write_all(&packed)?;
-        self.written += 8 + packed.len() as u64;
+        self.pack_lines()?;
         self.out.flush()
     }
 
@@ -835,7 +873,7 @@ fn pieces(bytes: &[u8]) -> Option<impl Iterator<Item = Vec<u8>> + '_> {
 /// The film, up to the last whole piece. `None`: this is none.
 pub fn read(bytes: &[u8]) -> Option<Film> {
     let mut r = Reading::default();
-    'all: for piece in pieces(bytes)? {
+    'all: for piece in pieces(bytes)?.filter(|p| p.first() != Some(&CHECKS)) {
         let mut b = Bytes(&piece);
         while !b.0.is_empty() {
             if r.record(&mut b).is_none() {
@@ -855,6 +893,141 @@ pub fn head(bytes: &[u8]) -> Option<Head> {
     let mut r = Reading::default();
     r.record(&mut Bytes(&pieces(bytes)?.next()?))?;
     (!r.film.head.game.is_empty()).then_some(r.film.head)
+}
+
+/// What the checks saw of the match, as a recording of its own ([`crate::trace`]); empty if they saw nothing. `None`: this is no film.
+pub fn checks(bytes: &[u8]) -> Option<Vec<u8>> {
+    let lines = pieces(bytes)?.filter(|p| p.first() == Some(&CHECKS));
+    Some(lines.flat_map(|p| p.into_iter().skip(1)).collect())
+}
+
+/// Whether there is something in it that the checks saw.
+pub fn has_checks(bytes: &[u8]) -> bool {
+    pieces(bytes).is_some_and(|mut all| all.any(|p| p.first() == Some(&CHECKS)))
+}
+
+/// The same film with these lines at its end, or `None` if this is none. What a crash left half written there goes.
+pub fn with_checks(bytes: &[u8], lines: &[u8]) -> Option<Vec<u8>> {
+    let mut out = bytes[..whole_until(bytes)?].to_vec();
+    let mut piece = vec![CHECKS];
+    for line in lines.split_inclusive(|b| *b == b'\n') {
+        if piece.len() > 1 && piece.len() + line.len() >= PIECE {
+            put_piece(&mut out, &piece).ok()?;
+            piece.truncate(1);
+        }
+        if line.len() + 1 >= MOST_FULL {
+            return None;
+        }
+        piece.extend(line);
+    }
+    if piece.len() > 1 {
+        put_piece(&mut out, &piece).ok()?;
+    }
+    Some(out)
+}
+
+/// Where the last whole block ends.
+fn whole_until(bytes: &[u8]) -> Option<usize> {
+    let mut at = bytes.strip_prefix(MAGIC).map(|_| MAGIC.len())?;
+    while let Some(size) = bytes.get(at..at + 4) {
+        let packed = u32::from_le_bytes([size[0], size[1], size[2], size[3]]) as usize;
+        let next = at.checked_add(8)?.checked_add(packed)?;
+        if next > bytes.len() {
+            break;
+        }
+        at = next;
+    }
+    Some(at)
+}
+
+/// The film as it can be given away ([`crate::share`]): without the chat, signs, skins, the board and what is around the list of players, in all of
+/// which a server or a player can have written anything. Names are left out too, unless `cleaner` keeps them.
+pub fn shared(bytes: &[u8], cleaner: &mut Cleaner) -> Result<Vec<u8>, String> {
+    let all = pieces(bytes).ok_or("no recording of Vigil")?;
+    let (mut r, mut out) = (Reading::default(), MAGIC.to_vec());
+    let put = |out: &mut Vec<u8>, piece: &[u8]| put_piece(out, piece).map(drop).map_err(|e| e.to_string());
+    let mut first = true;
+    'all: for piece in all {
+        if piece.first() == Some(&CHECKS) {
+            let mut clean = vec![CHECKS];
+            for line in piece[1..].split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
+                clean.extend(cleaner.line(line)?);
+                clean.push(b'\n');
+            }
+            put(&mut out, &clean)?;
+            continue;
+        }
+        let (mut b, mut clean) = (Bytes(&piece), Vec::new());
+        while let Some(&kind) = b.0.first() {
+            let before = b.0;
+            if r.record(&mut b).is_none() {
+                break 'all;
+            }
+            let raw = &before[..before.len() - b.0.len()];
+            match kind {
+                HEAD => {
+                    let head = &r.film.head;
+                    let head = Head {
+                        server: cleaner.server(&head.server),
+                        started_epoch_ms: Cleaner::day(head.started_epoch_ms as f64) as u64,
+                        ..head.clone()
+                    };
+                    put_head(&mut clean, &head);
+                }
+                COMES => {
+                    let who = &r.film.actors.last().ok_or("nobody came")?.who;
+                    let (name, uuid) = cleaner.player(&who.name, &who.uuid);
+                    clean.push(COMES);
+                    signed(&mut clean, i64::from(who.id));
+                    text(&mut clean, &uuid);
+                    text(&mut clean, &name);
+                    clean.push(u8::from(who.local));
+                }
+                ROW => {
+                    let mut b = Bytes(&raw[1..]);
+                    let row = (|| Some((b.number()?, b.text()?, b.text()?, b.text()?, b.whole()?)))();
+                    let (n, uuid, name, _, ping) = row.ok_or("a damaged list")?;
+                    let (name, uuid) = cleaner.player(&name, &uuid);
+                    clean.push(ROW);
+                    number(&mut clean, n);
+                    // (What the list shows as their name: none, and the name stands there.)
+                    for t in [&uuid, &name, &Vec::new()] {
+                        text(&mut clean, t);
+                    }
+                    signed(&mut clean, i64::from(ping));
+                }
+                TAB => {
+                    let rows = r.tab.as_ref().map_or(&[][..], |t| &t.2);
+                    clean.push(TAB);
+                    text(&mut clean, b"");
+                    text(&mut clean, b"");
+                    number(&mut clean, rows.len() as u64);
+                    rows.iter().for_each(|n| number(&mut clean, *n));
+                }
+                MARK => {
+                    // (Its text can name whom they hit; which check it was is enough.)
+                    let m = r.film.marks.last().ok_or("no mark")?;
+                    let check = m.what.split(|b| !b.is_ascii_alphanumeric() && *b != b' ').next().unwrap_or_default();
+                    clean.push(MARK);
+                    signed(&mut clean, i64::from(r.film.actors[m.actor].who.id));
+                    text(&mut clean, check.trim_ascii());
+                }
+                SAID | SIGN | BOARD => {}
+                _ => clean.extend(raw),
+            }
+            // (The world is not needed, and there is much of it.)
+            r.film.changes.clear();
+            r.film.said.clear();
+        }
+        if first && clean.first() != Some(&HEAD) {
+            return Err("no recording of Vigil".into());
+        }
+        first = false;
+        if !clean.is_empty() {
+            put(&mut out, &clean)?;
+        }
+    }
+    if first { Err("no recording of Vigil".into()) } else { Ok(out) }
 }
 
 impl Film {
@@ -1029,6 +1202,49 @@ mod tests {
         assert_eq!((f.ticks, f.world.len(), f.world[&(599, 0, 1)][1]), (2, 600, 598));
     }
 
+    /// What the checks saw goes along, and does not keep the film from being watched.
+    #[test]
+    fn what_the_checks_saw() {
+        let mut w = Writer::new(Vec::new(), &Head { game: "26.3".into(), ..Head::default() }).unwrap();
+        for n in 0..900 {
+            w.line(format!("{{\"t\":{n}}}").as_bytes()).unwrap();
+            w.tick(1).unwrap();
+        }
+        let bytes = w.end().unwrap();
+        let lines = checks(&bytes).unwrap();
+        assert_eq!((lines.iter().filter(|b| **b == b'\n').count(), read(&bytes).unwrap().ticks), (900, 900));
+        assert!(lines.starts_with(b"{\"t\":0}\n{\"t\":1}\n") && has_checks(&bytes));
+        // An older film gets them afterwards, also one whose end is missing.
+        let old = film();
+        assert!(!has_checks(&old) && checks(&old).unwrap().is_empty());
+        let both = with_checks(&old, &lines).unwrap();
+        assert_eq!((checks(&both).unwrap(), read(&both).unwrap().ticks), (lines.clone(), 121));
+        let cut = with_checks(&old[..old.len() - 3], &lines).unwrap();
+        assert_eq!(checks(&cut).unwrap(), lines);
+        assert!(with_checks(b"else", &lines).is_none() && checks(b"else").is_none());
+    }
+
+    #[test]
+    fn a_film_to_give_away() {
+        let mut cleaner = Cleaner::default();
+        let bytes = shared(&film(), &mut cleaner).unwrap();
+        let f = read(&bytes).unwrap();
+        let whole = read(&film()).unwrap();
+        assert_eq!(
+            (f.ticks, &f.actors[0].places, &f.actors[0].looks),
+            (121, &whole.actors[0].places, &whole.actors[0].looks)
+        );
+        assert_eq!((f.world_at(121), f.things.len()), (whole.world_at(121), 1));
+        assert_eq!((&f.actors[0].who.name[..], &f.actors[0].who.skin), (&b"Player1"[..], &None));
+        assert_eq!((f.said.len(), f.signs.len(), f.boards.len(), &f.marks[0].what[..]), (0, 0, 0, &b"Hit from 3"[..]));
+        let names: Vec<_> = f.tabs[0].1.rows.iter().map(|r| String::from_utf8_lossy(&r.name).into_owned()).collect();
+        assert_eq!((names, &f.tabs[0].1.header[..]), (vec!["Player3".to_string(), "Player2".into()], &b""[..]));
+        assert!(!pieces(&bytes).unwrap().flatten().collect::<Vec<_>>().windows(6).any(|w| w == b"Morrow"));
+        let mut cleaner = Cleaner::that_keeps_names();
+        assert_eq!(read(&shared(&film(), &mut cleaner).unwrap()).unwrap().actors[0].who.name, b"Morrow");
+        assert!(shared(b"else", &mut cleaner).is_err());
+    }
+
     /// Whatever a file holds: no panic, and what was whole stays.
     #[test]
     fn damaged_films() {
@@ -1037,7 +1253,7 @@ mod tests {
             let _ = read(&bytes[..n]);
             let mut other = bytes.clone();
             other[n] ^= 0x55;
-            let _ = (read(&other), head(&other));
+            let _ = (read(&other), head(&other), checks(&other), shared(&other, &mut Cleaner::default()));
         }
         assert!(read(b"VFILM 1\n").is_none() && read(b"else").is_none());
     }

@@ -151,7 +151,7 @@ Finds software that aims or chooses targets.
 Finds hits from farther away than Minecraft allows. The distance runs from the eyes to the nearest point of the hitbox.
 
 * **Extended hit:** one hit from more than **3.30 blocks**, after the most favorable reading of the latency window. The margin of 0.30 covers measuring errors. With a ping of 100 ms or more, Vigil also looks at where the
-  victim was up to `3 + ping / 50` ticks ago, and takes the smallest distance.
+  victim was up to `3 + ping / 50` ticks ago, and takes the smallest distance. Mace smashes are left out: after a long fall or Wind Burst, nobody knows exactly where the two were.
 * **Long hits:** finds a small extra reach that a single hit cannot show.
   1. For each delay from 2 to 14 ticks, Vigil measures how well the attacker's view follows the place where the victim was that long ago. The best fit is how late this attacker sees others.
   2. Each hit is measured at that delay. It is long when it is more than **0.1 blocks** beyond the weapon's reach.
@@ -366,7 +366,7 @@ doing, and the limit rises to their pace.
 
 Finds jumps that Minecraft's physics do not allow. A jump on flat ground lasts 12 ticks and peaks at 1.25 blocks. Not judged: jumps under a ceiling, with Jump Boost, after knockback, or with gaps of more than 4 ticks.
 
-* **Short air time:** landed at the same height (± 0.1) after **8 ticks** or fewer.
+* **Short air time:** landed at the same height (± 0.1) after **8 ticks** or fewer, more than **0.5 blocks** farther on. Getting up from a cushion looks like such a jump, but on the spot.
 * **Hop speed:** 3 or more hops with at most 2 ticks on the ground between them, faster than **0.40 blocks per tick** on average.
 * **Air strafe:** in the air a player can add only 0.026 blocks per tick, and loses 9 % of their speed each tick. If they gained more sideways speed than that allows (plus **0.06**) and kept 85 % of their speed, it counts.
 * **Air acceleration:** the same calculation, for being faster at the end than possible.

@@ -64,6 +64,50 @@ pub fn apply_preset(ctx: &mut Ctx<'_>, c: &Check, preset: i32) {
     }
 }
 
+/// The preset all checks have in common, or -1.
+pub fn common_preset(ctx: &Ctx<'_>) -> i32 {
+    let of = |c: &Check| setting_for(ctx, c.base.preset_param()).map(|i| ctx.settings.get(i).i());
+    let mut all = ctx.e.checks().iter().filter_map(of);
+    let Some(first) = all.next() else { return -1 };
+    if (0..=2).contains(&first) && all.all(|p| p == first) { first } else { -1 }
+}
+
+/// The sensitivity of all checks at once. Values that somebody set themselves are replaced only by a second click. Returns its height.
+fn sensitivity_of_all(ctx: &mut Ctx<'_>, rc: Rect) -> f32 {
+    const ASKS: f64 = 5.0;
+    let t = ctx.ui.th();
+    let common = common_preset(ctx);
+    let mut names = vec!["Relaxed".to_string(), "Balanced".to_string(), "Strict".to_string()];
+    if common < 0 {
+        names.push("Custom".to_string());
+    }
+    let (asked, since) = (hash_id("all-preset-asked"), hash_id("all-preset-since"));
+    let asks = ctx.ui.time - f64::from(*ctx.ui.value(since, -100.0)) < ASKS;
+    let waiting = if asks { *ctx.ui.value(asked, -1.0) as i32 } else { -1 };
+    let shown = if common < 0 { 3 } else { common };
+    let mut chosen = shown;
+    segmented(ctx.ui, hash_id("all-preset"), rc, &names, &mut chosen);
+    if chosen != shown {
+        if common < 0 && waiting != chosen {
+            let now = ctx.ui.time as f32;
+            *ctx.ui.value(asked, -1.0) = chosen as f32;
+            *ctx.ui.value(since, -100.0) = now;
+        } else {
+            *ctx.ui.value(since, -100.0) = -100.0;
+            let e = ctx.e;
+            for c in e.checks() {
+                apply_preset(ctx, c, chosen);
+            }
+        }
+    }
+    if waiting < 0 || common >= 0 {
+        return rc.h;
+    }
+    let says = format!("Replaces your own values. Click {} again.", names[waiting as usize]);
+    txta(ctx.ui, ty::CAPTION, rc.x + 6.0, rc.b() + 6.0, &says, t.sev_notice, Align::Left, rc.w - 12.0);
+    rc.h + 20.0
+}
+
 fn is_preset_controlled(ctx: &Ctx<'_>, c: &Check, key: &str) -> bool {
     match ctx.e.schema().find(key.as_bytes()) {
         Some(id) => c.base.is_preset_controlled(id as ParamId),
@@ -146,7 +190,17 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         false,
         64,
     );
-    let lv = Rect::new(list.x + 6.0, list.y + 58.0, list.w - 12.0, list.h - 64.0);
+    let bar = Rect::new(list.x + 14.0, list.y + 56.0, list.w - 28.0, 30.0);
+    let mut above = 56.0 + sensitivity_of_all(ctx, bar) + 10.0;
+    if let Some(on) = crate::common::beta(e, ctx.settings) {
+        let rc = Rect::new(list.r() - 58.0, list.y + above, 36.0, 20.0);
+        txt(ctx.ui, ty::SMALL, list.x + 20.0, list.y + above + 1.0, "Beta checks alert, too", t.text_muted);
+        if toggle(ctx.ui, hash_id("beta-checks"), rc, on) {
+            crate::common::set_beta(ctx, !on);
+        }
+        above += 30.0;
+    }
+    let lv = Rect::new(list.x + 6.0, list.y + above, list.w - 12.0, list.h - above - 6.0);
     let lsid = hash_id("checks-list");
     let rs = host::runtime_status(ctx.host);
     let missing_for = |check_name: &str| -> String {
@@ -438,13 +492,13 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         let mut sel = pv.min(2);
         let custom = pv == 3;
         let explain = if custom {
-            "You have adjusted individual thresholds. Choose a preset to return to a tested combination."
+            "You changed single values. Choosing a preset resets them."
         } else if sel == 0 {
-            "Favors certainty: requires stronger and more frequent evidence before reporting."
+            "Needs more evidence. Fewest false alarms."
         } else if sel == 1 {
-            "The tested balance between reporting early and avoiding false positives."
+            "Recommended."
         } else {
-            "Reports earlier and on subtler evidence, with a higher risk of false positives."
+            "Needs less evidence. More false alarms."
         };
         let lines = ctx.ui.fonts.wrap(&ty::SMALL, explain, w - 44.0).len().max(1);
         let sc = Rect::new(detail.x, dy, w, 120.0 + (lines - 1) as f32 * (lh(ctx.ui, ty::SMALL) + 2.0));
@@ -477,10 +531,6 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         // On a narrow card the slider makes room for the names; the weight can be typed.
         let narrow = w < 500.0;
         let slider_w = if narrow { -8.0 } else { 120.0 };
-        // The heading's second half, where it ends before the weights' heading.
-        let sources = "independent evidence sources";
-        let heading_w = 22.0 + tw(ctx.ui, ty::OVERLINE, "INDICATORS") + 10.0 + tw(ctx.ui, ty::CAPTION, sources);
-        let subtitle = if !narrow && heading_w + 8.0 <= w - 166.0 - slider_w { sources } else { "" };
         let line = lh(ctx.ui, ty::SMALL) + 2.0;
         let heights: Vec<f32> = inds
             .iter()
@@ -491,7 +541,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             })
             .collect();
         let ic = Rect::new(detail.x, dy, w, 52.0 + heights.iter().sum::<f32>());
-        let mut iy = section_card(ctx.ui, ic, "INDICATORS", subtitle);
+        let mut iy = section_card(ctx.ui, ic, "INDICATORS", "");
         let mut counts = vec![0i32; inds.len()];
         for r in e.session().players() {
             let cr = &r.checks[ci as usize];
@@ -603,9 +653,9 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     // Grouped settings (Detection, Confidence, Sampling, Debug).
     let mine = ctx.settings.with_prefix(&prefix);
     let groups: [(&str, &str, &str); 4] = [
-        ("Detection", "DETECTION", "thresholds"),
-        ("Confidence", "CONFIDENCE", "how evidence becomes a detection"),
-        ("Sampling", "SAMPLING", "optional performance mode"),
+        ("Detection", "DETECTION", ""),
+        ("Confidence", "CONFIDENCE", ""),
+        ("Sampling", "SAMPLING", ""),
         ("Debug", "DEBUG", ""),
     ];
     for (gkey, gtitle, gsub) in groups {

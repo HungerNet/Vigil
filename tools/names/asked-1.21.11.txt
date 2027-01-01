@@ -268,9 +268,18 @@ net/minecraft/client/gui/components/EditBox
 net/minecraft/client/sounds/SoundManager
   play (Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;
 net/minecraft/client/resources/sounds/SimpleSoundInstance
-  forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
+  forUI (Lnet/minecraft/sounds/SoundEvent;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
 net/minecraft/sounds/SoundEvents
+  UI_BUTTON_CLICK Lnet/minecraft/core/Holder$Reference;
+  NOTE_BLOCK_HARP Lnet/minecraft/core/Holder$Reference;
+  NOTE_BLOCK_BASS Lnet/minecraft/core/Holder$Reference;
+  NOTE_BLOCK_HAT Lnet/minecraft/core/Holder$Reference;
   NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference;
+  CHEST_OPEN Lnet/minecraft/sounds/SoundEvent;
+  CHEST_CLOSE Lnet/minecraft/sounds/SoundEvent;
+  EXPERIENCE_ORB_PICKUP Lnet/minecraft/sounds/SoundEvent;
+  PLAYER_LEVELUP Lnet/minecraft/sounds/SoundEvent;
+  ITEM_PICKUP Lnet/minecraft/sounds/SoundEvent;
 
 # The highlight: where a point of the world is on the screen
 net/minecraft/client/renderer/GameRenderer

@@ -135,11 +135,21 @@ net/minecraft/client/renderer/texture/TextureHandle
 com/mojang/blaze3d/textures/GpuTextureView
   + texture ()Lcom/mojang/blaze3d/textures/GpuTexture;
 net/minecraft/client/resources/sounds/SimpleSoundInstance
-  - forUI (Lnet/minecraft/core/Holder;F)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
+  - forUI (Lnet/minecraft/sounds/SoundEvent;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
   + forUI (Lnet/minecraft/core/Holder;FF)Lnet/minecraft/client/resources/sounds/SimpleSoundInstance;
 net/minecraft/sounds/SoundEvents
+  - UI_BUTTON_CLICK Lnet/minecraft/core/Holder$Reference;
+  + UI_BUTTON_CLICK Lnet/minecraft/core/Holder;
+  - NOTE_BLOCK_HARP Lnet/minecraft/core/Holder$Reference;
+  + NOTE_BLOCK_HARP Lnet/minecraft/core/Holder;
+  - NOTE_BLOCK_BASS Lnet/minecraft/core/Holder$Reference;
+  + NOTE_BLOCK_BASS Lnet/minecraft/core/Holder;
+  - NOTE_BLOCK_HAT Lnet/minecraft/core/Holder$Reference;
+  + NOTE_BLOCK_HAT Lnet/minecraft/core/Holder;
   - NOTE_BLOCK_PLING Lnet/minecraft/core/Holder$Reference;
   + NOTE_BLOCK_PLING Lnet/minecraft/core/Holder;
+net/minecraft/core/Holder
+  + direct (Ljava/lang/Object;)Lnet/minecraft/core/Holder;
 net/minecraft/client/multiplayer/ClientPacketListener
   - getCommands ()Lcom/mojang/brigadier/CommandDispatcher;
 net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl

@@ -1,7 +1,6 @@
 //! Everything outside individual checks and utilities, in tabs under a few headings: what is watched, how the user is told,
 //! the menu itself, and what is kept.
 
-use vigil_detection::marks::MarkKind;
 use vigil_ui::anim::motion;
 use vigil_ui::cpp::{clampi, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -33,7 +32,7 @@ struct Section {
     blurb: &'static str,
 }
 
-const SECTIONS: [Section; 18] = [
+const SECTIONS: [Section; 15] = [
     Section {
         over: Some("DETECTION"),
         name: "General",
@@ -59,15 +58,8 @@ const SECTIONS: [Section; 18] = [
         over: Some("ALERTS"),
         name: "Alerts",
         icon: Icon::Bell,
-        groups: &["Alerts"],
+        groups: &["Alerts", "On screen"],
         blurb: "What you are told, and how.",
-    },
-    Section {
-        over: None,
-        name: "On screen",
-        icon: Icon::Layers,
-        groups: &["On screen"],
-        blurb: "Notifications over the game.",
     },
     Section {
         over: None,
@@ -76,13 +68,7 @@ const SECTIONS: [Section; 18] = [
         groups: &["Suspect Highlight"],
         blurb: "Outlines around suspicious players.",
     },
-    Section {
-        over: None,
-        name: "Sounds",
-        icon: Icon::Bolt,
-        groups: &["Sounds"],
-        blurb: "One pack for touches, another for alerts.",
-    },
+    Section { over: None, name: "Sounds", icon: Icon::Bolt, groups: &["Sounds"], blurb: "Clicks and alerts." },
     Section {
         over: Some("MENU"),
         name: "Appearance",
@@ -106,10 +92,10 @@ const SECTIONS: [Section; 18] = [
     },
     Section {
         over: Some("DATA"),
-        name: "Replays",
+        name: "Recordings",
         icon: Icon::Play,
         groups: &["Replays"],
-        blurb: "What is kept to watch again.",
+        blurb: "Matches to watch again.",
     },
     Section {
         over: None,
@@ -117,20 +103,6 @@ const SECTIONS: [Section; 18] = [
         icon: Icon::Database,
         groups: &["Data"],
         blurb: "What Vigil keeps on this computer.",
-    },
-    Section {
-        over: None,
-        name: "Storage",
-        icon: Icon::Folder,
-        groups: &["Storage"],
-        blurb: "Where large files go. Paste a folder, for example on another drive.",
-    },
-    Section {
-        over: None,
-        name: "Check recordings",
-        icon: Icon::Clock,
-        groups: &["Check recordings"],
-        blurb: "What the checks see, to find out why they missed somebody or were wrong. Start one on the Help page.",
     },
     Section {
         over: Some("MORE"),
@@ -174,6 +146,9 @@ pub fn section_for_group(group: &str) -> i32 {
     }
     if group == "Keybinds" {
         return section_by_name("Keybinds");
+    }
+    if group == "Storage" {
+        return section_by_name("Data");
     }
     for (i, s) in SECTIONS.iter().enumerate() {
         if s.groups.contains(&group) {
@@ -246,10 +221,14 @@ fn rows_card(ctx: &mut Ctx<'_>, title: &str, note: &str, rows: &[usize], x: f32,
         return 0.0;
     }
     let rows_h: f32 = rows.iter().map(|&i| setting_row_height(ctx.ui, ctx.settings, i, w - 34.0)).sum();
-    let c = Rect::new(x, y, w, 52.0 + rows_h);
+    // (Where the section has the same name, it stands above already.)
+    let above = if title.is_empty() { 8.0 } else { 44.0 };
+    let c = Rect::new(x, y, w, above + 8.0 + rows_h);
     card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, &title.to_ascii_uppercase(), note);
-    let mut gy = c.y + 44.0;
+    if !title.is_empty() {
+        section_header(ctx.ui, c.x + 22.0, c.y + 18.0, &title.to_ascii_uppercase(), note);
+    }
+    let mut gy = c.y + above;
     for &i in rows {
         gy += setting_row(ctx.ui, ctx.settings, ctx.host, i, c.x + 12.0, gy, c.w - 34.0).0;
     }
@@ -258,7 +237,8 @@ fn rows_card(ctx: &mut Ctx<'_>, title: &str, note: &str, rows: &[usize], x: f32,
 
 pub(super) fn group_card(ctx: &mut Ctx<'_>, g: &str, x: f32, y: f32, w: f32) -> f32 {
     let rows = of_group(ctx, g, false);
-    rows_card(ctx, g, "", &rows, x, y, w)
+    let said = ctx.state.page == Page::Settings && matches!(section_name(ctx.state.settings_section), n if n == g);
+    rows_card(ctx, if said || g == "Replays" { "" } else { g }, "", &rows, x, y, w)
 }
 
 /// The advanced settings of every group, one card each, in the order they are declared.
@@ -414,6 +394,7 @@ fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
             *ctx.ui.value(hash_id("new-session-armed"), -100.0) = now;
         }
     }
+    clear_marks(ctx, c.x + 46.0 + b1 + b2 + if is_armed { 30.0 } else { 0.0 }, c.y + 94.0);
 }
 
 /// Where the notifications and cards appear in the game: they are dragged there.
@@ -421,7 +402,7 @@ fn data_actions(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) {
 fn sounds_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     let t = ctx.ui.th();
     let (c, left, gap) = (Rect::new(x, y, w, 0.0), x + 22.0, 10.0);
-    let touches = [("Button", Sound::Click), ("Open", Sound::Open), ("Close", Sound::Close)];
+    let touches = [("Click", Sound::Click), ("Open", Sound::Open), ("Close", Sound::Close)];
     let alerts = [
         ("Alert", Sound::Notify),
         ("Briefing", Sound::Briefing),
@@ -451,7 +432,7 @@ fn sounds_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     section_header(ctx.ui, left, y + 18.0, "TRY THEM", "");
     let outside = ctx.ui.heard.take();
     let ui = &mut *ctx.ui;
-    for (head, at) in ["Touches", "Alerts"].into_iter().zip(heads) {
+    for (head, at) in ["Clicks", "Alerts"].into_iter().zip(heads) {
         txt(ui, ty::SMALL, left, at, head, t.text_muted);
     }
     let mut heard = None;
@@ -508,138 +489,66 @@ fn overlay_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
     c.h + 12.0
 }
 
-fn records_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+/// What has its place on another page: a line, and the button that leads there. Whether it was clicked, and the card's height with the gap.
+fn link_card(ctx: &mut Ctx<'_>, (x, y, w): (f32, f32, f32), title: &str, says: &str, label: &str) -> (bool, f32) {
     let t = ctx.ui.th();
-    let marks = ctx.e.marks();
-    let c = Rect::new(x, y, w, 150.0);
+    let c = Rect::new(x, y, w, 72.0);
     card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "YOUR RECORDS", "history/marks.json \u{b7} profiles/");
-    let confirmed = marks.confirmed_count();
-    let watched = marks.watched_count() - confirmed;
-    let exempt = marks.exempt_count();
-    let saved = ctx.records.store().list().len();
     let ui = &mut *ctx.ui;
-    txt(
-        ui,
-        ty::BODY,
-        c.x + 22.0,
-        c.y + 45.0,
-        &format!(
-            "{confirmed} confirmed \u{b7} {watched} watching \u{b7} {exempt} exempt \u{b7} {saved} saved profiles"
-        ),
-        t.text,
-    );
-    let sub = if marks.read_only() {
+    let bw = button_width(ui, label, true);
+    let b = Rect::new(c.r() - 22.0 - bw, c.cy() - 17.0, bw, 34.0);
+    txt(ui, ty::BODY_STRONG, c.x + 22.0, c.y + 16.0, title, t.text);
+    txta(ui, ty::SMALL, c.x + 22.0, c.y + 38.0, says, t.text_muted, Align::Left, b.x - c.x - 34.0);
+    let clicked =
+        button(ui, hash_id_seed("link", hash_id(title)), b, label, ButtonKind::Secondary, Some(Icon::Records));
+    (clicked, c.h + 14.0)
+}
+
+fn records_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
+    let marks = ctx.e.marks();
+    let says = if marks.read_only() {
         format!("{}.", s(marks.load_note()))
     } else {
-        "Your marks and saved profiles. They stay on this computer.".to_string()
+        format!("{} marks, {} saved profiles", marks.all().len(), ctx.records.store().list().len())
     };
-    txta(
-        ui,
-        ty::SMALL,
-        c.x + 22.0,
-        c.y + 70.0,
-        &sub,
-        if marks.read_only() { t.sev_notice } else { t.text_muted },
-        Align::Left,
-        c.w - 44.0,
-    );
-    let b1 = button_width(ui, "Manage in Records", true);
-    if button(
-        ui,
-        hash_id("marks-review"),
-        Rect::new(c.x + 22.0, c.y + 100.0, b1, 34.0),
-        "Manage in Records",
-        ButtonKind::Secondary,
-        Some(Icon::Records),
-    ) {
+    let (clicked, h) = link_card(ctx, (x, y, w), "Your records", &says, "Open Records");
+    if clicked {
         ctx.navigate(Page::Records);
     }
-    let ui = &mut *ctx.ui;
-    let all = marks.all();
-    let armed = *ui.value(hash_id("marks-clear-armed"), -100.0);
-    let is_armed = ui.time - f64::from(armed) < 3.0;
-    let lbl =
-        if is_armed { format!("Click again to clear {} marks", all.len()) } else { "Clear all marks".to_string() };
-    if !all.is_empty() {
-        let bw = button_width(ui, &lbl, true);
-        if button(
-            ui,
-            hash_id("marks-clear"),
-            Rect::new(c.x + 34.0 + b1, c.y + 100.0, bw, 34.0),
-            &lbl,
-            if is_armed { ButtonKind::Danger } else { ButtonKind::Ghost },
-            Some(Icon::Reset),
-        ) {
-            if is_armed {
-                for m in &all {
-                    ctx.edits.push(MarkEdit::Remove { key: m.key.clone() });
-                }
-                *ctx.ui.value(hash_id("marks-clear-armed"), -100.0) = -100.0;
-            } else {
-                let now = ctx.ui.time as f32;
-                *ctx.ui.value(hash_id("marks-clear-armed"), -100.0) = now;
-            }
-        }
-    }
-    c.h + 14.0
+    h
 }
 
 fn exempt_players_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
-    let t = ctx.ui.th();
-    let exempt = ctx.e.marks().search(b"", MarkKind::Exempt as i32);
-    let c = Rect::new(x, y, w, 132.0);
-    card(ctx.ui, c, false, -1.0);
-    section_header(ctx.ui, c.x + 22.0, c.y + 18.0, "EXEMPT PLAYERS", "");
-    let mut names = String::new();
-    for (i, m) in exempt.iter().take(5).enumerate() {
-        if i > 0 {
-            names += ", ";
-        }
-        names += &s(&m.name);
-    }
-    if exempt.len() > 5 {
-        names += &format!(" and {} more", exempt.len() - 5);
-    }
-    let ui = &mut *ctx.ui;
-    txta(
-        ui,
-        ty::BODY,
-        c.x + 22.0,
-        c.y + 44.0,
-        if exempt.is_empty() { "Nobody is exempt." } else { &names },
-        if exempt.is_empty() { t.text_muted } else { t.text },
-        Align::Left,
-        c.w - 44.0,
-    );
-    txta(
-        ui,
-        ty::SMALL,
-        c.x + 22.0,
-        c.y + 66.0,
-        "Listed, but no evidence, alerts, or highlight.",
-        t.text_muted,
-        Align::Left,
-        c.w - 44.0,
-    );
-    let lbl = if exempt.is_empty() { "Exempt a player" } else { "Manage exemptions" };
-    let bw = button_width(ui, lbl, true);
-    if button(
-        ui,
-        hash_id("exempt-manage"),
-        Rect::new(c.x + 22.0, c.y + 88.0, bw, 32.0),
-        lbl,
-        ButtonKind::Secondary,
-        Some(Icon::Exempt),
-    ) {
+    let says = match ctx.e.marks().exempt_count() {
+        0 => "Nobody is exempt.".to_string(),
+        1 => "1 player is never judged.".to_string(),
+        n => format!("{n} players are never judged."),
+    };
+    let (clicked, h) = link_card(ctx, (x, y, w), "Exempt players", &says, "Open Records");
+    if clicked {
         ctx.open_record(&[], 2);
-        if exempt.is_empty() {
-            ctx.state.add_open = true;
-            ctx.ui.focus = hash_id("picker-field");
-            ctx.ui.kb_focus = ctx.ui.focus;
+    }
+    h
+}
+
+/// Removes every mark, after a second click. Nothing without any.
+fn clear_marks(ctx: &mut Ctx<'_>, x: f32, y: f32) {
+    let all = ctx.e.marks().all();
+    if all.is_empty() {
+        return;
+    }
+    let armed_id = hash_id("marks-clear-armed");
+    let armed = ctx.ui.time - f64::from(*ctx.ui.value(armed_id, -100.0)) < 3.0;
+    let label = if armed { format!("Click again to clear {} marks", all.len()) } else { "Clear all marks".into() };
+    let kind = if armed { ButtonKind::Danger } else { ButtonKind::Ghost };
+    let rc = Rect::new(x, y, button_width(ctx.ui, &label, true), 34.0);
+    if button(ctx.ui, hash_id("marks-clear"), rc, &label, kind, Some(Icon::Reset)) {
+        let now = ctx.ui.time as f32;
+        *ctx.ui.value(armed_id, -100.0) = if armed { -100.0 } else { now };
+        if armed {
+            ctx.edits.extend(all.iter().map(|m| MarkEdit::Remove { key: m.key.clone() }));
         }
     }
-    c.h + 14.0
 }
 
 fn keybinds(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
@@ -933,11 +842,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     }
 
     txt(ctx.ui, ty::TITLE, panel.x + 4.0, y, sec.name, t.text);
-    let ui = &mut *ctx.ui;
-    let more = lh(ui, ty::SMALL) + 2.0;
-    y +=
-        ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, panel.x + 4.0, y + 24.0, w - 4.0, sec.blurb, t.text_muted, 2.0, 0);
-    y += 56.0 - more;
+    y += 34.0;
 
     if name == "Appearance" {
         y += appearance::draw(ctx, panel.x, y, w);
@@ -964,12 +869,11 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
         y += advanced(ctx, panel.x, y, w);
     }
     if name == "Data" {
+        y += group_card(ctx, "Storage", panel.x, y, w);
+        y += storage_card(ctx, panel.x, y, w);
         y += records_card(ctx, panel.x, y, w);
         data_actions(ctx, panel.x, y, w);
         y += 156.0;
-    }
-    if name == "Storage" {
-        y += storage_card(ctx, panel.x, y, w);
     }
     scroll_to_flash(ctx.ui, sid, panel, panel.y + off);
     end_scroll(ctx.ui, sid, panel, y - (panel.y + off));

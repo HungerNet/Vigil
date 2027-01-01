@@ -191,12 +191,12 @@ the player's own textures, and Vigil needs no renderer. The server listens on 12
 
 The larger kinds of files can each go to a folder of the user's (`vigil-formats/src/storage.rs`): there Vigil makes `Vigil/replays`, `Vigil/check recordings`, `Vigil/cards`, and `Vigil/exports`. A chosen folder has to be there: Vigil never
 makes one, for a drive that is not plugged in would otherwise become a folder on another one. While it is missing, files go to Vigil's own folder. Both places are read, so older files stay in the lists.
-A trace is written in Vigil's own folder and moved when it is whole. Everything small stays with the settings.
+Everything small stays with the settings.
 
 Until 1.0-alpha.13 the folders were `films`, `traces`, and `tapes`, and the files ended with `.vfilm`, `.vtrace`, and `.vtape`. `old_names.rs` renames them at each start.
 
 ## Secrets
 
-Recordings are made to be looked at by others. Check recordings (`*.vcheck`; "traces" in the source) hold what a player's game could see, and "Make a copy to send" leaves names, chat, and addresses out. Developer recordings (`*.vdev`; "tapes"), for finding faults in
+Recordings are made to be looked at by others. Replays (`*.vreplay`; "films" in the source, with a "trace" of what the checks saw) hold what a player's game could see, and the file that Help makes leaves names, chat, and addresses out. Developer recordings (`*.vdev`; "tapes"), for finding faults in
 Vigil, hold every call, but never the Bordic key, what is typed into a text field, or the command line beyond what is known to be harmless (`secrets.rs`). The key is as many stars as it has characters, so that a tape still
 replays exactly.

@@ -194,7 +194,7 @@ fn is_file_name(n: &str) -> bool {
         && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-fn read(file: &Path) -> Vec<PastMatch> {
+pub fn read(file: &Path) -> Vec<PastMatch> {
     let small = std::fs::metadata(file).is_ok_and(|m| m.len() <= LARGEST_FILE);
     let text = if small { std::fs::read(file).unwrap_or_default() } else { Vec::new() };
     let Ok(v) = json::parse(&text) else { return Vec::new() };

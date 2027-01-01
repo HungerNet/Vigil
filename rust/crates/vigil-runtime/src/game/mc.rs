@@ -12,6 +12,7 @@ use crate::{log, names};
 use std::ffi::CStr;
 use std::sync::Mutex;
 use vigil_jni::jni::{Arg, Fid, Jni, Mid, Native, Obj, jni_failed};
+use vigil_ui::sound::{GameNote, GameSound};
 
 fn rlog(m: &str) {
     log::write(b"runtime", m.as_bytes());
@@ -462,13 +463,63 @@ pub fn add_to_sent_history(env: &dyn Jni, mc: Obj, text: &[u8]) {
     env.delete_local_ref(chat);
 }
 
-/// `playSound`: `note.pling`, the only one Vigil plays.
-pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
+/// What 1.8.9 calls it.
+fn old_name(sound: GameSound) -> &'static str {
+    match sound {
+        GameSound::Button => "gui.button.press",
+        GameSound::ChestOpen => "random.chestopen",
+        GameSound::ChestClose => "random.chestclosed",
+        GameSound::Orb => "random.orb",
+        GameSound::LevelUp => "random.levelup",
+        GameSound::Pop => "random.pop",
+        GameSound::Harp => "note.harp",
+        GameSound::Bass => "note.bass",
+        GameSound::Hat => "note.hat",
+        GameSound::Pling => "note.pling",
+    }
+}
+
+/// How loud the game plays a sound of its menus that says nothing about it.
+const USUAL_VOLUME: f32 = 0.25;
+
+/// A sound of 1.8.9's that is as loud as it is told, or null. (`create` makes only the usual ones.)
+fn new_old_sound(env: &dyn Jni, class: Obj, name: Obj, note: GameNote) -> Obj {
+    let new = env.get_method_id(
+        class,
+        c"<init>",
+        c"(Lnet/minecraft/util/ResourceLocation;FFZILnet/minecraft/client/audio/ISound$AttenuationType;FFF)V",
+    );
+    if new.is_null() || jni_failed(env) {
+        jni_failed(env);
+        return Obj::NULL;
+    }
+    let types = find_class(env, c"net/minecraft/client/audio/ISound$AttenuationType");
+    if types.is_null() {
+        return Obj::NULL;
+    }
+    let none = env.get_static_field_id(types, c"NONE", c"Lnet/minecraft/client/audio/ISound$AttenuationType;");
+    let nowhere = if none.is_null() || jni_failed(env) { Obj::NULL } else { env.get_static_object_field(types, none) };
+    let mut sound = Obj::NULL;
+    if !jni_failed(env) && !nowhere.is_null() {
+        let at = [Arg::F(0.0), Arg::F(0.0), Arg::F(0.0)];
+        let what = [Arg::L(name), Arg::F(note.volume), Arg::F(note.pitch), Arg::Z(false), Arg::I(0), Arg::L(nowhere)];
+        sound = env.new_object(class, new, &[&what[..], &at[..]].concat());
+        if jni_failed(env) {
+            sound = Obj::NULL;
+        }
+        env.delete_local_ref(nowhere);
+    }
+    env.delete_local_ref(types);
+    sound
+}
+
+/// One of the game's own sounds, as its menus play them.
+pub fn play_sound(env: &dyn Jni, mc: Obj, note: GameNote) {
     if mc.is_null() {
         return;
     }
     if let Some(game) = modern(env) {
-        return game.play_pling(env, mc, pitch);
+        return game.play_sound(env, mc, note);
     }
     let mc_class = env.get_object_class(mc);
     let mid_sh = resolve_instance_method(
@@ -490,7 +541,7 @@ pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
     let psr_class = find_class(env, c"net/minecraft/client/audio/PositionedSoundRecord");
     if !rl_class.is_null() && !psr_class.is_null() {
         let rl_ctor = env.get_method_id(rl_class, c"<init>", c"(Ljava/lang/String;)V");
-        let jname = env.new_string_utf(sound_name.to_bytes());
+        let jname = env.new_string_utf(old_name(note.sound).as_bytes());
         let rl = if !rl_ctor.is_null() && !jni_failed(env) {
             env.new_object(rl_class, rl_ctor, &[Arg::L(jname)])
         } else {
@@ -498,7 +549,10 @@ pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
         };
         jni_failed(env);
         let mut sound = Obj::NULL;
-        if !rl.is_null() {
+        if !rl.is_null() && note.volume != USUAL_VOLUME {
+            sound = new_old_sound(env, psr_class, rl, note);
+        }
+        if !rl.is_null() && sound.is_null() {
             let create = resolve_static_method(
                 env,
                 psr_class,
@@ -507,7 +561,7 @@ pub fn play_sound(env: &dyn Jni, mc: Obj, sound_name: &CStr, pitch: f32) {
                 None,
             );
             if !create.is_null() {
-                sound = env.call_static_object_method(psr_class, create, &[Arg::L(rl), Arg::F(pitch)]);
+                sound = env.call_static_object_method(psr_class, create, &[Arg::L(rl), Arg::F(note.pitch)]);
             }
             if jni_failed(env) {
                 sound = Obj::NULL;

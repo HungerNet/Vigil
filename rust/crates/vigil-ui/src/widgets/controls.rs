@@ -386,16 +386,19 @@ pub fn dropdown(ui: &mut Ui, id: Id, rc: Rect, options: &[String], selected: &mu
     }
     let open_t = ui.anim(mix_id(id, 3), if ui.popup == id { 1.0 } else { 0.0 }, 3.0 / motion::POPOVER);
     if open_t > 0.01 {
-        let item_h = 32.0f32;
+        // (A list that is longer than the window is drawn closer together.)
+        const EDGE: f32 = 8.0;
+        let item_h = minf(32.0, (ui.r.height() - 2.0 * EDGE - 8.0) / options.len().max(1) as f32);
         let mut pop = Rect::new(
             rc.x + ui.r.offset_x(),
             rc.b() + 6.0 + ui.r.offset_y(),
             maxf(rc.w, 180.0),
             item_h * options.len() as f32 + 8.0,
         );
-        let above = pop.b() > ui.r.height() - 8.0;
+        let above = pop.b() > ui.r.height() - EDGE;
         if above {
-            pop.y = rc.y + ui.r.offset_y() - pop.h - 6.0;
+            // Over the field itself where there is not enough room above it.
+            pop.y = maxf(EDGE, rc.y + ui.r.offset_y() - pop.h - 6.0);
         }
         if ui.popup == id {
             ui.popup_rect = pop;

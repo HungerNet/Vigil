@@ -307,6 +307,9 @@ impl CheckImpl for Reach {
             }
             ctx.debug(attacker, line);
         }
+        if ev.smash {
+            return; // Out of a fall, or thrown up by Wind Burst: nobody sees well where the two were.
+        }
         // Who has a slow connection sees others longer ago than the latency window reaches back.
         let mut reach = ev.reach;
         let slow = 3 + cpp::clamp(attacker.cur().ping_ms, 0, 600) as usize / 50;
@@ -336,9 +339,6 @@ impl CheckImpl for Reach {
             );
         }
 
-        if ev.smash {
-            return; // Out of a fall: nobody sees well where the two were.
-        }
         st.add(ctx.game(), ev, attacker, victim);
         if st.beyond.len() < HITS.1 || st.since < AGAIN {
             return;

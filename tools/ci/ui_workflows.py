@@ -63,8 +63,8 @@ WORKFLOWS = {
     ),
     "records-notes": (
         ["--page", "records", "--option", "records=1"],
-        click(6, 620, 380)               # Halloway
-        + click(12, 1110, 444)           # the note field
+        click(6, 620, 444)               # Halloway
+        + click(12, 1110, 425)           # the note field
         + ["18 char Seen bridging in lobby 3|", "24 key 13", "30 option records=0"]
         + click(34, 620, 380)            # the first confirmed record
         + click(40, 1326, 234),          # exempt instead
@@ -101,45 +101,43 @@ WORKFLOWS = {
     ),
     "settings-appearance": (
         ["--page", "settings", "--section", "appearance"],
-        click(6, 910, 520)               # the Dusk theme
-        + click(14, 1049, 653)           # an accent
-        + ["20 move 900 600", "21 wheel -12"]
-        + click(42, 1240, 850)           # the blur slider
+        click(6, 910, 500)               # the Dusk theme
+        + click(14, 1008, 617)           # an accent
+        + click(42, 1240, 783)           # the blur slider
         + ["50 key 37", "52 key 37", "54 key 39 shift"]  # the focused slider by keyboard: steps away from
         #                                        # its ends (a step's size shows), then Shift: 10 steps
-        + click(60, 1230, 789),          # the interface scale (deferred until release)
+        + click(60, 1230, 723),          # the interface scale (deferred until release)
         [("settings.txt", "ui.theme = 6"), ("settings.txt", "ui.scale = 1.5\n"), ("settings.txt", "ui.blur = 2.")],
     ),
     "settings-theme-editor": (
         ["--page", "settings", "--section", "appearance"],
-        click(6, 1325, 540)              # the Custom theme
-        + click(14, 940, 760)            # a colour from the field
-        + click(22, 1150, 735) + [f"{26 + k} key 8" for k in range(8)] + ["36 char #20C040", "40 key 13"],
+        click(6, 1325, 500)              # the Custom theme
+        + click(14, 940, 720)            # a colour from the field
+        + click(22, 1170, 658) + [f"{26 + k} key 8" for k in range(8)] + ["36 char #20C040", "40 key 13"],
         [("settings.txt", "ui.theme = 9"), ("settings.txt", "ui.custom.hue = 132")],
     ),
     "settings-server-list": (
         ["--page", "settings", "--section", "servers"],
         ["5 move 900 600", "6 wheel -12"]
-        + click(40, 1000, 448) + ["46 char Survival.example.net:25565", "50 key 13"]
-        + click(60, 809, 448)            # PvP
-        + click(66, 1000, 448) + ["72 char duels.example.net", "76 key 13"],
+        + click(40, 1000, 408) + ["46 char Survival.example.net:25565", "50 key 13"]
+        + click(60, 809, 408)            # PvP
+        + click(66, 1000, 408) + ["72 char duels.example.net", "76 key 13"],
         [("settings.txt", "servers.smp = 0 text survival.example.net\n"), ("settings.txt", "servers.pvp = 0 text duels.example.net\n")],
     ),
     "settings-alerts": (
-        ["--page", "settings", "--section", "on screen"],
-        click(6, 1218, 467) + click(30, 1107, 618)       # Notification position: Bottom left
-        + click(50, 1250, 398)           # the duration slider
-        + click(58, 1342, 398)           # its value: typed
+        ["--page", "settings", "--section", "alerts"],
+        click(6, 1218, 790) + click(30, 1107, 710)       # Notification position: Bottom left
+        + click(50, 1250, 722)           # the duration slider
+        + click(58, 1342, 722)           # its value: typed
         + ["64 key 8", "65 key 8", "66 key 8", "67 key 8", "68 key 8", "70 char 9.5", "74 key 13"]
-        + click(78, 1328, 544)           # Notification size: Detailed
-        + click(100, 500, 410)            # the tab Alerts
-        + click(130, 1081, 494),         # Match briefing: Off
+        + click(78, 1328, 859)           # Notification size: Detailed
+        + click(100, 1081, 462),         # Match briefing: Off
         [("settings.txt", "ui.toastPosition = 3"), ("settings.txt", "ui.toastSize = 1"), ("settings.txt", "alerts.briefing = 0"),
          ("settings.txt", "ui.toastSeconds = 9.5")],
     ),
     "move-overlay": (                    # Both are dragged, then one moved on with the arrow keys; Escape goes back to the settings.
-        ["--page", "settings", "--section", "on screen"],
-        click(50, 1300, 649)
+        ["--page", "settings", "--section", "alerts"],
+        ["5 move 900 600", "6 wheel -12"] + click(50, 1300, 848)
         + ["90 move 1400 50", "92 down 1400 50", "94 move 900 500", "96 move 500 600", "98 up 500 600",
            "102 move 800 100", "104 down 800 100", "106 move 805 700", "108 move 805 960", "110 up 805 960",
            "114 key 9", "118 key 39", "120 key 39 shift", "130 key 27", "150 trace state"],
@@ -150,21 +148,21 @@ WORKFLOWS = {
         ["2 set combat.range 8", "2 set exempt.iceTicks 10", "5 move 900 600", "20 wheel -40"]
         + click(60, 815, 871)            # Reset all advanced settings
         + ["66 key 49 ctrl", "74 search Settle", "84 key 13"],  # Overview; a setting from the search: opens the section
-        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 16 ")],
+        [("settings.txt", "combat.range = 6\n"), ("settings.txt", "exempt.iceTicks = 40\n"), ("state", "section 13 ")],
     ),
     "settings-own-servers": (
         ["--page", "settings", "--section", "servers"],
         ["5 move 900 600", "6 wheel -12"]
-        + click(40, 808, 604) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
+        + click(40, 808, 580) + ["46 char Friends", "50 move 900 500", "51 wheel -12"]  # Add a server profile, its name
         + click(90, 1335, 606)           # PvP
         + click(98, 1000, 758) + ["104 char play.example.net:25565", "108 key 13", "112 char 10.0.0.7", "116 key 13"],
         [("settings.txt", 'servers.own = 0 text {"profiles":[{"name":"Friends","kind":"pvp","combat":"automatic","addresses":["play.example.net","10.0.0.7"]}]}')],
     ),
     "keybind-capture": (
         ["--page", "settings", "--section", "keybinds"],
-        click(6, 1305, 397) + ["12 key 74"]      # Toggle Auto Who: J
-        + click(18, 1305, 457) + ["24 key 74"]   # Toggle Fast Buy: J as well (a conflict)
-        + click(30, 1305, 338) + ["36 key 27"],  # Open Vigil: capture cancelled
+        click(6, 1305, 373) + ["12 key 74"]      # Toggle Auto Who: J
+        + click(18, 1305, 433) + ["24 key 74"]   # Toggle Fast Buy: J as well (a conflict)
+        + click(30, 1305, 314) + ["36 key 27"],  # Open Vigil: capture cancelled
         [],
     ),
     "checks": (
@@ -172,7 +170,7 @@ WORKFLOWS = {
         click(6, 1113, 480)              # sensitivity preset: Strict
         + click(14, 830, 853)            # an indicator off
         + click(22, 1200, 628)           # an indicator weight
-        + click(30, 727, 655)            # AutoBlock off
+        + click(30, 727, 732)            # AutoBlock off
         + click(38, 1358, 237),          # KillAura off
         [("settings.txt", "checks.killaura.enabled = 0"), ("settings.txt", "checks.killaura.preset = 2"),
          ("settings.txt", "checks.autoblock.enabled = 0")],
@@ -205,8 +203,8 @@ WORKFLOWS = {
     "paste": (
         ["--page", "records", "--option", "records=1"],
         ["3 copied Seen bridging in lobby 3|"]
-        + click(6, 620, 380)             # Halloway
-        + click(12, 1110, 444)           # the note field
+        + click(6, 620, 444)             # Halloway
+        + click(12, 1110, 425)           # the note field
         + ["18 char \x16", "24 key 13"],         # Ctrl+V, as Windows gives it to a text field
         [("marks.json", "Seen bridging in lobby 3")],
     ),
@@ -242,27 +240,35 @@ WORKFLOWS = {
     ),
     "status": (
         ["--page", "status"],
-        ["2 move 900 700", "3 wheel -3"]
-        + click(40, 1183, 670)           # Open folder
-        + ["46 move 900 700", "47 wheel -12"]
-        + click(84, 1145, 283)           # Save report
-        + click(92, 1020, 283),          # Copy report
-        [("actions.txt", "open "), ("clipboard.txt", "Vigil diagnostics report"), ("clipboard.txt", "[Game & hooks]")],
+        click(6, 507, 346)               # Details
+        + ["20 move 900 700", "21 wheel -3"]
+        + click(60, 1183, 718)           # Open folder
+        + click(70, 1006, 830),          # Send a report: goes to Help
+        [("actions.txt", "open "), ("state", "open 1 page 9 ")],
     ),
     "help": (                            # everything is chosen, and an email is wanted
         ["--page", "help"],
-        click(10, 845, 648) + click(30, 526, 648),   # Choose everything, Write email
-        [("actions.txt", "package 447")],
+        click(10, 845, 599) + click(30, 526, 687),   # Choose everything, Write email
+        [("actions.txt", "package 415")],
+    ),
+    "replay-names": (                    # one is kept, renamed with Enter, and not with Esc
+        ["--page", "replays", "--option", "replays-tab=0"],
+        click(10, 1030, 378)             # Keep
+        + click(20, 1170, 230)           # the pencil
+        + ["30 key 8 ctrl", "32 char Best game|", "36 key 13"]
+        + click(50, 1170, 230) + ["60 char xyz", "64 key 27"],
+        [("actions.txt", "keep Hypixel Bed Wars 01-01 20.24.vreplay true"),
+         ("actions.txt", "rename Hypixel Bed Wars 01-01 20.24.vreplay to Best game")],
     ),
     # The first start: the sample alert is opened with the menu key (released first: it opened the menu), every choice is
     # made, Enter ends it.
     "onboarding": (
         ["--onboarding", "0"],
         ["2 key 161", "4 key 39", "40 key 161", "60 key 39"]
-        + click(80, 720, 407)            # alerts on the screen: off
-        + click(90, 879, 470)            # bottom left
-        + click(100, 1033, 537)          # Strict, for every check
-        + click(110, 967, 621)           # the theme Paper
+        + click(80, 678, 365)            # alerts on the screen: off
+        + click(90, 876, 427)            # bottom left
+        + click(100, 1033, 493)          # Strict, for every check
+        + click(110, 959, 664)           # the theme Paper
         + ["130 key 39"]
         + click(150, 1087, 344)          # Auto Who
         + click(160, 1087, 458)          # the party detectors
@@ -295,7 +301,7 @@ WORKFLOWS = {
     ),
     "discord-offer-choose": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1258, 190),
-        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 14 ")],
+        [("settings.txt", "discord.presence = 0"), ("settings.txt", "ui.discordSeen = 1"), ("state", " section 11 ")],
     ),
     "discord-offer-no": (
         ["--page", "overview"], ["0 set ui.discordSeen 0"] + click(40, 1143, 190),

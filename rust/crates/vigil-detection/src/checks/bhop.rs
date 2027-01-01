@@ -106,6 +106,8 @@ impl Air {
 
 /// How high a jump is after two ticks, and a little (blocks).
 const AFTER_TWO_TICKS: f64 = 0.8;
+/// Who gets no farther than this has not hopped anywhere (blocks): getting up from a cushion looks like a very short jump.
+const ON_THE_SPOT: f64 = 0.5;
 /// Longer than this between two positions of somebody on the move is a pause (ticks).
 const SILENT: i32 = 3;
 
@@ -222,6 +224,7 @@ impl CheckImpl for BHop {
             && seg.jump_boost < 0
             && seg.air_ticks <= max_air
             && seg.air_ticks >= 2
+            && seg.horizontal_distance > ON_THE_SPOT
         {
             let sev = cpp::clamp((f64::from(max_air) + 1.0 - f64::from(seg.air_ticks)) / 4.0, 0.35, 1.0) as f32;
             ctx.emit(

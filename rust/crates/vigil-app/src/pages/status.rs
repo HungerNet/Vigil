@@ -1,7 +1,7 @@
 //! Is Vigil healthy? Injection and hooks, the detection engine, signals from
 //! the game, services (utilities, chat, identity), data, diagnostics and a live runtime log.
 
-use vigil_detection::clock::{stamp_compact, stamp_log};
+use vigil_detection::clock::stamp_log;
 use vigil_detection::matchtracker::game_phase_name;
 use vigil_ui::anim::{ease, motion_level};
 use vigil_ui::cpp::maxf;
@@ -559,65 +559,13 @@ fn diagnostics_card(ctx: &mut Ctx<'_>, x: f32, y: f32, w: f32) -> f32 {
 
     // Actions (right column).
     let bx = c.x + c.w * 0.5 + 10.0;
-    let mut by = c.y + 46.0;
-    let b1 = button_width(ui, "Copy report", true);
-    if button(
-        ui,
-        hash_id("diag-copy"),
-        Rect::new(bx, by, b1, 32.0),
-        "Copy report",
-        ButtonKind::Secondary,
-        Some(Icon::Copy),
-    ) {
-        let report = build_diagnostics_report(ctx);
-        vigil_ui::sys::copy_to_clipboard(report.as_bytes());
-        ctx.state.diag_note = "Report copied. Paste it into your bug report.".into();
-        ctx.state.diag_note_at = ctx.ui.time;
+    let by = c.y + 46.0;
+    let label = "Send a report";
+    let b1 = button_width(ui, label, true);
+    let rc = Rect::new(bx, by, b1, 32.0);
+    if button(ui, hash_id("diag-send"), rc, label, ButtonKind::Secondary, Some(Icon::Export)) {
+        ctx.navigate(Page::Help);
     }
-    let ui = &mut *ctx.ui;
-    let b2 = button_width(ui, "Save report", true);
-    if button(
-        ui,
-        hash_id("diag-save"),
-        Rect::new(bx + b1 + 8.0, by, b2, 32.0),
-        "Save report",
-        ButtonKind::Ghost,
-        Some(Icon::Save),
-    ) {
-        let dir = std::path::PathBuf::from(host::data_directory(ctx.host)).join("diagnostics");
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join(format!("report-{}.txt", stamp_compact(&local_now())));
-        let report = build_diagnostics_report(ctx);
-        let ok = std::fs::write(&file, report.as_bytes()).is_ok();
-        ctx.state.diag_note = if ok {
-            format!(
-                "Saved {} in the diagnostics folder.",
-                file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
-            )
-        } else {
-            "The report could not be saved.".into()
-        };
-        ctx.state.diag_note_at = ctx.ui.time;
-    }
-    by += 42.0;
-    let ui = &mut *ctx.ui;
-    let fresh = ui.time - ctx.state.diag_note_at < 5.0;
-    let note = if fresh {
-        ctx.state.diag_note.clone()
-    } else {
-        "Reports never include player names, keys, or your notes.".to_string()
-    };
-    ui.fonts.draw_wrapped(
-        &mut ui.r,
-        &ty::CAPTION,
-        bx,
-        by,
-        c.r() - 20.0 - bx,
-        &note,
-        if fresh { t.sev_clear } else { t.text_faint },
-        3.0,
-        2,
-    );
     c.h
 }
 
@@ -697,6 +645,27 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             );
         }
         y += hero.h + 14.0;
+    }
+    if !hl.problems.is_empty() {
+        let ui = &mut *ctx.ui;
+        let c = Rect::new(area.x, y, w, 20.0 + 28.0 * hl.problems.len() as f32);
+        card(ui, c, false, -1.0);
+        for (i, what) in hl.problems.iter().enumerate() {
+            status_row(ui, c.x + 22.0, c.y + 14.0 + 28.0 * i as f32, c.w - 44.0, State::Warn, what, "");
+        }
+        y += c.h + 14.0;
+    }
+    let details = ctx.state.status_details;
+    let label = if details { "Hide details" } else { "Details" };
+    let rc = Rect::new(area.x, y, button_width(ctx.ui, label, true), 32.0);
+    let icon = if details { Icon::ChevronUp } else { Icon::ChevronDown };
+    if button(ctx.ui, hash_id("status-details"), rc, label, ButtonKind::Ghost, Some(icon)) {
+        ctx.state.status_details = !details;
+    }
+    y += 32.0 + 14.0;
+    if !details {
+        end_scroll(ctx.ui, sid, view, y - (top + off));
+        return;
     }
 
     // Six cards: three beside each other, two in a narrow window.
@@ -1097,7 +1066,7 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
             inr.x,
             ry + 2.0,
             inr.w,
-            "No analytics or telemetry. Online only for the above and what Settings \u{203a} Updates and Discord have switched on.",
+            "No analytics or telemetry.",
             t.text_faint,
             3.0,
             0,

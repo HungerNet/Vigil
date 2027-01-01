@@ -60,6 +60,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // (A replay holds one, too.)
+    let trace_bytes = vigil_formats::film::checks(&trace_bytes).unwrap_or(trace_bytes);
     let t = match trace::read(&trace_bytes) {
         Ok(t) => t,
         Err(e) => {

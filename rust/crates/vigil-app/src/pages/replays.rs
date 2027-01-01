@@ -1,7 +1,7 @@
-//! Every replay that is kept: the list on the left, the chosen one on the right. Those of now are in the engine's memory; a flagged player's
-//! profile that a match kept, and a saved one, bring theirs along.
+//! The recorded matches, which the game plays again, and the clips of this session: the list on the left, the chosen one on the right. The clips of
+//! a past match and of a saved profile are with them (Matches, Records).
 
-use vigil_detection::evidence::{Evidence, Text};
+use vigil_detection::evidence::Evidence;
 use vigil_detection::session::PlayerRecord;
 use vigil_ui::cpp::{clampf, maxf, minf};
 use vigil_ui::font::{Align, type_ as ty};
@@ -10,7 +10,7 @@ use vigil_ui::icons::{Icon, draw_icon};
 use vigil_ui::sound::Sound;
 use vigil_ui::widgets::{
     ButtonKind, Ui, begin_scroll, button, button_width, card, empty_state, end_scroll, format_clock, hash_bytes,
-    hash_id, hash_id_seed, segmented,
+    hash_id, hash_id_seed, icon_button, segmented, text_field, vk,
 };
 
 use crate::common::{ago_label, epoch_ago_label, page_header, page_purpose, player_avatar};
@@ -20,17 +20,7 @@ use crate::matches::mode_name;
 use crate::pages::matches::{ROW, arrows, figures, row_ground};
 use crate::pages::replay;
 use crate::pages::settings::section_by_name;
-use crate::records::OF_A_MATCH;
 use crate::state::{Ctx, Page, ProfileTab, play, s, txta};
-
-/// A profile on the disk that may have replays.
-struct Kept {
-    /// As [`crate::records::RecordsService::take_loaded`] knows it.
-    id: String,
-    name: Text,
-    about: String,
-    epoch_ms: f64,
-}
 
 /// The replays of a player, the newest first: each clip with the last evidence that it shows.
 fn clips(p: &PlayerRecord) -> Vec<&Evidence> {
@@ -43,42 +33,6 @@ fn clips(p: &PlayerRecord) -> Vec<&Evidence> {
     let mut all: Vec<&Evidence> = p.clips.iter().filter_map(last).collect();
     all.sort_by_key(|e| std::cmp::Reverse(e.tick));
     all
-}
-
-/// The profiles of past matches and the saved ones, the newest first.
-fn kept(ctx: &Ctx<'_>) -> Vec<Kept> {
-    let mut all: Vec<Kept> = Vec::new();
-    for m in ctx.records.matches.list() {
-        for p in m.flagged.iter().filter(|p| !p.file.is_empty()) {
-            let about = format!("{} \u{b7} {}", p.check, crate::matches::mode_name(&m.mode));
-            let epoch_ms = m.when + m.length_ms;
-            all.push(Kept { id: format!("{OF_A_MATCH}{}", p.file), name: p.name.clone(), about, epoch_ms });
-        }
-    }
-    for p in ctx.records.store().list() {
-        let about = "Saved profile".to_string();
-        all.push(Kept { id: p.id.clone(), name: p.name.clone(), about, epoch_ms: p.saved_at_epoch_ms });
-    }
-    all.sort_by(|a, b| b.epoch_ms.total_cmp(&a.epoch_ms));
-    all
-}
-
-/// The profile that the replay on the page is from, at its evidence.
-fn to_profile(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: u64) {
-    let file = ctx.state.replays_file.clone();
-    if ctx.state.replays_tab == 0 {
-        ctx.open_player(&p.key, ProfileTab::Evidence);
-    } else if let Some(name) = file.strip_prefix(OF_A_MATCH) {
-        let of = |m: &&crate::matches::PastMatch| m.flagged.iter().any(|p| p.file == name);
-        let when = ctx.records.matches.list().iter().find(of).map_or(0.0, |m| m.when);
-        ctx.navigate(Page::Matches);
-        (ctx.state.matches_tab, ctx.state.selected_match) = (0, when);
-        ctx.state.matches_search.clear();
-        ctx.state.match_profile = name.to_string();
-    } else {
-        ctx.open_record(file.as_bytes(), 3);
-    }
-    ctx.state.show_evidence(evidence);
 }
 
 /// Two lines of a row, with the time at the right.
@@ -120,46 +74,6 @@ fn list_of_now(ctx: &mut Ctx<'_>, all: &[(&PlayerRecord, &Evidence)], view: Rect
     chosen
 }
 
-/// The profiles, and below the open one its replays. A click opens a profile, or one of its replays.
-fn list_of_kept(ctx: &mut Ctx<'_>, all: &[Kept], opened: Option<&PlayerRecord>, view: Rect) -> Option<u64> {
-    let sid = hash_id("replays-kept");
-    let t = ctx.ui.th();
-    let mut chosen = None;
-    let off = begin_scroll(ctx.ui, sid, view);
-    let mut y = view.y + off + 2.0;
-    for k in all {
-        let row = Rect::new(view.x, y, view.w, 56.0);
-        y += ROW;
-        let this = ctx.state.replays_file == k.id;
-        if row.b() >= view.y && row.y <= view.b() {
-            let id = hash_id_seed("replay-file", hash_id(&k.id));
-            if row_ground(ctx, id, &row, false) && !this {
-                ctx.state.replays_file.clone_from(&k.id);
-                ctx.state.replay.evidence = 0;
-            }
-            let icon = if this { Icon::ChevronDown } else { Icon::ChevronRight };
-            draw_icon(&mut ctx.ui.r, icon, row.x + 20.0, row.cy() - 8.0, 16.0, t.text_muted, 1.8);
-            lines(ctx, row.x + 50.0, &row, &s(&k.name), &k.about, &epoch_ago_label(k.epoch_ms));
-        }
-        let Some(p) = opened.filter(|_| this) else { continue };
-        let shown = p.evidence.iter().find(|e| e.id == ctx.state.replay.evidence).and_then(|e| p.clip_at(e.tick));
-        let shown = shown.map(|c| c.tick);
-        for ev in clips(p) {
-            let row = Rect::new(view.x + 34.0, y, view.w - 34.0, 34.0);
-            y += 36.0;
-            let id = hash_id_seed("replay-of-file", hash_id(&k.id) ^ ev.id);
-            if row_ground(ctx, id, &row, p.clip_at(ev.tick).map(|c| c.tick) == shown) {
-                chosen = Some(ev.id);
-            }
-            let check = ctx.e.checks()[ev.check as usize].base.name;
-            let l = format!("{check} \u{b7} {}", s(&ev.summary));
-            txta(ctx.ui, ty::SMALL, row.x + 16.0, row.y + 8.0, &l, t.text_muted, Align::Left, row.w - 30.0);
-        }
-    }
-    end_scroll(ctx.ui, sid, view, y - (view.y + off) + 6.0);
-    chosen
-}
-
 /// Opens this one of the player's replays, or without one the newest, which waits for the user.
 fn choose(ctx: &mut Ctx<'_>, p: &PlayerRecord, evidence: Option<u64>) {
     if let Some(id) = evidence {
@@ -182,29 +96,27 @@ pub fn draw(ctx: &mut Ctx<'_>, area: Rect) {
     let rc = Rect::new(area.r() - bw, area.y - 2.0, bw, 32.0);
     if button(ctx.ui, hash_id("replays-settings"), rc, label, ButtonKind::Ghost, Some(Icon::Settings)) {
         ctx.navigate(Page::Settings);
-        ctx.state.settings_section = section_by_name("Replays");
+        ctx.state.settings_section = section_by_name("Recordings");
         return;
     }
+    record_button(ctx, rc.x - 8.0, rc.y);
     let rail = Rect::new(area.x, top, clampf(area.w * 0.32, 230.0, 300.0), area.b() - top);
     let main = Rect::new(rail.r() + 14.0, top, area.r() - rail.r() - 14.0, area.b() - top);
     card(ctx.ui, rail, false, -1.0);
     let films = crate::host::films(ctx.host);
-    let narrow = rail.w < 270.0;
-    let mut tabs = [if narrow { "Now" } else { "This session" }, "Kept"].map(String::from).to_vec();
-    if films.supported {
-        tabs.push(if narrow { "Matches" } else { "Full matches" }.into());
-    } else {
-        ctx.state.replays_tab = ctx.state.replays_tab.min(1);
-    }
+    // (Without films there is one kind, and nothing to choose.)
+    let clips_only = !films.supported;
+    let tabs = ["Matches", "Clips"].map(String::from);
     let bar = Rect::new(rail.x + 14.0, rail.y + 14.0, rail.w - 28.0, 28.0);
-    if segmented(ctx.ui, hash_id("replays-tabs"), bar, &tabs, &mut ctx.state.replays_tab) {
+    if !clips_only && segmented(ctx.ui, hash_id("replays-tabs"), bar, &tabs, &mut ctx.state.replays_tab) {
         ctx.state.replay.evidence = 0;
     }
-    let view = Rect::new(rail.x + 6.0, rail.y + 52.0, rail.w - 12.0, rail.h - 58.0);
-    match ctx.state.replays_tab {
-        0 => now(ctx, view, main),
-        1 => of_the_disk(ctx, view, main),
-        _ => matches_to_watch(ctx, &films, view, main),
+    let above = if clips_only { 8.0 } else { 52.0 };
+    let view = Rect::new(rail.x + 6.0, rail.y + above, rail.w - 12.0, rail.h - above - 6.0);
+    if clips_only || ctx.state.replays_tab == 1 {
+        now(ctx, view, main);
+    } else {
+        matches_to_watch(ctx, &films, view, main);
     }
 }
 
@@ -214,7 +126,7 @@ fn now(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
         e.session().players().iter().flat_map(|p| clips(p).into_iter().map(move |ev| (p, ev))).collect();
     all.sort_by(|a, b| b.1.time_ms.total_cmp(&a.1.time_ms));
     if all.is_empty() {
-        empty_state(ctx.ui, view, Icon::Play, "No replays yet", "");
+        empty_state(ctx.ui, view, Icon::Play, "No clips yet", "");
         if ctx.settings.get_bool("data.replays", true) {
             nothing(
                 ctx,
@@ -241,46 +153,6 @@ fn now(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
     watched(ctx, p, main);
 }
 
-fn of_the_disk(ctx: &mut Ctx<'_>, view: Rect, main: Rect) {
-    let all = kept(ctx);
-    if all.is_empty() {
-        empty_state(ctx.ui, view, Icon::Folder, "Nothing kept yet", "");
-        nothing(
-            ctx,
-            main,
-            "Nothing kept yet",
-            "Flagged players of past matches appear here, and profiles that you save.",
-        );
-        return;
-    }
-    if !all.iter().any(|k| k.id == ctx.state.replays_file) {
-        ctx.state.replays_file.clone_from(&all[0].id);
-        ctx.state.replay.evidence = 0;
-    }
-    let file = ctx.state.replays_file.clone();
-    let snap = match ctx.records.take_loaded(ctx.e, &file) {
-        Ok(snap) => snap,
-        Err(why) => {
-            list_of_kept(ctx, &all, None, view);
-            nothing(ctx, main, "This profile can't be opened", &why);
-            return;
-        }
-    };
-    let p = &snap.record;
-    let chosen = list_of_kept(ctx, &all, Some(p), view);
-    if ctx.state.replays_file == file {
-        if chosen.is_some() || ctx.state.replay.evidence == 0 || ctx.state.replay.player != p.key {
-            choose(ctx, p, chosen);
-        }
-        if clips(p).is_empty() {
-            nothing(ctx, main, "No replay here", "This profile was kept without one.");
-        } else {
-            watched(ctx, p, main);
-        }
-    }
-    ctx.records.put_back(snap);
-}
-
 /// Nothing to see here, for a setting is off: a button turns it on.
 fn off(ctx: &mut Ctx<'_>, main: Rect, title: &str, body: &str, label: &str, key: &str) {
     nothing(ctx, main, title, body);
@@ -290,6 +162,25 @@ fn off(ctx: &mut Ctx<'_>, main: Rect, title: &str, body: &str, label: &str, key:
         ctx.settings.set_key(ctx.host, key, 1.0);
         play(ctx.settings, Sound::Confirm);
     }
+}
+
+/// Records what is played now, whether or not matches are saved, until it is pressed again.
+fn record_button(ctx: &mut Ctx<'_>, right: f32, y: f32) {
+    let films = crate::host::films(ctx.host);
+    if !films.supported {
+        return;
+    }
+    let (label, icon) = if films.recording { ("Stop recording", Icon::Close) } else { ("Record now", Icon::Dot) };
+    let bw = button_width(ctx.ui, label, true);
+    let rc = Rect::new(right - bw, y, bw, 32.0);
+    if button(ctx.ui, hash_id("replays-record"), rc, label, ButtonKind::Ghost, Some(icon)) {
+        crate::host::set_trace_recording(ctx.host, !films.recording);
+    }
+}
+
+/// What a replay is called: its file's name.
+fn name_of(f: &FilmInfo) -> &str {
+    f.file.strip_suffix(".vreplay").unwrap_or(&f.file)
 }
 
 /// The server's name, where it is known, and this.
@@ -324,8 +215,16 @@ fn matches_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, view: Rect, main: Rect
         if row_ground(ctx, ids[i], &row, at == i) {
             chosen = Some(i);
         }
-        let about = of_server(f, &format_clock(f.length_ms / 1000.0));
-        lines(ctx, row.x + 18.0, &row, &mode_name(&f.mode), &about, &epoch_ago_label(f.when));
+        let long = format_clock(f.length_ms / 1000.0);
+        let about = of_server(f, &format!("{long} \u{b7} {}", epoch_ago_label(f.when)));
+        let t = ctx.ui.th();
+        let (x, mut right) = (row.x + 18.0, row.r() - 16.0);
+        if f.kept {
+            right -= 24.0;
+            draw_icon(&mut ctx.ui.r, Icon::Save, right + 8.0, row.cy() - 8.0, 16.0, t.text_muted, 1.6);
+        }
+        txta(ctx.ui, ty::BODY_STRONG, x, row.y + 9.0, name_of(f), t.text, Align::Left, right - x);
+        txta(ctx.ui, ty::CAPTION, x, row.y + 29.0, &about, t.text_muted, Align::Left, right - x);
     }
     end_scroll(ctx.ui, sid, view, 2.0 + ROW * films.list.len() as f32 + 6.0);
     let at = chosen.unwrap_or(at);
@@ -382,12 +281,44 @@ pub fn film_of(films: &FilmsInfo, when: f64, length_ms: f64) -> Option<&FilmInfo
     films.list.iter().filter(of).max_by(|a, b| both(a).total_cmp(&both(b)))
 }
 
+/// The replay's name with a pencil beside it, or the field to type another one: Enter saves it, Esc does not. Empty: as it was called first.
+fn name_line(ctx: &mut Ctx<'_>, f: &FilmInfo, x: f32, y: f32, w: f32) {
+    let t = ctx.ui.th();
+    let id = hash_id("replays-name");
+    let Some((file, mut typed)) = ctx.state.replays_rename.take().filter(|(file, _)| *file == f.file) else {
+        let nw = txta(ctx.ui, ty::HEADING, x, y, name_of(f), t.text, Align::Left, w - 40.0);
+        let pencil = Rect::new(x + nw + 8.0, y + 1.0, 28.0, 28.0);
+        if icon_button(ctx.ui, hash_id("replays-rename"), pencil, Icon::Edit, "Rename", false) {
+            ctx.state.replays_rename = Some((f.file.clone(), name_of(f).to_string()));
+            ctx.ui.focus = id;
+            // (With the keyboard, too, what is typed goes there.)
+            ctx.ui.kb_focus = id;
+        }
+        return;
+    };
+    let given_up = ctx.ui.input.keys.iter().any(|k| k.down && k.vk == vk::ESCAPE);
+    let at = Rect::new(x, y - 1.0, minf(w, 460.0), 32.0);
+    text_field(ctx.ui, id, at, &mut typed, "Empty: its first name", Icon::Edit, false, 80);
+    if ctx.ui.focus == id {
+        ctx.state.replays_rename = Some((file, typed));
+    } else if !given_up && typed != name_of(f) && crate::host::rename_film(ctx.host, &f.file, &typed) {
+        // (It has another file now.)
+        let list = crate::host::films(ctx.host).list;
+        if let Some(now) = list.iter().find(|n| n.when == f.when) {
+            ctx.state.replays_match.clone_from(&now.file);
+        }
+        play(ctx.settings, Sound::Confirm);
+    }
+}
+
 fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect) {
     let t = ctx.ui.th();
     card(ctx.ui, main, false, -1.0);
     let (x, w) = (main.x + 22.0, main.w - 44.0);
-    txta(ctx.ui, ty::HEADING, x, main.y + 14.0, &mode_name(&f.mode), t.text, Align::Left, w);
-    let sub = of_server(f, &date_text(f.when));
+    name_line(ctx, f, x, main.y + 14.0, w);
+    let mode = mode_name(&f.mode);
+    let sub =
+        of_server(f, &if mode.is_empty() { date_text(f.when) } else { format!("{mode} \u{b7} {}", date_text(f.when)) });
     txta(ctx.ui, ty::SMALL, x, main.y + 48.0, &sub, t.text_muted, Align::Left, w);
     let cells = [
         ("Length", format_clock(f.length_ms / 1000.0), t.text),
@@ -399,8 +330,21 @@ fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect
     let key = hash_id(&f.file);
     let bw = watch_width(ctx.ui);
     watch_button(ctx, films, f, Rect::new(x, y, bw, 34.0));
+    let (keep, tip) = if f.kept {
+        ("Kept", "This replay stays when the oldest ones are deleted. Click to let it go.")
+    } else {
+        ("Keep", "Never delete this replay to make room.")
+    };
+    let kw = button_width(ctx.ui, keep, true);
+    let rc = Rect::new(x + bw + 10.0, y, kw, 34.0);
+    let kind = if f.kept { ButtonKind::Secondary } else { ButtonKind::Ghost };
+    if button(ctx.ui, hash_id_seed("replays-keep", key), rc, keep, kind, Some(Icon::Save)) {
+        crate::host::keep_film(ctx.host, &f.file, !f.kept);
+        play(ctx.settings, Sound::Confirm);
+    }
+    ctx.ui.tooltip(hash_id("replays-keep-tip"), &rc, tip.into());
     let labels = ["Delete", "Click again to delete"];
-    let rc = Rect::new(x + bw + 10.0, y, 0.0, 34.0);
+    let rc = Rect::new(rc.r() + 8.0, y, 0.0, 34.0);
     let kinds = [ButtonKind::Ghost, ButtonKind::Danger];
     if twice(ctx, hash_id_seed("replays-delete", key), rc, labels, kinds, Icon::Trash) {
         crate::host::delete_film(ctx.host, &f.file);
@@ -421,13 +365,15 @@ fn match_to_watch(ctx: &mut Ctx<'_>, films: &FilmsInfo, f: &FilmInfo, main: Rect
 fn watched(ctx: &mut Ctx<'_>, p: &PlayerRecord, main: Rect) {
     let evidence = ctx.state.replay.evidence;
     if replay::draw(ctx, p, main) && ctx.state.replay.evidence == 0 {
-        to_profile(ctx, p, evidence);
+        ctx.open_player(&p.key, ProfileTab::Evidence);
+        ctx.state.show_evidence(evidence);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vigil_detection::evidence::Text;
     use vigil_formats::clip::{Actor, Clip, Place};
 
     #[test]

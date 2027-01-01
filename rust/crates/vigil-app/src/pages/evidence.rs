@@ -18,7 +18,7 @@ use vigil_ui::widgets::{
 use crate::common::{ago_label, sparkline};
 use crate::pages::replay;
 use crate::plain;
-use crate::state::{Ctx, s, tw, txt, txta};
+use crate::state::{Ctx, lh, s, tw, txt, txta};
 use crate::suspicion::{tier_color, tier_name, tier_of};
 
 fn find_evidence(r: &PlayerRecord, id: u64) -> Option<&Evidence> {
@@ -256,8 +256,13 @@ fn evidence_list(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
     let sid = hash_id_seed("ev-list", hash_bytes(&p.key));
     let off = begin_scroll(ctx.ui, sid, view);
     let mut y = view.y + off;
+    // What was seen, in full; whose check it is only where there are several.
+    let named = present.len() > 1 && ctx.state.evidence_filter_check < 0;
+    let line = lh(ctx.ui, ty::SMALL) + 2.0;
     for e in items {
-        let row = Rect::new(view.x, y, view.w, 46.0);
+        let words = ctx.ui.fonts.wrap(&ty::SMALL, &s(&e.summary), view.w - 116.0).len().clamp(1, 3) as f32;
+        let row_h = 14.0 + words * line + if named { 18.0 } else { 0.0 };
+        let row = Rect::new(view.x, y, view.w, row_h);
         if row.b() >= view.y && row.y <= view.b() {
             let rid = mix_id(hash_id("evrow"), e.id);
             let sel = ctx.state.selected_evidence == e.id;
@@ -287,41 +292,27 @@ fn evidence_list(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
                 );
             }
             let c = t.severity(e.confidence_after);
-            ui.r.circle(row.x + 20.0, row.cy(), 4.0, c);
-            txt(ui, ty::MONO, row.x + 34.0, row.cy() - 8.0, &format_clock((e.time_ms - start) / 1000.0), t.text_faint);
-            txta(
-                ui,
-                ty::SMALL_STRONG,
-                row.x + 84.0,
-                row.y + 7.0,
-                checks[e.check as usize].base.name,
-                t.text,
-                Align::Left,
-                110.0,
-            );
-            txta(ui, ty::SMALL, row.x + 84.0, row.y + 25.0, &s(&e.summary), t.text_muted, Align::Left, row.w - 150.0);
-            txta(
-                ui,
-                ty::NUMERIC_CAPTION,
-                row.r() - 14.0,
-                row.y + 8.0,
-                &format!("+{}", format_number(f64::from(e.contribution), 1)),
-                t.text_faint,
-                Align::Right,
-                0.0,
-            );
+            let clock = format_clock((e.time_ms - start) / 1000.0);
+            txt(ui, ty::NUMERIC_CAPTION, row.x + 16.0, row.y + 8.0, &clock, t.text_faint);
+            let mut at = row.y + 7.0;
+            if named {
+                txt(ui, ty::SMALL_STRONG, row.x + 58.0, at, checks[e.check as usize].base.name, t.text);
+                at += 18.0;
+            }
+            let tone = if named { t.text_muted } else { t.text };
+            ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, row.x + 58.0, at, row.w - 116.0, &s(&e.summary), tone, 2.0, 3);
             txta(
                 ui,
                 ty::NUMERIC,
                 row.r() - 14.0,
-                row.y + 24.0,
+                row.y + 7.0,
                 &format!("{}%", format_number(f64::from(e.confidence_after), 0)),
                 c,
                 Align::Right,
                 0.0,
             );
         }
-        y += 46.0;
+        y += row_h;
     }
     end_scroll(ctx.ui, sid, view, y - (view.y + off) + 6.0);
 }
@@ -403,10 +394,10 @@ fn envelope_block(ui: &mut Ui, e: &Evidence, x: f32, y: f32, w: f32) -> f32 {
     y += 20.0;
     let dev = env.deviation();
     let why = if dev <= 0.0005 {
-        "At the edge of what legitimate play produces.".to_string()
+        "At the edge of normal play.".to_string()
     } else {
         format!(
-            "{}% {} what legitimate play can produce.",
+            "{}% {} normal play.",
             format_number(dev * 100.0, if dev >= 0.1 { 0 } else { 1 }),
             if env.upper { "beyond" } else { "short of" }
         )
@@ -623,7 +614,7 @@ fn inspector(ctx: &mut Ctx<'_>, p: &PlayerRecord, rc: Rect) {
         );
         y += 26.0;
         let text = format!(
-            "Confidence crossed the alert threshold with {} observations from {} indicator(s) inside the evidence window.",
+            "{} observations of {} kind(s) together crossed the alert threshold.",
             det.evidence_count, det.distinct_indicators
         );
         y += ui.fonts.draw_wrapped(&mut ui.r, &ty::SMALL, x, y, w, &text, t.text_muted, 3.0, 0) + 12.0;
@@ -709,7 +700,7 @@ pub fn draw_evidence_tab(ctx: &mut Ctx<'_>, p: &PlayerRecord, area: Rect) {
     if replay::draw(ctx, p, area) {
         return;
     }
-    let tl_h = minf(250.0, maxf(190.0, area.h * 0.40));
+    let tl_h = minf(210.0, maxf(170.0, area.h * 0.34));
     let tl = Rect::new(area.x, area.y, area.w, tl_h);
     timeline(ctx, p, tl);
     let bottom_y = tl.b() + 12.0;
