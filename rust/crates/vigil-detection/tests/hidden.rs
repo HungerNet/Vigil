@@ -118,6 +118,21 @@ fn people_are_not_suspected() {
     });
 }
 
+/// In new versions, in full netherite: somebody who jumps against every single push is never found to take none, and software that takes all of it
+/// along the ground still is, for who jumps as well.
+#[test]
+fn jumps_against_every_push() {
+    let ways = [Way { jump_resets: 1.0, resists: 0.4, ..PLAIN }, PLAIN];
+    let what = ("velocity", "horizontal");
+    for net in [GOOD, USUAL, FAR] {
+        let people = fights(what, Game::V26_4_1, net, Software::default(), ways, 0..6);
+        assert!(people.iter().all(|x| *x == (0, false)), "{net:?}: {people:?}");
+        let software = Software { takes: Some((0.0, 1.0)), ..Software::default() };
+        let found = fights(what, Game::V26_4_1, net, software, ways, 0..4);
+        assert!(found.iter().all(|x| x.0 >= 2 && x.1), "{net:?}: {found:?}");
+    }
+}
+
 /// A connection breaks off when somebody is hit, again and again, and the push comes a second later: it was not cancelled. (Where a
 /// single push is seen after three hits, at the time that is usual for the last of them, nobody can tell.)
 #[test]

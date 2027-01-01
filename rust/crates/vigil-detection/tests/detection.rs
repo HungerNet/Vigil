@@ -770,6 +770,76 @@ fn velocity() {
     x.finish();
 }
 
+/// Somebody who runs at their opponent jumps in the very tick in which a hit pushes them (a "jump reset"), as a player did it in a match
+/// (1.21.11): the tick of the hit is the fourth. Most of the push is gone, and it is no cheat. Who runs on instead, as if nothing had
+/// hit them, is still found.
+#[test]
+fn velocity_knows_a_jump_reset() {
+    let attacker = [v3(2.058, 1.024, 1.028), v3(2.295, 1.0, 0.682), v3(2.629, 0.922, 0.195), v3(2.752, 0.536, 0.016)];
+    let by_hand = [
+        v3(0.79, 0.0, 2.628),
+        v3(0.947, 0.0, 2.391),
+        v3(0.923, 0.42, 2.417),
+        v3(0.925, 0.753, 2.411),
+        v3(0.943, 1.001, 2.385),
+        v3(0.976, 1.166, 2.343),
+        v3(1.022, 1.249, 2.285),
+        v3(1.081, 1.252, 2.212),
+        v3(1.15, 1.177, 2.126),
+        v3(1.229, 1.024, 2.029),
+        v3(1.301, 0.797, 1.94),
+        v3(1.367, 0.495, 1.859),
+        v3(1.426, 0.121, 1.785),
+        v3(1.48, 0.0, 1.718),
+    ];
+    // (Positions are told in steps of 4096 to a block, and the height tells a jump.)
+    let jump = [0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1768, 1.0244, 0.7967, 0.4952, 0.1212, 0.0];
+    let hits = |cancels: bool| {
+        let (mut w, a, v) = duel_world("Hitter", "Jumper", false);
+        w.engine.set_rules(Rules { game: Game::V1_21_11, trial_alerts: true, combat: Combat::Modern });
+        w[v].f.ping_ms = 15;
+        w[v].steps = 4096.0;
+        for _ in 0..8 {
+            let run = by_hand[1] - by_hand[0];
+            let (from, start) = (w[v].pos(), by_hand[0] - run * 4.0);
+            for t in -70..14 {
+                let place = match t {
+                    // (They walk back to where it begins.)
+                    ..=-31 => from + (start - from) * (f64::from(t + 71) / 41.0),
+                    -30..0 => by_hand[0] + run * f64::from(t.max(-4)),
+                    0 | 1 => by_hand[t as usize],
+                    // (Without a push they run on, and stay on the ground.)
+                    _ if cancels => by_hand[1] + run * f64::from(t - 1),
+                    _ => by_hand[t as usize],
+                };
+                let up = if t < 2 || cancels { 0.0 } else { jump[t as usize - 2] };
+                w[v].set_pos(v3(place.x, 64.0 + up, place.z));
+                w[v].f.on_ground = up == 0.0;
+                w[v].f.sprinting = true;
+                let stands = attacker[(t / 2).clamp(0, 3) as usize];
+                w[a].set_pos(v3(stands.x, 64.0, stands.z));
+                w.look_at(a, v);
+                if t == 1 {
+                    w[a].swing();
+                }
+                w[a].tick_animations();
+                if t == 2 {
+                    w[v].hurt();
+                } else {
+                    w[v].f.hurt_time = (w[v].f.hurt_time - 1).max(0);
+                }
+                let hurt_by = if (2..5).contains(&t) { HurtBy::Melee(2) } else { HurtBy::Unsaid };
+                w.engine.set_bodies(vec![(3, Body { hurt_by, ..body::of_1_8_9(&w[v].f) })]);
+                w.frame();
+            }
+        }
+        (w.evidence(v, "velocity"), w.detections(v, "velocity"))
+    };
+    assert_eq!(hits(false), (0, 0), "by hand");
+    let (found, alerts) = hits(true);
+    assert!(found >= 6 && alerts > 0, "software: {found} {alerts}");
+}
+
 /// Running adds to a push only after the whole pause between attacks, where there is one. Nobody sees whether it was over: then less is expected.
 #[test]
 fn velocity_expects_no_running_push_where_attacks_have_a_pause() {

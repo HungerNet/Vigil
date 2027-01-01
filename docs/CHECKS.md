@@ -207,6 +207,7 @@ Before either of the first two is written down, Vigil waits until 30 ticks after
 | | 1.8.9 | 1.21.11 and later |
 |---|---|---|
 | Expected push | 0.4 blocks per tick, plus 0.5 if the attacker sprints, plus half of the victim's own movement | 0.4, or 0.7 after a sprint hit with 1.8 combat |
+| Jump resets | – | Horizontal does not count for a player who jumps just as the push arrives, if the jump and running on explain where they went |
 | Shields | – | A shield up within 3 ticks of the hit: not judged (modern combat) |
 | Weak knockback on the server | – | Compared with at least 3 others who were hit twice each. If they are moved less too, the limits go down with it |
 | Cut short, severity | × 0.6, because positions are rough | Full |
