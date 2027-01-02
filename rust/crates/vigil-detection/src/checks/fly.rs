@@ -90,7 +90,7 @@ impl CheckImpl for Fly {
     fn on_tick(&self, ctx: &mut Ctx<'_>, t: &PlayerTrack, s: &mut dyn Any) {
         let st = state::<FlyState>(s);
         let tick = ctx.tick();
-        if st.last.is_some_and(|last| tick - last < PAUSE) || t.body(0).below == Below::Something {
+        if st.last.is_some_and(|last| tick - last < PAUSE) || t.body(0).below.carries() {
             return;
         }
         // (Who may not any longer still glides to a stop.)

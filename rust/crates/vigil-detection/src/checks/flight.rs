@@ -41,7 +41,12 @@ fn first_step(dy: f64, ticks: i32) -> f64 {
 /// Whether they rose just as a jump does within the first ticks. (Newer than 1.8.9, whose steps are too rough for that. A push lifts by 0.4 at the
 /// most there, and by less through netherite, and a jump by 0.42.)
 pub fn is_jump(dy: f64) -> bool {
-    (1..=MOST).any(|n| (climb(JUMP, n).0 - dy).abs() < 0.002)
+    jumped_for(dy, MOST).is_some()
+}
+
+/// For how many of the last `ticks` ticks somebody who rose by `dy` was in the air, if a jump explains it.
+pub fn jumped_for(dy: f64, ticks: i32) -> Option<i32> {
+    (1..=ticks).find(|&n| (climb(JUMP, n).0 - dy).abs() < 0.002)
 }
 
 /// The least that is left of a push: they were moved by `first` within `n1` ticks, and this is how far they come on that way in the next `n2`,

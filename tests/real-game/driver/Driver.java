@@ -296,6 +296,22 @@ public final class Driver {
         return Math.toDegrees(a) + 270;
     }
 
+    /** Puts a block from the hand where there is none yet: under the next step of somebody who glides, or beside their way at the height of their feet. */
+    static boolean build(Object me, Object hand, int tick, double speed, boolean beside) throws Exception {
+        double a = tick * speed / 11, x = Names.number(me, "getX"), y = Names.number(me, "getY"), z = Names.number(me, "getZ");
+        for (double ahead : beside ? new double[] {1} : new double[] {0, .5, 1}) {
+            double out = beside ? 2 : 0;
+            Object at = Names.make("net.minecraft.core.BlockPos", (int) Math.floor(x + Math.cos(a) * ahead + Math.sin(a) * out),
+                (int) Math.floor(y + .01) - (beside ? 0 : 1), (int) Math.floor(z + Math.sin(a) * ahead - Math.cos(a) * out));
+            if (!(Boolean) Names.call(Names.call(field("level"), "getBlockState", at), "isAir")) continue;
+            Object on = Names.make("net.minecraft.world.phys.Vec3", Names.number(at, "getX") + .5, Names.number(at, "getY") + .5, Names.number(at, "getZ") + .5);
+            Names.call(field("gameMode"), "useItemOn", me, hand,
+                Names.make("net.minecraft.world.phys.BlockHitResult", on, Names.of("net.minecraft.core.Direction", "UP"), at, false));
+            return true;
+        }
+        return false;
+    }
+
     /** What this client wanted to send and has not yet: only the connection's own thread knows it. */
     private static final List<Runnable> KEPT = new java.util.ArrayList<>();
     private static Object keeps;
@@ -485,12 +501,14 @@ public final class Driver {
                             fall[0] = ground ? .25 : (fall[0] - .08) * .98;
                             yaw = glide(me, tick, .45, fall[0]);
                         }
-                        // The bridges: over ground that is there already, for what others see of a bridge is a hand that swings with a block.
-                        case "bridge" -> {
+                        // A bridge over nothing, and a layer that is filled by somebody who runs along it on the ground.
+                        case "bridge", "layer" -> {
+                            build(me, hand, tick, .3, mode.equals("layer"));
                             yaw = glide(me, tick, .3, -.1);
                             pitch = 80;
                             swing = tick % 4 == 0;
                         }
+                        // Over ground that is there already: what others see of it is a hand that swings with a block.
                         case "jumpbridge" -> {
                             yaw += 1.2;
                             pitch = 75;

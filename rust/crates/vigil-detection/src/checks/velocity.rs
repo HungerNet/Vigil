@@ -112,6 +112,16 @@ const TOO_LOW: f64 = 0.03;
 /// Who was slower than this (blocks a tick) when their positions stopped coming stood still from then on: that is why none came.
 const STANDS: f64 = 0.1;
 
+/// Newer than 1.8.9, the least that is left of a push for who jumps in the moment in which it comes (a "jump reset"): it goes through four pieces
+/// of netherite; they take a step against it, as far as somebody who sprints gets on the ground in a tick, and a jump while sprinting throws them
+/// forward (blocks a tick).
+const LEAST_PUSH: f64 = 0.4 * 0.6;
+const STEP: f64 = 0.1274;
+const LEAP: f64 = 0.2;
+/// So fast somebody sprints (blocks a tick), and so much may be missing for what is rounded.
+const SPRINT: f64 = 0.2873;
+const ABOUT: f64 = 0.03;
+
 /// So long before and after a hit a raised shield can have taken it (ticks).
 const SHIELD: i32 = 3;
 
@@ -384,6 +394,27 @@ fn came_late(game: Game, t: &PlayerTrack, p: &Pending, answers: &VecDeque<Tick>)
             && (game != Game::V1_8_9 || along(w[1]) > LATE_AWAY)
             && !(steady && anothers())
     })
+}
+
+/// Newer than 1.8.9: whether somebody jumped just when the push came, and went no farther against it than that explains. The jump takes the place
+/// of the lift and its leap forward most of the push, which is no cheat: players do it on purpose. (Positions tell the two apart: a jump lifts by
+/// 0.42, and a push by 0.4 at the most.)
+fn reset_by_a_jump(t: &PlayerTrack, p: &Pending) -> bool {
+    let Some((k, way, took)) = steps(t).into_iter().find(|x| t.tick_at(x.0) >= p.hit_tick && x.1.y > LATE_LIFT) else {
+        return false;
+    };
+    let took = cpp::to_int(took);
+    let Some(up) = flight::jumped_for(way.y, took) else { return false };
+    let sprints = (k..=k + 2).any(|k| t.has(k) && t.back(k).sprinting);
+    // (The step can begin with ticks in which they still ran at whoever hit them.)
+    let mut least = -SPRINT * f64::from(took - up);
+    let mut v = LEAST_PUSH - STEP - if sprints { LEAP } else { 0.0 };
+    for n in 0..up {
+        least += v;
+        v = v * if n == 0 { mc::AIR_FRICTION * mc::GROUND_SLIPPERINESS } else { mc::AIR_FRICTION }
+            - mc::AIR_CONTROL_SPRINT;
+    }
+    way.dot(&p.dir) >= least - ABOUT
 }
 
 impl Velocity {
@@ -697,7 +728,8 @@ impl Velocity {
         let moves = (p.walls & blocking) == 0
             && p.dir.horizontal_length() > 0.5
             && expected >= 0.3
-            && cpp::max(0.0, push) < min_push;
+            && cpp::max(0.0, push) < min_push
+            && !(ctx.game() != Game::V1_8_9 && reset_by_a_jump(t, p));
         let seen = Seen { rise: max_rise, push, expected, observed, quality, min_rise, min_push, lifts, moves };
         (lifts || moves).then_some(seen)
     }

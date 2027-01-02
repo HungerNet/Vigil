@@ -312,6 +312,11 @@ const MOST_THINGS: usize = 2000;
 const STILL_NEW: i64 = 2;
 /// So long the game shows a hit as a new one (ticks).
 const SHOWN: i64 = 5;
+/// Who looks down at least so far with a block in the hand may be building a bridge (degrees); so far around their feet the blocks are watched
+/// for that, and so long after it was put there one is new (blocks, ticks).
+const LOOKS_DOWN: f32 = 40.0;
+const AHEAD: i32 = 3;
+const JUST_PLACED: i64 = 20;
 /// The explosion of a crystal hurts nobody farther away (blocks).
 const AS_FAR: f64 = 12.5;
 
@@ -377,6 +382,8 @@ pub struct Reader {
     attack_speed: Option<f64>,
     /// By the block's place: what is there, and since which tick that is known.
     around: HashMap<(i32, i32, i32), (i32, i64)>,
+    /// Where nothing was beside the feet of somebody who places blocks, and at which tick that was seen last.
+    empty: HashMap<[i32; 3], i64>,
     /// By the registry's number: the number the checks know.
     items: HashMap<i32, i32>,
     blocks: HashMap<i32, i32>,
@@ -413,6 +420,7 @@ impl Reader {
             blown: Vec::new(),
             attack_speed: None,
             around: HashMap::new(),
+            empty: HashMap::new(),
             items: HashMap::new(),
             blocks: HashMap::new(),
         }
@@ -576,6 +584,7 @@ impl Reader {
         self.seen.clear();
         self.spawns.clear();
         self.around.clear();
+        self.empty.clear();
         self.crystals.clear();
         self.gone.clear();
         self.blown.clear();
@@ -896,6 +905,47 @@ impl Reader {
         below
     }
 
+    /// Whether they stand on a bridge that is being built: only on blocks that were not there a moment ago, each with nothing under it. For that
+    /// it is remembered where nothing was around the feet of whoever looks down with a block in the hand.
+    fn on_a_new_bridge(&mut self, env: &dyn Jni, level: Obj, f: &PlayerFrame) -> bool {
+        if !rules::is_block_item(f.held_item) || f.pitch < LOOKS_DOWN {
+            return false;
+        }
+        let [x, y, z] = [f.pos[0], f.pos[1] - 0.01, f.pos[2]].map(|v| v.floor() as i32);
+        let nothing = |id: i32| matches!(id, 0 | 8..=11);
+        for dx in -AHEAD..=AHEAD {
+            for dz in -AHEAD..=AHEAD {
+                let at = [x + dx, y, z + dz];
+                self.around.remove(&(at[0], at[1], at[2]));
+                if nothing(self.block_at(env, level, at.map(f64::from))) {
+                    self.empty.insert(at, self.tick);
+                }
+            }
+        }
+        if self.empty.len() > 4096 {
+            let tick = self.tick;
+            self.empty.retain(|_, at| tick - *at <= JUST_PLACED);
+        }
+        let h = rules::PLAYER_HALF_WIDTH;
+        let mut carried = false;
+        for (dx, dz) in [(h, h), (h, -h), (-h, h), (-h, -h)] {
+            let at = [f.pos[0] + dx, f64::from(y), f.pos[2] + dz].map(|v| v.floor() as i32);
+            if nothing(self.block_at(env, level, at.map(f64::from))) {
+                continue;
+            }
+            let new = self.empty.get(&at).is_some_and(|seen| self.tick - seen <= JUST_PLACED);
+            if !new {
+                return false;
+            }
+            self.around.remove(&(at[0], at[1] - 1, at[2]));
+            if !nothing(self.block_at(env, level, [at[0], at[1] - 1, at[2]].map(f64::from))) {
+                return false;
+            }
+            carried = true;
+        }
+        carried
+    }
+
     /// Who was hit critically just now: the server tells it to everybody near, and the game lets marks fly around them for three ticks.
     fn who_was_hit_critically(&mut self, env: &dyn Jni, mc: Obj) {
         self.critical.clear();
@@ -1143,7 +1193,10 @@ impl Reader {
             self.surroundings(env, level, &mut f);
         }
         let totems = self.totems(env, e, &f);
-        let below = if self.signals.blocks { self.below(env, level, &f) } else { Below::Something };
+        let mut below = if self.signals.blocks { self.below(env, level, &f) } else { Below::Something };
+        if self.signals.blocks && self.on_a_new_bridge(env, level, &f) {
+            below = Below::NewBridge;
+        }
         let mining = self.mining.get(&f.entity_id).copied();
         let critical = self.critical.contains(&f.entity_id);
         let body = Body { totems, below, may_fly, mining, critical, ..self.body(env, e, &f) };

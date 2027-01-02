@@ -207,6 +207,7 @@ Before either of the first two is written down, Vigil waits until 30 ticks after
 | | 1.8.9 | 1.21.11 and later |
 |---|---|---|
 | Expected push | 0.4 blocks per tick, plus 0.5 if the attacker sprints, plus half of the victim's own movement | 0.4, or 0.7 after a sprint hit with 1.8 combat |
+| Jump resets | – | Horizontal does not count for a player who jumps just as the push arrives, if the jump and running on explain where they went |
 | Shields | – | A shield up within 3 ticks of the hit: not judged (modern combat) |
 | Weak knockback on the server | – | Compared with at least 3 others who were hit twice each. If they are moved less too, the limits go down with it |
 | Cut short, severity | × 0.6, because positions are rough | Full |
@@ -422,7 +423,7 @@ A block counts as placed when the hand swings with a block in it while the playe
 
 * **Fast flat bridge:** 3 or more blocks in a second, faster than **0.25 blocks per tick** over 16 ticks on the ground, looking down by **65°** or more on average, without sneaking. Walking backwards, as people bridge, is 0.216 at most.
 
-**Versions:** the same in all.
+**Versions:** in 1.21.11 and later the player must be on the bridge for at least half of that time: on blocks that were placed in the last second, with only air or liquid under them. Filling a layer, such as a beacon's base, or laying a floor does not count. Replays made before this was recorded show no flat bridges.
 
 ### LegitScaff
 
@@ -447,7 +448,7 @@ Finds software that keeps its owner from walking over an edge without sneaking.
 
 Finds software that breaks blocks, usually beds, without looking at them. The server shows everybody how far a block is broken.
 
-* **Not looked at:** the block was seen breaking further at least **3 times**, and the view was never closer than **30°** to it.
+* **Not looked at:** the block was seen breaking further at least **3 times**, and the view was never closer than **30°** to it. Not counted if the view leapt by **20°** or more in one tick within the first 3 ticks: on a connection that hangs, the block and the turn to the next one arrive at once, and nobody saw the look in between.
 * **Through other blocks:** the block was seen breaking at least 3 times while whole blocks covered every side of it.
 
 Left out: blocks more than 8 blocks away, and players in creative mode. **Versions:** the same in all.

@@ -387,6 +387,75 @@ fn bodies_follow_what_a_player_does() {
     });
 }
 
+/// Somebody runs along x with a block in the hand, looking down, and a block lies there two blocks before they come to it: over nothing that is a
+/// bridge. On a floor, or where the blocks were there before, it is none.
+#[test]
+fn a_bridge_is_what_was_just_built_over_nothing() {
+    alone(|| {
+        // What is there from the beginning: the floor under the row, or the row; and whether they hold a block and look down.
+        for (floor, row, holds, pitch, bridge) in [
+            (false, false, true, 70.0, true),
+            (true, false, true, 70.0, false),
+            (false, true, true, 70.0, false),
+            (false, false, false, 70.0, false),
+            (false, false, true, 10.0, false),
+        ] {
+            let w = world(Naming::Fabric12111);
+            let java = &w.java.0;
+            let wool = java.add(
+                "net/minecraft/world/level/block/Block",
+                &[("number", V::I(2)), ("registered", V::Text("minecraft:red_wool".into()))],
+            );
+            let wool = java.add(
+                "net/minecraft/world/level/block/state/BlockState",
+                &[("getBlock", V::L(wool)), ("blocksMotion", V::Z(true))],
+            );
+            let put = |x: i32, y: i32| {
+                let place = format!("{:?} {:?} {:?}", Some(V::I(x)), Some(V::I(y)), Some(V::I(0)));
+                java.set(w.level, &place, V::L(wool));
+            };
+            for x in 0..40 {
+                if floor {
+                    put(x, 63);
+                }
+                if row || x < 6 {
+                    put(x, 64);
+                }
+            }
+            if holds {
+                let item = java.add(
+                    "net/minecraft/world/item/BlockItem",
+                    &[("number", V::I(902)), ("registered", V::Text("minecraft:red_wool".into()))],
+                );
+                let stack = java.add("net/minecraft/world/item/ItemStack", &[("getItem", V::L(item))]);
+                java.set(w.other, "getMainHandItem", V::L(stack));
+            }
+            java.set(java.of(w.other, "getInterpolation"), "xRot", V::F(pitch));
+            let mut reader = new_reader();
+            let mut seen = Vec::new();
+            for tick in 2..62 {
+                let x = 4.5 + 0.3 * f64::from(tick - 2);
+                put(x as i32 + 2, 64);
+                let codec = java.add(
+                    "net/minecraft/network/protocol/game/VecDeltaCodec",
+                    &[("getBase", V::L(java.vec3([x, 65.0, 0.5])))],
+                );
+                java.set(w.other, "getPositionCodec", V::L(codec));
+                java.set(w.other, "position", V::L(java.vec3([x, 65.0, 0.5])));
+                java.set(w.me, "tickCount", V::I(tick));
+                assert!(sample(&mut reader, &w).is_some());
+                seen.push(reader.take_bodies()[1].1.below);
+            }
+            let what = format!("floor {floor}, row {row}, holds {holds}, {pitch}: {seen:?}");
+            assert_eq!(seen[0], Below::Something, "{what}");
+            assert_eq!(seen[20..].iter().all(|b| *b == Below::NewBridge), bridge, "{what}");
+            assert_eq!(seen.contains(&Below::NewBridge), bridge, "{what}");
+            reader.release(&w.java);
+            assert_eq!(java.kept.get(), 0);
+        }
+    });
+}
+
 /// Since 26.3 the arm and the turn are things of their own, which may be at rest.
 #[test]
 fn an_arm_at_rest_and_a_turn_that_has_arrived() {
